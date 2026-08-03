@@ -1,5 +1,6 @@
 using System;
 using Donjon.Core.Combat;
+using Donjon.Gameplay.Player;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Chess

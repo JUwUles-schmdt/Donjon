@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Donjon.Core.Combat;
 using Donjon.Core.Economy;
+using Donjon.Gameplay.Player;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Alien
