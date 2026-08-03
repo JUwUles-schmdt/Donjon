@@ -1,0 +1,170 @@
+using System.Text.RegularExpressions;
+using Donjon.Core.Economy;
+using Donjon.Core.Session;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace Donjon.Tests.EditMode
+{
+    public class GameSessionTests
+    {
+        private GameObject _host;
+        private GameSession _session;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _host = new GameObject(nameof(GameSession));
+            _session = _host.AddComponent<GameSession>();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_host);
+        }
+
+        [Test]
+        public void PremierJoueurAjoute_DevientHoteEtJoueurLocal()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out SessionPlayer premier);
+
+            Assert.IsTrue(premier.IsHost);
+            Assert.AreSame(premier, _session.LocalPlayer);
+            Assert.AreSame(premier, _session.Host);
+            Assert.IsTrue(_session.HasHostAuthority);
+        }
+
+        [Test]
+        public void JoueursSuivants_SontDesClientsSansAutorite()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out _);
+            _session.TryAddPlayer("p2", "Joueur 2", out SessionPlayer second);
+
+            Assert.IsFalse(second.IsHost);
+            Assert.AreEqual(1, CompteHotes());
+        }
+
+        [Test]
+        public void CinquiemeJoueur_EstRefuseEtLaCompositionNeBougePas()
+        {
+            RemplirLaSession();
+
+            LogAssert.Expect(LogType.Warning, new Regex(".*session déjà complète.*"));
+            bool ajoute = _session.TryAddPlayer("p5", "Joueur 5", out SessionPlayer cinquieme);
+
+            Assert.IsFalse(ajoute);
+            Assert.IsNull(cinquieme);
+            Assert.AreEqual(GameSession.MaxPlayers, _session.Players.Count);
+        }
+
+        [Test]
+        public void IdentifiantDejaPris_EstRefuse()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out _);
+
+            LogAssert.Expect(LogType.Warning, new Regex(".*déjà pris.*"));
+            bool ajoute = _session.TryAddPlayer("p1", "Doublon", out _);
+
+            Assert.IsFalse(ajoute);
+            Assert.AreEqual(1, _session.Players.Count);
+        }
+
+        [Test]
+        public void RetirerLHote_EnPromeutExactementUnAutre()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out _);
+            _session.TryAddPlayer("p2", "Joueur 2", out _);
+            _session.TryAddPlayer("p3", "Joueur 3", out _);
+
+            _session.RemovePlayer("p1");
+
+            Assert.AreEqual(2, _session.Players.Count);
+            Assert.AreEqual(1, CompteHotes());
+            Assert.IsNotNull(_session.Host);
+        }
+
+        [Test]
+        public void RetirerLeDernierJoueur_LaisseUneSessionSansHote()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out _);
+
+            _session.RemovePlayer("p1");
+
+            Assert.IsEmpty(_session.Players);
+            Assert.IsNull(_session.Host);
+            Assert.IsFalse(_session.HasHostAuthority);
+        }
+
+        [Test]
+        public void RetirerUnJoueurInconnu_NeChangeRien()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out _);
+
+            Assert.IsFalse(_session.RemovePlayer("inconnu"));
+            Assert.AreEqual(1, _session.Players.Count);
+        }
+
+        [Test]
+        public void ChangerDArme_NAffectePasLesAutresJoueurs()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out SessionPlayer premier);
+            _session.TryAddPlayer("p2", "Joueur 2", out SessionPlayer second);
+
+            Assert.IsTrue(_session.TrySetEquippedWeapon("p2", WeaponType.Massue));
+
+            Assert.AreEqual(WeaponType.Massue, second.EquippedWeapon);
+            Assert.AreEqual(WeaponType.Epee, premier.EquippedWeapon);
+        }
+
+        [Test]
+        public void ChangerDArme_EmetLEvenementUneSeuleFois()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out _);
+            int emissions = 0;
+            _session.PlayerEquipmentChanged += _ => emissions++;
+
+            _session.TrySetEquippedWeapon("p1", WeaponType.Rapiere);
+            _session.TrySetEquippedWeapon("p1", WeaponType.Rapiere);
+
+            Assert.AreEqual(1, emissions);
+        }
+
+        [Test]
+        public void ToutChangementDeComposition_EmetLEvenement()
+        {
+            int emissions = 0;
+            _session.RosterChanged += () => emissions++;
+
+            _session.TryAddPlayer("p1", "Joueur 1", out _);
+            _session.TryAddPlayer("p2", "Joueur 2", out _);
+            _session.RemovePlayer("p2");
+
+            Assert.AreEqual(3, emissions);
+        }
+
+        private void RemplirLaSession()
+        {
+            for (int i = 1; i <= GameSession.MaxPlayers; i++)
+            {
+                _session.TryAddPlayer($"p{i}", $"Joueur {i}", out _);
+            }
+        }
+
+        private int CompteHotes()
+        {
+            int hotes = 0;
+
+            foreach (SessionPlayer player in _session.Players)
+            {
+                if (player.IsHost)
+                {
+                    hotes++;
+                }
+            }
+
+            return hotes;
+        }
+    }
+}

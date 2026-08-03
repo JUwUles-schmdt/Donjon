@@ -1,3 +1,4 @@
+using Donjon.Core.Session;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -32,8 +33,12 @@ namespace Donjon.Gameplay
         private float _yaw;
         private float _pitch;
         private bool _isLocalPlayer;
+        private SessionPlayer _sessionPlayer;
 
         public bool IsLocalPlayer => _isLocalPlayer;
+
+        /// <summary>Le joueur de session que cet avatar incarne, une fois assigné.</summary>
+        public SessionPlayer SessionPlayer => _sessionPlayer;
 
         private void Awake()
         {
@@ -41,12 +46,40 @@ namespace Donjon.Gameplay
             _rigidbody.freezeRotation = true;
             _yaw = transform.eulerAngles.y;
 
-            // TODO(Fusion) : une fois Photon Fusion 2 intégré, remplacer par
-            // _isLocalPlayer = _networkObject.HasInputAuthority;
-            // pour n'activer la caméra (et l'AudioListener qu'elle porte) que sur le
-            // joueur local — sinon chaque client instancie une caméra/AudioListener
-            // actifs par joueur distant. Voir CLAUDE.md, section "Multijoueur".
-            _isLocalPlayer = true;
+            RefreshLocalAuthority();
+        }
+
+        /// <summary>
+        /// Rattache cet avatar à un joueur de la session. Sans assignation explicite, l'avatar
+        /// incarne le joueur local, ce qui couvre le cas d'une partie solo.
+        /// </summary>
+        public void AssignSessionPlayer(SessionPlayer sessionPlayer)
+        {
+            _sessionPlayer = sessionPlayer;
+            RefreshLocalAuthority();
+        }
+
+        private void RefreshLocalAuthority()
+        {
+            GameSession session = GameSession.Instance;
+
+            if (session == null)
+            {
+                // Cas d'une scène ouverte sans session, typiquement en cours de montage :
+                // l'avatar reste pilotable pour ne pas bloquer les essais dans l'éditeur.
+                Debug.LogWarning($"{nameof(PlayerMovement)} : aucune session active, l'avatar est traité comme local.", this);
+                _isLocalPlayer = true;
+            }
+            else
+            {
+                // TODO(Fusion) : une fois Photon Fusion 2 intégré, remplacer cette comparaison par
+                // _isLocalPlayer = _networkObject.HasInputAuthority;
+                // pour n'activer la caméra (et l'AudioListener qu'elle porte) que sur le
+                // joueur local — sinon chaque client instancie une caméra/AudioListener
+                // actifs par joueur distant. Voir CLAUDE.md, section "Multijoueur".
+                _sessionPlayer ??= session.LocalPlayer;
+                _isLocalPlayer = _sessionPlayer == null || _sessionPlayer == session.LocalPlayer;
+            }
 
             _cameraPivot.gameObject.SetActive(_isLocalPlayer);
         }
