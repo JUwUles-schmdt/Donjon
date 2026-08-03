@@ -163,7 +163,13 @@ namespace Donjon.Tests.EditMode
         {
             GameObject go = new GameObject("Joueur");
             _spawned.Add(go);
-            return go.AddComponent<PlayerHealth>();
+            PlayerHealth joueur = go.AddComponent<PlayerHealth>();
+
+            // Hors mode Play, Unity n'appelle ni Awake ni OnEnable : toucher les points de vie
+            // déclenche la même initialisation que le ferait le jeu, inscription au registre comprise.
+            _ = joueur.Health;
+
+            return joueur;
         }
 
         private static void Frapper(PlayerHealth cible, float degats)

@@ -25,6 +25,7 @@ namespace Donjon.Gameplay
         private HealthPool _health;
         private ProgressionState _progression;
         private bool _isDowned;
+        private bool _isReady;
 
         /// <summary>
         /// Émis quand tous les joueurs présents sont à terre au même moment. Émis une seule fois
@@ -38,7 +39,14 @@ namespace Donjon.Gameplay
 
         public event Action<PlayerHealth> Revived;
 
-        public HealthPool Health => _health;
+        public HealthPool Health
+        {
+            get
+            {
+                EnsureReady();
+                return _health;
+            }
+        }
 
         /// <summary>Un joueur à terre est immobilisé, ne frappe plus et n'encaisse plus de dégâts.</summary>
         public bool IsDowned => _isDowned;
@@ -48,32 +56,64 @@ namespace Donjon.Gameplay
 
         private void Awake()
         {
-            _health = new HealthPool(_baseMaxHealth);
-            _health.Depleted += OnHealthDepleted;
+            EnsureReady();
         }
 
         private void OnEnable()
         {
-            if (!s_activePlayers.Contains(this))
+            EnsureReady();
+        }
+
+        private void OnDisable()
+        {
+            Unregister();
+        }
+
+        private void OnDestroy()
+        {
+            Unregister();
+
+            if (_health != null)
             {
-                s_activePlayers.Add(this);
+                _health.Depleted -= OnHealthDepleted;
             }
+        }
+
+        /// <summary>
+        /// Prépare les points de vie et inscrit le joueur au registre d'équipe. Appelée depuis
+        /// <see cref="Awake"/> mais aussi depuis chaque point d'entrée public : Unity n'appelle pas
+        /// <see cref="Awake"/> hors mode Play, et l'ordre d'exécution entre composants n'est pas garanti.
+        /// </summary>
+        private void EnsureReady()
+        {
+            if (_isReady)
+            {
+                Register();
+                return;
+            }
+
+            _isReady = true;
+            _health = new HealthPool(_baseMaxHealth);
+            _health.Depleted += OnHealthDepleted;
+            Register();
+        }
+
+        private void Register()
+        {
+            if (s_activePlayers.Contains(this))
+            {
+                return;
+            }
+
+            s_activePlayers.Add(this);
 
             // Un joueur qui rejoint remet le compteur : l'équipe n'est plus entièrement à terre.
             s_allDownedAnnounced = false;
         }
 
-        private void OnDisable()
+        private void Unregister()
         {
             s_activePlayers.Remove(this);
-        }
-
-        private void OnDestroy()
-        {
-            if (_health != null)
-            {
-                _health.Depleted -= OnHealthDepleted;
-            }
         }
 
         /// <summary>
@@ -82,6 +122,8 @@ namespace Donjon.Gameplay
         /// </summary>
         public void BindProgression(ProgressionState progression)
         {
+            EnsureReady();
+
             if (_progression != null)
             {
                 _progression.UpgradePurchased -= OnUpgradePurchased;
@@ -111,12 +153,15 @@ namespace Donjon.Gameplay
                 return;
             }
 
+            EnsureReady();
             _health.TakeDamage(damage.Amount);
         }
 
         /// <summary>Remet le joueur debout avec une fraction de ses points de vie maximum.</summary>
         public void Revive()
         {
+            EnsureReady();
+
             if (!_isDowned)
             {
                 return;
@@ -131,6 +176,7 @@ namespace Donjon.Gameplay
         /// <summary>Remet le joueur debout et en pleine vie, ce que fait le retour au hub.</summary>
         public void ResetForHub()
         {
+            EnsureReady();
             _isDowned = false;
             RefreshMaxHealth();
             _health.Refill();
@@ -166,6 +212,10 @@ namespace Donjon.Gameplay
 
         private static void AnnounceIfEveryoneIsDown()
         {
+            // Une entrée détruite reste dans la liste si OnDisable n'a pas été joué ; la purger ici
+            // évite qu'un avatar disparu compte comme un coéquipier encore debout.
+            s_activePlayers.RemoveAll(player => player == null);
+
             if (s_allDownedAnnounced || s_activePlayers.Count == 0)
             {
                 return;
