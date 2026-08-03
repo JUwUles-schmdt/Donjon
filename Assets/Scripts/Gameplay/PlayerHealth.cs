@@ -96,6 +96,13 @@ namespace Donjon.Gameplay
             _health = new HealthPool(_baseMaxHealth);
             _health.Depleted += OnHealthDepleted;
             Register();
+
+            // L'avatar se rattache seul à la progression de l'équipe quand la boucle tourne :
+            // sans cela, chaque scène devrait recâbler ses joueurs à la main.
+            if (_progression == null && Core.Flow.GameFlowController.Instance != null)
+            {
+                BindProgression(Core.Flow.GameFlowController.Instance.Progression);
+            }
         }
 
         private void Register()

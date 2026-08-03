@@ -22,6 +22,8 @@ namespace Donjon.Core.Flow
         [Header("Scènes")]
         [SerializeField] private string _hubSceneName = "Hub";
 
+        private static GameFlowController s_instance;
+
         private ISceneLoader _sceneLoader;
         private LevelOfferGenerator _offerGenerator;
         private SaveRepository _saveRepository;
@@ -37,19 +39,46 @@ namespace Donjon.Core.Flow
 
         public ProgressionState Progression { get; private set; }
 
+        /// <summary>Le catalogue d'améliorations en vigueur, dont le shop tire ses lignes.</summary>
+        public UpgradeCatalog UpgradeCatalog => _upgradeCatalog;
+
+        /// <summary>Le catalogue de niveaux en vigueur, dont sont tirées les propositions.</summary>
+        public LevelCatalog LevelCatalog => _levelCatalog;
+
         public LevelOffer CurrentOffer { get; private set; }
 
         public LevelDefinition CurrentLevel => _currentLevel;
 
         public bool IsInLevel => _currentLevel != null;
 
+        /// <summary>La boucle vivante, ou null tant que la partie n'a pas démarré.</summary>
+        public static GameFlowController Instance => s_instance;
+
         private void Awake()
         {
+            if (s_instance != null && s_instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            s_instance = this;
+
+            if (Application.isPlaying)
+            {
+                DontDestroyOnLoad(gameObject);
+            }
+
             EnsureConfigured();
         }
 
         private void OnDestroy()
         {
+            if (s_instance == this)
+            {
+                s_instance = null;
+            }
+
             if (Progression != null)
             {
                 Progression.UpgradePurchased -= OnProgressionChanged;
@@ -173,10 +202,19 @@ namespace Donjon.Core.Flow
             ReturnToHub();
         }
 
+        /// <summary>
+        /// Entre dans le hub et y retire une offre. Appelé par l'écran de session au démarrage,
+        /// et à chaque retour de niveau.
+        /// </summary>
+        public void LoadHub()
+        {
+            EnsureConfigured();
+            _sceneLoader?.LoadScene(_hubSceneName);
+            RollNewOffer();
+        }
+
         private void ReturnToHub()
         {
-            _sceneLoader?.LoadScene(_hubSceneName);
-
             // Le hub remet l'équipe debout : un échec ne coûte ni argent ni progression,
             // et la run repart sans condition de fin.
             foreach (PlayerHealth player in PlayerHealth.ActivePlayers)
@@ -187,7 +225,7 @@ namespace Donjon.Core.Flow
                 }
             }
 
-            RollNewOffer();
+            LoadHub();
         }
 
         /// <summary>Retire trois propositions, une par pool. Appelé à chaque arrivée au hub.</summary>

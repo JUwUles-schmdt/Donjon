@@ -4,6 +4,10 @@ using UnityEngine.InputSystem;
 
 namespace Donjon.UI
 {
+    /// <summary>
+    /// Le point de vente du hub : affiche une invite quand le joueur s'approche, ouvre le shop
+    /// piloté par la progression, et le referme dès qu'il s'éloigne.
+    /// </summary>
     [RequireComponent(typeof(Collider))]
     public class ShopInteractable : MonoBehaviour
     {
@@ -12,7 +16,7 @@ namespace Donjon.UI
 
         [Header("UI")]
         [SerializeField] private GameObject _promptUI;
-        [SerializeField] private GameObject _shopPanel;
+        [SerializeField] private ShopPanel _shopPanel;
 
         private bool _playerInRange;
 
@@ -65,14 +69,42 @@ namespace Donjon.UI
 
         private void ToggleShop()
         {
-            bool isOpen = !_shopPanel.activeSelf;
-            _shopPanel.SetActive(isOpen);
-            _promptUI.SetActive(!isOpen);
+            if (_shopPanel == null)
+            {
+                return;
+            }
+
+            if (_shopPanel.IsOpen)
+            {
+                CloseShop();
+                return;
+            }
+
+            _shopPanel.Open();
+            _promptUI.SetActive(false);
+            SetCursorFree(true);
         }
 
         private void CloseShop()
         {
-            _shopPanel.SetActive(false);
+            if (_shopPanel == null || !_shopPanel.IsOpen)
+            {
+                return;
+            }
+
+            _shopPanel.Close();
+            _promptUI.SetActive(_playerInRange);
+            SetCursorFree(false);
+        }
+
+        /// <summary>
+        /// Libère le curseur pendant qu'un panneau est ouvert, et le reverrouille à la fermeture,
+        /// pour que la caméra ne pivote pas pendant qu'on clique dans le shop.
+        /// </summary>
+        private static void SetCursorFree(bool isFree)
+        {
+            Cursor.lockState = isFree ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = isFree;
         }
     }
 }

@@ -129,7 +129,9 @@ namespace Donjon.Gameplay
             Transform checkPoint = _groundCheck != null ? _groundCheck : transform;
             _isGrounded = Physics.CheckSphere(checkPoint.position, _groundCheckRadius, _groundLayer);
 
-            if (!_isLocalPlayer || IsDowned)
+            // Un panneau ouvert prend la main : ni pivot de caméra, ni reverrouillage du curseur,
+            // sinon cliquer dans le shop ferait tourner le joueur sur lui-même.
+            if (!_isLocalPlayer || IsDowned || UI.ShopPanel.IsAnyOpen)
             {
                 return;
             }

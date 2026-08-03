@@ -35,7 +35,14 @@ namespace Donjon.Gameplay
         private readonly Collider[] _hits = new Collider[16];
 
         /// <summary>Le type d'arme actuellement porté, celui du joueur de session rattaché.</summary>
-        public WeaponType EquippedWeapon => _sessionPlayer?.EquippedWeapon ?? WeaponType.Epee;
+        public WeaponType EquippedWeapon
+        {
+            get
+            {
+                AutoBind();
+                return _sessionPlayer?.EquippedWeapon ?? WeaponType.Epee;
+            }
+        }
 
         public WeaponDefinition EquippedDefinition => FindDefinition(EquippedWeapon);
 
@@ -51,7 +58,25 @@ namespace Donjon.Gameplay
                     return 0f;
                 }
 
+                AutoBind();
                 return _progression == null ? definition.BaseDamage : _progression.GetWeaponDamage(definition);
+            }
+        }
+
+        /// <summary>
+        /// Rattache l'arme au joueur local et à la progression de l'équipe quand la boucle tourne,
+        /// pour qu'aucune scène n'ait à recâbler ses avatars à la main.
+        /// </summary>
+        private void AutoBind()
+        {
+            if (_sessionPlayer == null && GameSession.Instance != null)
+            {
+                _sessionPlayer = GameSession.Instance.LocalPlayer;
+            }
+
+            if (_progression == null && Core.Flow.GameFlowController.Instance != null)
+            {
+                _progression = Core.Flow.GameFlowController.Instance.Progression;
             }
         }
 
