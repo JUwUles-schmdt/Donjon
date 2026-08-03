@@ -1,6 +1,6 @@
 ---
 objective: "Une équipe de 1 à 4 joueurs enchaîne des niveaux choisis parmi trois pools de difficulté, gagne de l'argent proportionnel à la difficulté réussie, et le dépense en améliorations d'armure et de types d'armes communes à l'équipe."
-status: in-progress
+status: implemented
 ---
 
 <!-- Fill or omit these sections; never add, rename, or reorder one. -->

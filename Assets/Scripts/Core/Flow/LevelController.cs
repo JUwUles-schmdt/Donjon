@@ -36,6 +36,13 @@ namespace Donjon.Core.Flow
             PlayerHealth.AllPlayersDowned -= OnAllPlayersDowned;
         }
 
+        protected virtual void Start()
+        {
+            // Le niveau se présente à la boucle dès que sa scène est prête : aucun des quatre
+            // thèmes n'a donc à savoir comment il est démarré ni comment il rend la main.
+            GameFlowController.Instance?.RegisterLevelController(this);
+        }
+
         /// <summary>Démarre le niveau. Appelé par la boucle quand la scène est prête et l'équipe présente.</summary>
         public void BeginLevel(LevelDefinition definition)
         {
