@@ -150,12 +150,14 @@ namespace Donjon.Editor
             layout.childControlWidth = true;
 
             TMP_Text name = CreateLabel(row.transform, "Name", $"Joueur {index}", BodySize);
-            TMP_Dropdown dropdown = CreateDropdown(row.transform, "Weapon");
+            Button weapon = CreateButton(row.transform, "Weapon", "Epee  ⟳");
+            TMP_Text weaponLabel = weapon.GetComponentInChildren<TMP_Text>();
             Button remove = CreateButton(row.transform, "Remove", "Retirer");
 
             SessionPlayerRow component = EnsureComponent<SessionPlayerRow>(row);
             SetReference(component, "_nameLabel", name);
-            SetReference(component, "_weaponDropdown", dropdown);
+            SetReference(component, "_weaponLabel", weaponLabel);
+            SetReference(component, "_weaponButton", weapon);
             SetReference(component, "_removeButton", remove);
 
             return component;
@@ -292,19 +294,6 @@ namespace Donjon.Editor
             CreateLabel(go.transform, "Label", label, BodySize);
             go.GetComponent<RectTransform>().sizeDelta = new Vector2(180f, 44f);
             return button;
-        }
-
-        private static TMP_Dropdown CreateDropdown(Transform parent, string name)
-        {
-            GameObject go = CreateChild(parent, name);
-            EnsureImage(go, new Color(1f, 1f, 1f, 0.2f));
-            TMP_Dropdown dropdown = EnsureComponent<TMP_Dropdown>(go);
-
-            TMP_Text label = CreateLabel(go.transform, "Label", "Epee", BodySize);
-            dropdown.captionText = label;
-            go.GetComponent<RectTransform>().sizeDelta = new Vector2(200f, 44f);
-
-            return dropdown;
         }
 
         private static Image EnsureImage(GameObject go, Color color)

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Donjon.Core.Economy;
 using Donjon.Core.Session;
 using TMPro;
@@ -15,7 +14,8 @@ namespace Donjon.UI
     public class SessionPlayerRow : MonoBehaviour
     {
         [SerializeField] private TMP_Text _nameLabel;
-        [SerializeField] private TMP_Dropdown _weaponDropdown;
+        [SerializeField] private TMP_Text _weaponLabel;
+        [SerializeField] private Button _weaponButton;
         [SerializeField] private Button _removeButton;
 
         private SessionPlayer _player;
@@ -31,18 +31,11 @@ namespace Donjon.UI
 
         public SessionPlayer Player => _player;
 
-        private void Awake()
-        {
-            PopulateWeaponOptions();
-        }
-
         private void OnEnable()
         {
-            PopulateWeaponOptions();
-
-            if (_weaponDropdown != null)
+            if (_weaponButton != null)
             {
-                _weaponDropdown.onValueChanged.AddListener(OnWeaponChosen);
+                _weaponButton.onClick.AddListener(OnWeaponCycled);
             }
 
             if (_removeButton != null)
@@ -53,9 +46,9 @@ namespace Donjon.UI
 
         private void OnDisable()
         {
-            if (_weaponDropdown != null)
+            if (_weaponButton != null)
             {
-                _weaponDropdown.onValueChanged.RemoveListener(OnWeaponChosen);
+                _weaponButton.onClick.RemoveListener(OnWeaponCycled);
             }
 
             if (_removeButton != null)
@@ -80,10 +73,9 @@ namespace Donjon.UI
                 _nameLabel.text = player.IsHost ? $"{player.DisplayName}  (hôte)" : player.DisplayName;
             }
 
-            if (_weaponDropdown != null)
+            if (_weaponLabel != null)
             {
-                _weaponDropdown.SetValueWithoutNotify(Array.IndexOf(s_weaponOrder, player.EquippedWeapon));
-                _weaponDropdown.RefreshShownValue();
+                _weaponLabel.text = $"{player.EquippedWeapon}  ⟳";
             }
 
             // L'hôte ne peut pas se retirer lui-même : la session perdrait son point d'autorité.
@@ -93,37 +85,22 @@ namespace Donjon.UI
             }
         }
 
-        private void PopulateWeaponOptions()
-        {
-            if (_weaponDropdown == null || _weaponDropdown.options.Count == s_weaponOrder.Length)
-            {
-                return;
-            }
-
-            List<string> options = new List<string>();
-
-            foreach (WeaponType weapon in s_weaponOrder)
-            {
-                options.Add(weapon.ToString());
-            }
-
-            _weaponDropdown.ClearOptions();
-            _weaponDropdown.AddOptions(options);
-        }
-
-        private void OnWeaponChosen(int index)
+        /// <summary>
+        /// Passe au type d'arme suivant. Un bouton qui fait défiler trois valeurs remplace une
+        /// liste déroulante : le générateur de montage sait le construire entièrement par code,
+        /// là où un TMP_Dropdown exige un gabarit de liste monté à la main.
+        /// </summary>
+        private void OnWeaponCycled()
         {
             if (_player == null || GameSession.Instance == null)
             {
                 return;
             }
 
-            if (index < 0 || index >= s_weaponOrder.Length)
-            {
-                return;
-            }
+            int index = Array.IndexOf(s_weaponOrder, _player.EquippedWeapon);
+            int next = (index + 1) % s_weaponOrder.Length;
 
-            GameSession.Instance.TrySetEquippedWeapon(_player.Id, s_weaponOrder[index]);
+            GameSession.Instance.TrySetEquippedWeapon(_player.Id, s_weaponOrder[next]);
         }
 
         private void OnRemoveClicked()
