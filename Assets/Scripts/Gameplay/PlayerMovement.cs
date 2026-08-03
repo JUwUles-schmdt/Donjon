@@ -1,0 +1,134 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Donjon.Gameplay
+{
+    [RequireComponent(typeof(Rigidbody))]
+    public class PlayerMovement : MonoBehaviour
+    {
+        [Header("Input Actions")]
+        [SerializeField] private InputActionReference _moveAction;
+        [SerializeField] private InputActionReference _lookAction;
+        [SerializeField] private InputActionReference _jumpAction;
+
+        [Header("Mouvement")]
+        [SerializeField] private float _moveSpeed = 5f;
+
+        [Header("Saut")]
+        [SerializeField] private float _jumpForce = 5f;
+        [SerializeField] private LayerMask _groundLayer;
+        [SerializeField] private Transform _groundCheck;
+        [SerializeField] private float _groundCheckRadius = 0.2f;
+
+        [Header("Caméra")]
+        [SerializeField] private float _mouseSensitivity = 0.1f;
+        [SerializeField] private float _minPitch = -80f;
+        [SerializeField] private float _maxPitch = 80f;
+        [SerializeField] private Transform _cameraPivot;
+
+        private Rigidbody _rigidbody;
+        private Vector2 _moveInput;
+        private bool _isGrounded;
+        private float _yaw;
+        private float _pitch;
+        private bool _isLocalPlayer;
+
+        public bool IsLocalPlayer => _isLocalPlayer;
+
+        private void Awake()
+        {
+            _rigidbody = GetComponent<Rigidbody>();
+            _rigidbody.freezeRotation = true;
+            _yaw = transform.eulerAngles.y;
+
+            // TODO(Fusion) : une fois Photon Fusion 2 intégré, remplacer par
+            // _isLocalPlayer = _networkObject.HasInputAuthority;
+            // pour n'activer la caméra (et l'AudioListener qu'elle porte) que sur le
+            // joueur local — sinon chaque client instancie une caméra/AudioListener
+            // actifs par joueur distant. Voir CLAUDE.md, section "Multijoueur".
+            _isLocalPlayer = true;
+
+            _cameraPivot.gameObject.SetActive(_isLocalPlayer);
+        }
+
+        private void OnEnable()
+        {
+            _moveAction.action.Enable();
+            _jumpAction.action.Enable();
+            _jumpAction.action.performed += OnJumpPerformed;
+
+            if (!_isLocalPlayer)
+            {
+                return;
+            }
+
+            _lookAction.action.Enable();
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        private void OnDisable()
+        {
+            _jumpAction.action.performed -= OnJumpPerformed;
+            _moveAction.action.Disable();
+            _jumpAction.action.Disable();
+            _lookAction.action.Disable();
+
+            if (_isLocalPlayer)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+        }
+
+        private void Update()
+        {
+            _moveInput = _moveAction.action.ReadValue<Vector2>();
+
+            // Assigner un Transform "GroundCheck" (vide, placé aux pieds du personnage) donne une détection plus précise.
+            Transform checkPoint = _groundCheck != null ? _groundCheck : transform;
+            _isGrounded = Physics.CheckSphere(checkPoint.position, _groundCheckRadius, _groundLayer);
+
+            if (!_isLocalPlayer)
+            {
+                return;
+            }
+
+            if (Cursor.lockState != CursorLockMode.Locked && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+
+            Vector2 lookInput = _lookAction.action.ReadValue<Vector2>();
+            _yaw += lookInput.x * _mouseSensitivity;
+            _pitch = Mathf.Clamp(_pitch - lookInput.y * _mouseSensitivity, _minPitch, _maxPitch);
+            _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+
+        private void FixedUpdate()
+        {
+            _rigidbody.MoveRotation(Quaternion.Euler(0f, _yaw, 0f));
+            Move();
+        }
+
+        private void Move()
+        {
+            // Déplacement relatif à l'orientation du personnage (pilotée par la souris ci-dessus).
+            Vector3 direction = transform.right * _moveInput.x + transform.forward * _moveInput.y;
+            Vector3 horizontalVelocity = direction * _moveSpeed;
+
+            _rigidbody.linearVelocity = new Vector3(horizontalVelocity.x, _rigidbody.linearVelocity.y, horizontalVelocity.z);
+        }
+
+        private void OnJumpPerformed(InputAction.CallbackContext context)
+        {
+            if (!_isGrounded)
+            {
+                return;
+            }
+
+            _rigidbody.AddForce(Vector3.up * _jumpForce, ForceMode.Impulse);
+        }
+    }
+}
