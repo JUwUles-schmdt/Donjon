@@ -1,6 +1,6 @@
 using System;
 using Donjon.Core.Levels;
-using Donjon.Gameplay;
+using Donjon.Gameplay.Player;
 using UnityEngine;
 
 namespace Donjon.Core.Flow

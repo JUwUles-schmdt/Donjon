@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Donjon.Gameplay
+namespace Donjon.Gameplay.Player
 {
     /// <summary>
     /// Relever un coéquipier à terre en restant à son contact. C'est ce qui donne son sens à la

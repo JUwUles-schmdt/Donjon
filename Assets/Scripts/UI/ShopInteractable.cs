@@ -1,4 +1,4 @@
-using Donjon.Gameplay;
+using Donjon.Gameplay.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
 

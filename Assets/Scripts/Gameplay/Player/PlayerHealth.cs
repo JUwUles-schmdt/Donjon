@@ -4,7 +4,7 @@ using Donjon.Core.Combat;
 using Donjon.Core.Economy;
 using UnityEngine;
 
-namespace Donjon.Gameplay
+namespace Donjon.Gameplay.Player
 {
     /// <summary>
     /// Les points de vie d'un joueur, son passage à terre et sa relève. Le maximum vient du palier

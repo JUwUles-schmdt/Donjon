@@ -3,7 +3,7 @@ using Donjon.Core.Economy;
 using Donjon.Core.Levels;
 using Donjon.Core.Save;
 using Donjon.Core.Session;
-using Donjon.Gameplay;
+using Donjon.Gameplay.Player;
 using UnityEngine;
 
 namespace Donjon.Core.Flow

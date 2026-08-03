@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Donjon.Core.Combat;
 using Donjon.Core.Economy;
-using Donjon.Gameplay;
+using Donjon.Gameplay.Player;
 using NUnit.Framework;
 using UnityEngine;
 

@@ -5,7 +5,7 @@ using Donjon.Core.Session;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-namespace Donjon.Gameplay
+namespace Donjon.Gameplay.Player
 {
     /// <summary>
     /// La frappe du joueur. Dégâts, cadence et portée viennent du type d'arme qu'il a équipé,

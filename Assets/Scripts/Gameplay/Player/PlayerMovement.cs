@@ -2,7 +2,7 @@ using Donjon.Core.Session;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-namespace Donjon.Gameplay
+namespace Donjon.Gameplay.Player
 {
     [RequireComponent(typeof(Rigidbody))]
     public class PlayerMovement : MonoBehaviour
