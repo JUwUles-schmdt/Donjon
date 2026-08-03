@@ -1,5 +1,5 @@
 ---
-status: pending
+status: in-progress
 ---
 
 <!-- Fill or omit these sections; never add, rename, or reorder one. -->
@@ -20,6 +20,7 @@ status: pending
 │   │   │       ├── DamageInfo.cs                    ✅ un coup porté : montant et auteur
 │   │   │       └── HealthPool.cs                    ✅ points de vie en C# pur : subir, soigner, tomber à zéro
 │   │   └── Gameplay/
+│   │       ├── PlayerMovement.cs                    ✏️ immobilise le joueur à terre : ni déplacement, ni caméra, ni saut
 │   │       ├── PlayerHealth.cs                      ✅ PV du joueur, mise à terre et relève, PV max issus de l'armure
 │   │       ├── PlayerWeapon.cs                      ✅ frappe à la cadence et à la portée du type équipé
 │   │       └── ReviveInteraction.cs                 ✅ relever un coéquipier à terre en restant à son contact

@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using Donjon.Core.Combat;
+using Donjon.Core.Economy;
+using UnityEngine;
+
+namespace Donjon.Gameplay
+{
+    /// <summary>
+    /// Les points de vie d'un joueur, son passage à terre et sa relève. Le maximum vient du palier
+    /// d'armure de l'équipe, ce qui rend l'achat visible en jeu et pas seulement dans le shop.
+    /// </summary>
+    public class PlayerHealth : MonoBehaviour, IDamageable
+    {
+        private static readonly List<PlayerHealth> s_activePlayers = new List<PlayerHealth>();
+        private static bool s_allDownedAnnounced;
+
+        [Header("Points de vie")]
+        [SerializeField] private float _baseMaxHealth = 100f;
+
+        [Header("Relève")]
+        [Tooltip("Part des points de vie maximum rendue au joueur relevé.")]
+        [SerializeField, Range(0.05f, 1f)] private float _reviveHealthRatio = 0.5f;
+
+        private HealthPool _health;
+        private ProgressionState _progression;
+        private bool _isDowned;
+
+        /// <summary>
+        /// Émis quand tous les joueurs présents sont à terre au même moment. Émis une seule fois
+        /// tant qu'aucun joueur n'est relevé, même si plusieurs tombent dans la même image.
+        /// </summary>
+        public static event Action AllPlayersDowned;
+
+        public static IReadOnlyList<PlayerHealth> ActivePlayers => s_activePlayers;
+
+        public event Action<PlayerHealth> Downed;
+
+        public event Action<PlayerHealth> Revived;
+
+        public HealthPool Health => _health;
+
+        /// <summary>Un joueur à terre est immobilisé, ne frappe plus et n'encaisse plus de dégâts.</summary>
+        public bool IsDowned => _isDowned;
+
+        /// <summary>Vivant au sens du contrat de dégâts : un joueur à terre n'est plus une cible.</summary>
+        public bool IsAlive => !_isDowned;
+
+        private void Awake()
+        {
+            _health = new HealthPool(_baseMaxHealth);
+            _health.Depleted += OnHealthDepleted;
+        }
+
+        private void OnEnable()
+        {
+            if (!s_activePlayers.Contains(this))
+            {
+                s_activePlayers.Add(this);
+            }
+
+            // Un joueur qui rejoint remet le compteur : l'équipe n'est plus entièrement à terre.
+            s_allDownedAnnounced = false;
+        }
+
+        private void OnDisable()
+        {
+            s_activePlayers.Remove(this);
+        }
+
+        private void OnDestroy()
+        {
+            if (_health != null)
+            {
+                _health.Depleted -= OnHealthDepleted;
+            }
+        }
+
+        /// <summary>
+        /// Rattache ce joueur à la progression de l'équipe, d'où vient son plafond de points de vie.
+        /// Sans progression, le joueur garde son maximum de base : la scène reste jouable au montage.
+        /// </summary>
+        public void BindProgression(ProgressionState progression)
+        {
+            if (_progression != null)
+            {
+                _progression.UpgradePurchased -= OnUpgradePurchased;
+            }
+
+            _progression = progression;
+
+            if (_progression != null)
+            {
+                _progression.UpgradePurchased += OnUpgradePurchased;
+            }
+
+            RefreshMaxHealth();
+        }
+
+        public void TakeDamage(DamageInfo damage)
+        {
+            // Le jeu est strictement joueurs contre environnement : un coup venant d'un joueur
+            // n'atteint jamais un autre joueur, quelle que soit la portée de l'arme.
+            if (damage.FromPlayer)
+            {
+                return;
+            }
+
+            if (_isDowned)
+            {
+                return;
+            }
+
+            _health.TakeDamage(damage.Amount);
+        }
+
+        /// <summary>Remet le joueur debout avec une fraction de ses points de vie maximum.</summary>
+        public void Revive()
+        {
+            if (!_isDowned)
+            {
+                return;
+            }
+
+            _isDowned = false;
+            _health.SetToRatio(_reviveHealthRatio);
+            s_allDownedAnnounced = false;
+            Revived?.Invoke(this);
+        }
+
+        /// <summary>Remet le joueur debout et en pleine vie, ce que fait le retour au hub.</summary>
+        public void ResetForHub()
+        {
+            _isDowned = false;
+            RefreshMaxHealth();
+            _health.Refill();
+            s_allDownedAnnounced = false;
+            Revived?.Invoke(this);
+        }
+
+        private void OnUpgradePurchased(UpgradeKey key)
+        {
+            if (key == UpgradeKey.Armor)
+            {
+                RefreshMaxHealth();
+            }
+        }
+
+        private void RefreshMaxHealth()
+        {
+            float max = _progression == null ? _baseMaxHealth : _progression.GetMaxHealth(_baseMaxHealth);
+            _health.SetMax(max);
+        }
+
+        private void OnHealthDepleted()
+        {
+            if (_isDowned)
+            {
+                return;
+            }
+
+            _isDowned = true;
+            Downed?.Invoke(this);
+            AnnounceIfEveryoneIsDown();
+        }
+
+        private static void AnnounceIfEveryoneIsDown()
+        {
+            if (s_allDownedAnnounced || s_activePlayers.Count == 0)
+            {
+                return;
+            }
+
+            foreach (PlayerHealth player in s_activePlayers)
+            {
+                if (!player._isDowned)
+                {
+                    return;
+                }
+            }
+
+            s_allDownedAnnounced = true;
+            AllPlayersDowned?.Invoke();
+        }
+    }
+}

@@ -1,0 +1,167 @@
+using System.Collections.Generic;
+using Donjon.Core.Combat;
+using Donjon.Core.Economy;
+using Donjon.Core.Session;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Donjon.Gameplay
+{
+    /// <summary>
+    /// La frappe du joueur. Dégâts, cadence et portée viennent du type d'arme qu'il a équipé,
+    /// majorés du palier atteint sur la piste de ce type : améliorer l'épée ne change rien
+    /// pour qui porte la massue.
+    /// </summary>
+    [RequireComponent(typeof(PlayerHealth))]
+    public class PlayerWeapon : MonoBehaviour
+    {
+        [Header("Input Actions")]
+        [SerializeField] private InputActionReference _attackAction;
+
+        [Header("Armes disponibles")]
+        [Tooltip("Une définition par type d'arme jouable.")]
+        [SerializeField] private List<WeaponDefinition> _weaponDefinitions = new List<WeaponDefinition>();
+
+        [Header("Portée")]
+        [Tooltip("Origine de la frappe, typiquement à hauteur de torse devant le joueur.")]
+        [SerializeField] private Transform _attackOrigin;
+        [SerializeField] private LayerMask _targetLayers = ~0;
+
+        private PlayerHealth _health;
+        private ProgressionState _progression;
+        private SessionPlayer _sessionPlayer;
+        private float _nextAttackTime;
+
+        private readonly Collider[] _hits = new Collider[16];
+
+        /// <summary>Le type d'arme actuellement porté, celui du joueur de session rattaché.</summary>
+        public WeaponType EquippedWeapon => _sessionPlayer?.EquippedWeapon ?? WeaponType.Epee;
+
+        public WeaponDefinition EquippedDefinition => FindDefinition(EquippedWeapon);
+
+        /// <summary>Dégâts d'un coup au palier courant, base du type comprise.</summary>
+        public float CurrentDamage
+        {
+            get
+            {
+                WeaponDefinition definition = EquippedDefinition;
+
+                if (definition == null)
+                {
+                    return 0f;
+                }
+
+                return _progression == null ? definition.BaseDamage : _progression.GetWeaponDamage(definition);
+            }
+        }
+
+        private void Awake()
+        {
+            _health = GetComponent<PlayerHealth>();
+        }
+
+        private void OnEnable()
+        {
+            if (_attackAction != null)
+            {
+                _attackAction.action.Enable();
+                _attackAction.action.performed += OnAttackPerformed;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_attackAction != null)
+            {
+                _attackAction.action.performed -= OnAttackPerformed;
+                _attackAction.action.Disable();
+            }
+        }
+
+        /// <summary>Rattache l'arme à la progression de l'équipe, d'où viennent les paliers.</summary>
+        public void BindProgression(ProgressionState progression)
+        {
+            _progression = progression;
+        }
+
+        /// <summary>Rattache l'arme au joueur de session, d'où vient le type équipé.</summary>
+        public void BindSessionPlayer(SessionPlayer sessionPlayer)
+        {
+            _sessionPlayer = sessionPlayer;
+        }
+
+        private void OnAttackPerformed(InputAction.CallbackContext context)
+        {
+            TryAttack();
+        }
+
+        /// <summary>
+        /// Porte un coup si la cadence de l'arme le permet. Rend vrai quand le coup est parti,
+        /// que quelque chose ait été touché ou non.
+        /// </summary>
+        public bool TryAttack()
+        {
+            if (_health != null && _health.IsDowned)
+            {
+                return false;
+            }
+
+            WeaponDefinition definition = EquippedDefinition;
+
+            if (definition == null)
+            {
+                return false;
+            }
+
+            if (Time.time < _nextAttackTime)
+            {
+                return false;
+            }
+
+            _nextAttackTime = Time.time + definition.SecondsBetweenAttacks;
+            ApplyDamageInRange(definition);
+            return true;
+        }
+
+        private void ApplyDamageInRange(WeaponDefinition definition)
+        {
+            Transform origin = _attackOrigin != null ? _attackOrigin : transform;
+            int count = Physics.OverlapSphereNonAlloc(origin.position, definition.Range, _hits, _targetLayers, QueryTriggerInteraction.Ignore);
+            float damage = CurrentDamage;
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = _hits[i];
+
+                if (hit == null || hit.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                IDamageable target = hit.GetComponentInParent<IDamageable>();
+
+                // Second garde-fou contre le joueur contre joueur : la cible refuse déjà les coups
+                // de joueur, on évite en plus de les lui adresser.
+                if (target == null || target is PlayerHealth || !target.IsAlive)
+                {
+                    continue;
+                }
+
+                target.TakeDamage(new DamageInfo(damage, gameObject, true));
+            }
+        }
+
+        private WeaponDefinition FindDefinition(WeaponType weaponType)
+        {
+            foreach (WeaponDefinition definition in _weaponDefinitions)
+            {
+                if (definition != null && definition.WeaponType == weaponType)
+                {
+                    return definition;
+                }
+            }
+
+            return null;
+        }
+    }
+}

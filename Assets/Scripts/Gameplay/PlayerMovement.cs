@@ -34,6 +34,10 @@ namespace Donjon.Gameplay
         private float _pitch;
         private bool _isLocalPlayer;
         private SessionPlayer _sessionPlayer;
+        private PlayerHealth _health;
+
+        /// <summary>Un joueur à terre est immobilisé jusqu'à ce qu'un coéquipier le relève.</summary>
+        private bool IsDowned => _health != null && _health.IsDowned;
 
         public bool IsLocalPlayer => _isLocalPlayer;
 
@@ -45,6 +49,7 @@ namespace Donjon.Gameplay
             _rigidbody = GetComponent<Rigidbody>();
             _rigidbody.freezeRotation = true;
             _yaw = transform.eulerAngles.y;
+            _health = GetComponent<PlayerHealth>();
 
             RefreshLocalAuthority();
         }
@@ -116,13 +121,15 @@ namespace Donjon.Gameplay
 
         private void Update()
         {
-            _moveInput = _moveAction.action.ReadValue<Vector2>();
+            // À terre, le joueur ne pilote plus rien : ni déplacement, ni caméra. Il reste visible
+            // et attend qu'un coéquipier vienne le relever.
+            _moveInput = IsDowned ? Vector2.zero : _moveAction.action.ReadValue<Vector2>();
 
             // Assigner un Transform "GroundCheck" (vide, placé aux pieds du personnage) donne une détection plus précise.
             Transform checkPoint = _groundCheck != null ? _groundCheck : transform;
             _isGrounded = Physics.CheckSphere(checkPoint.position, _groundCheckRadius, _groundLayer);
 
-            if (!_isLocalPlayer)
+            if (!_isLocalPlayer || IsDowned)
             {
                 return;
             }
@@ -156,7 +163,7 @@ namespace Donjon.Gameplay
 
         private void OnJumpPerformed(InputAction.CallbackContext context)
         {
-            if (!_isGrounded)
+            if (!_isGrounded || IsDowned)
             {
                 return;
             }
