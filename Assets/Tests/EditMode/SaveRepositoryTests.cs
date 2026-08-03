@@ -34,7 +34,8 @@ namespace Donjon.Tests.EditMode
         public void TearDown()
         {
             _repository.Delete();
-            Object.DestroyImmediate(_catalog);
+            // Qualifié : ce fichier importe System et UnityEngine, où Object est ambigu.
+            UnityEngine.Object.DestroyImmediate(_catalog);
         }
 
         [Test]
