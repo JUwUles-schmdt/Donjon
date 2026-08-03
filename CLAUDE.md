@@ -1,0 +1,80 @@
+# Donjon — Projet Unity
+
+## Version d'Unity
+
+- **6000.3.21f1** (Unity 6), voir `ProjectSettings/ProjectVersion.txt`.
+- Toujours ouvrir/builder le projet avec cette version exacte (ou une version compatible Unity 6) pour éviter les diffs de réimport sur les `.meta` et les assets sérialisés.
+
+## Pipeline de rendu
+
+- **URP (Universal Render Pipeline)** version 17.3.0 (`com.unity.render-pipelines.universal` dans `Packages/manifest.json`).
+- Deux configurations de qualité définies dans `Assets/Settings/` :
+  - `PC_RPAsset.asset` + `PC_Renderer.asset`
+  - `Mobile_RPAsset.asset` + `Mobile_Renderer.asset`
+- Réglages globaux URP : `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset`.
+- Volume de post-traitement par défaut : `Assets/Settings/DefaultVolumeProfile.asset` (+ `SampleSceneProfile.asset` pour la scène d'exemple).
+- Autres packages notables : Input System (1.20.0), AI Navigation (2.0.14), Timeline (1.8.12), Visual Scripting (1.9.12).
+
+## Arborescence de `Assets/`
+
+`Assets/` est organisé **par domaine, pas par type** :
+
+```
+Assets/
+├── InputSystem_Actions.inputactions   # Actions du nouvel Input System
+├── Scripts/
+│   ├── Donjon.Runtime.asmdef           # Assembly du code de jeu
+│   ├── Core/                           # Logique pure, testable sans éditeur
+│   │   ├── Combat/                     # IDamageable, HealthPool, DamageInfo
+│   │   ├── Economy/                    # Wallet, pistes d'amélioration, armes
+│   │   ├── Flow/                       # GameFlowController, LevelController, ISceneLoader
+│   │   ├── Levels/                     # Catalogue, offres, difficulté, récompenses
+│   │   ├── Save/                       # SaveData, SaveRepository (JSON)
+│   │   └── Session/                    # GameSession, SessionPlayer
+│   ├── Gameplay/                       # MonoBehaviour : joueur, armes, ennemis par niveau
+│   │   └── Levels/{Alien,Chess,Cleaning,Pirate}/
+│   ├── UI/                             # Écrans session, hub, shop
+│   └── Editor/                         # Donjon.Editor.asmdef + générateurs de montage
+├── Tests/
+│   └── EditMode/                       # Donjon.Tests.EditMode.asmdef, tests NUnit
+├── Scenes/
+└── Settings/
+```
+
+**Séparation structurante** : toute la logique de jeu vit en C# pur dans `Core/`, les `MonoBehaviour` ne sont que des façades. C'est ce qui rend la boucle testable en EditMode sans ouvrir l'éditeur — ne pas y remettre de dépendance à `UnityEngine` au-delà des types de valeur.
+
+**Montage généré, pas cliqué** : scènes, hiérarchies UI, assets de catalogue et liaisons sont construits par les scripts de `Scripts/Editor/` (`SceneBuilder`, `UiBuilder`, `CatalogBuilder`, menu `ProjectSetupMenu`). Le montage doit rester reproductible par script : une liaison faite à la main dans l'inspecteur sera perdue à la prochaine régénération.
+
+## Conventions de nommage C#
+
+- **Classes, structs, enums, interfaces, méthodes, propriétés, événements** : `PascalCase`.
+  - Les interfaces sont préfixées par `I` (ex. `IInteractable`).
+- **Champs privés** : `_camelCase` (préfixe underscore).
+- **Champs statiques privés** : `s_camelCase`.
+- **Variables locales et paramètres** : `camelCase`.
+- **Constantes (`const`)** : `PascalCase` (pas de `SCREAMING_SNAKE_CASE`).
+- **Champs sérialisés privés** (`[SerializeField] private ...`) : `_camelCase`, comme tout champ privé.
+- Un seul type public par fichier, nom du fichier = nom du type.
+- Namespaces en `PascalCase`, reflétant le dossier (ex. `Donjon.Gameplay`).
+- Éviter les abréviations peu claires ; préférer un nom explicite à un commentaire.
+
+## Règle impérative : fichiers `.meta`
+
+**Ne jamais créer, modifier ou supprimer un fichier `.meta` à la main.**
+
+- Les `.meta` sont générés et gérés exclusivement par l'éditeur Unity ; ils stockent le GUID et les paramètres d'import de chaque asset.
+- Toute modification manuelle risque de casser des références (GUID dupliqués ou perdus), corrompant scènes, prefabs et matériaux.
+- Pour renommer, déplacer ou supprimer un asset : le faire **dans l'éditeur Unity** (ou avec `git mv` suivi d'une réouverture du projet dans Unity pour laisser l'éditeur régénérer/mettre à jour les `.meta` correctement), jamais par édition directe du fichier `.meta`.
+- Si un `.meta` doit être touché par un outil automatisé (ex. script d'agent), s'abstenir et laisser Unity régénérer le fichier au prochain import.
+
+## Multijoueur
+
+- Le multijoueur sera implémenté avec **Photon Fusion 2** (pas encore installé dans `Packages/manifest.json` à ce stade).
+- Une fois intégré : préférer les mécanismes natifs de Fusion (`NetworkBehaviour`, `[Networked]`, `NetworkRunner`) plutôt que du netcode fait main.
+- Le mouvement du joueur (`Assets/Scripts/Gameplay/PlayerMovement.cs`) est pour l'instant local uniquement ; il faudra le faire passer en simulation réseau (tick Fusion) lors de l'intégration.
+- L'autorité hôte est déjà matérialisée dans `GameSession` : toute mutation d'argent ou de palier d'amélioration y passe. Ne pas court-circuiter ce point de passage, c'est lui qui rend le raccordement à Fusion possible sans réécrire l'économie.
+
+## Vérification
+
+- Tests EditMode dans `Assets/Tests/EditMode/` (Unity Test Framework 1.6.0), lancés depuis le Test Runner de l'éditeur.
+- **Ne jamais lancer `Unity.exe` en ligne de commande (batchmode)** : refus explicite de l'auteur. La validation passe par l'éditeur ouvert par l'utilisateur.
