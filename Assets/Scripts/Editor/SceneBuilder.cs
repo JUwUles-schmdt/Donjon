@@ -23,6 +23,7 @@ namespace Donjon.Editor
     {
         public const string ScenesFolder = "Assets/Scenes";
         public const string LevelScenesFolder = ScenesFolder + "/Levels";
+        public const string MainMenuSceneName = "MainMenu";
         public const string SessionSceneName = "Session";
         public const string HubSceneName = "Hub";
 
@@ -56,6 +57,7 @@ namespace Donjon.Editor
 
             List<string> scenePaths = new List<string>
             {
+                BuildMainMenuScene(),
                 BuildSessionScene(),
                 BuildHubScene(playerPrefab)
             };
@@ -66,6 +68,21 @@ namespace Donjon.Editor
             }
 
             RegisterInBuildSettings(scenePaths);
+        }
+
+        /// <summary>
+        /// Monte le menu principal, première scène du jeu. Sans amorce de boucle : rien n'y est
+        /// jouable, et la poser ferait charger la sauvegarde avant même qu'on ait cliqué sur Jouer.
+        /// </summary>
+        private static string BuildMainMenuScene()
+        {
+            string path = $"{ScenesFolder}/{MainMenuSceneName}.unity";
+            Scene scene = OpenOrCreate(path);
+
+            EnsureCamera();
+            UiBuilder.BuildMainMenu(SessionSceneName);
+
+            return Save(scene, path);
         }
 
         private static string BuildSessionScene()

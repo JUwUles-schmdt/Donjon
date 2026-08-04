@@ -24,6 +24,34 @@ namespace Donjon.Editor
         private static readonly Vector2 s_fieldSize = new Vector2(260f, 44f);
 
         /// <summary>
+        /// Monte le menu principal. Il ne connaît ni la session ni le réseau : il n'a qu'à ouvrir
+        /// l'écran suivant ou fermer le jeu.
+        /// </summary>
+        public static void BuildMainMenu(string sessionSceneName)
+        {
+            GameObject canvas = EnsureCanvas("MainMenuCanvas");
+            EnsureEventSystem();
+
+            GameObject panel = EnsurePanel(canvas.transform, "MainMenuPanel", new Vector2(620f, 420f));
+            VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            layout.spacing = 18f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+
+            CreateLabel(panel.transform, "Title", "DONJON", 64);
+            CreateLabel(panel.transform, "Subtitle", "Coopération à quatre", BodySize);
+
+            Button play = CreateButton(panel.transform, "Play", "Jouer");
+            Button quit = CreateButton(panel.transform, "Quit", "Quitter");
+            TMP_Text version = CreateLabel(panel.transform, "Version", string.Empty, 16);
+
+            MainMenuScreen screen = EnsureComponent<MainMenuScreen>(panel);
+            EditorSerialization.SetReference(screen, "_playButton", play);
+            EditorSerialization.SetReference(screen, "_quitButton", quit);
+            EditorSerialization.SetReference(screen, "_versionLabel", version);
+            EditorSerialization.SetString(screen, "_sessionSceneName", sessionSceneName);
+        }
+
+        /// <summary>
         /// Monte l'écran d'ouverture : la composition de la partie, et les deux façons d'y entrer
         /// à plusieurs — l'héberger, ou la rejoindre avec son code.
         /// </summary>
@@ -149,7 +177,7 @@ namespace Donjon.Editor
         /// moins vite pendant que l'adaptation monte est ce qui fait comprendre qu'il faut
         /// changer de manière de frapper.
         /// </summary>
-        public static void BuildAlienHud(AdaptiveAlien alien)
+        public static void BuildAlienHud(AdaptiveAlien alien, AlienBossPattern pattern)
         {
             GameObject canvas = EnsureCanvas("AlienHudCanvas");
 
@@ -175,11 +203,17 @@ namespace Donjon.Editor
 
             TMP_Text label = CreateAnchoredLabel(frame.transform, "AdaptationLabel", "Adaptation", 16, new Vector2(0f, -78f), new Vector2(680f, 20f));
 
+            // L'annonce des coups spéciaux se pose sous le cadre, hors de son fond sombre : c'est
+            // le seul élément qui doit accrocher l'œil de quelqu'un qui regardait le combat.
+            TMP_Text action = CreateAnchoredLabel(root.transform, "Action", string.Empty, 28, new Vector2(0f, -104f), new Vector2(720f, 34f));
+
             AlienVitalsHud hud = EnsureComponent<AlienVitalsHud>(root);
             EditorSerialization.SetReference(hud, "_alien", alien);
+            EditorSerialization.SetReference(hud, "_pattern", pattern);
             EditorSerialization.SetReference(hud, "_healthFill", health);
             EditorSerialization.SetReference(hud, "_adaptationFill", adaptation);
             EditorSerialization.SetReference(hud, "_adaptationLabel", label);
+            EditorSerialization.SetReference(hud, "_actionLabel", action);
         }
 
         /// <summary>Une jauge : un fond sombre, et par-dessus un remplissage qui se vide par la gauche.</summary>

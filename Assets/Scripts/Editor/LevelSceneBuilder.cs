@@ -402,12 +402,33 @@ namespace Donjon.Editor
             // l'adaptation monter, assez plafonné pour qu'aucune arme ne devienne inutile.
             EditorSerialization.SetFloat(alien, "_adaptationPerHit", 0.01f);
             EditorSerialization.SetFloat(alien, "_maxResistance", 0.33f);
-            EditorSerialization.SetFloat(alien, "_damagePerHit", 18f);
-            EditorSerialization.SetFloat(alien, "_secondsBetweenHits", 2.5f);
-            EditorSerialization.SetFloat(alien, "_range", 4f);
+            EditorSerialization.SetFloat(alien, "_vulnerableMultiplier", 2f);
+
+            AlienBossPattern pattern = EnsureComponent<AlienBossPattern>(go);
+            EditorSerialization.SetFloat(pattern, "_moveSpeed", 3.5f);
+            EditorSerialization.SetFloat(pattern, "_meleeDamage", 18f);
+            EditorSerialization.SetFloat(pattern, "_meleeRange", 4f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenMelee", 2.5f);
+
+            // La charge se voit venir plus d'une seconde à l'avance : c'est ce délai qui la rend
+            // évitable, et sans lui elle ne serait qu'un impôt sur les points de vie.
+            EditorSerialization.SetFloat(pattern, "_chargeTelegraphSeconds", 1.2f);
+            EditorSerialization.SetFloat(pattern, "_chargeSpeed", 16f);
+            EditorSerialization.SetFloat(pattern, "_chargeSeconds", 1.4f);
+            EditorSerialization.SetFloat(pattern, "_chargeDamage", 30f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenCharges", 9f);
+
+            EditorSerialization.SetFloat(pattern, "_slamTelegraphSeconds", 1.6f);
+            EditorSerialization.SetFloat(pattern, "_slamRadius", 9f);
+            EditorSerialization.SetFloat(pattern, "_slamDamage", 26f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenSlams", 8f);
+            EditorSerialization.SetFloat(pattern, "_moultSeconds", 3.5f);
+
+            // La zone de l'onde de choc doit tenir dans la salle, sinon elle n'y laisse aucun abri.
+            StretchGround(Vector3.zero, new Vector3(4f, 1f, 4f));
 
             EditorSerialization.SetReference(controller, "_alien", alien);
-            UiBuilder.BuildAlienHud(alien);
+            UiBuilder.BuildAlienHud(alien, pattern);
         }
 
         private static ChessPiece BuildPiece(string name, Vector3 position, float health, float damage, float delay, float range)

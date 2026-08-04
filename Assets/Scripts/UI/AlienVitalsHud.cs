@@ -16,9 +16,11 @@ namespace Donjon.UI
     public class AlienVitalsHud : MonoBehaviour
     {
         [SerializeField] private AdaptiveAlien _alien;
+        [SerializeField] private AlienBossPattern _pattern;
         [SerializeField] private Image _healthFill;
         [SerializeField] private Image _adaptationFill;
         [SerializeField] private TMP_Text _adaptationLabel;
+        [SerializeField] private TMP_Text _actionLabel;
 
         private void Update()
         {
@@ -53,6 +55,40 @@ namespace Donjon.UI
             if (_adaptationLabel != null)
             {
                 _adaptationLabel.text = $"Adaptation {Label(_alien.LastDamageType)} : {Mathf.RoundToInt(resistance * 100f)} %";
+            }
+
+            if (_actionLabel != null)
+            {
+                _actionLabel.text = ActionLabel();
+            }
+        }
+
+        /// <summary>
+        /// Annonce ce que l'alien s'apprête à faire. Un boss dont les coups spéciaux se voient
+        /// venir se combat ; un boss qui frappe sans prévenir se subit. La couleur de l'alien le
+        /// dit déjà dans la scène, ce texte le dit à qui regardait ailleurs.
+        /// </summary>
+        private string ActionLabel()
+        {
+            if (_pattern == null)
+            {
+                return string.Empty;
+            }
+
+            switch (_pattern.CurrentAction)
+            {
+                case AlienBossPattern.Action.AnnonceCharge:
+                    return "IL CHARGE — écartez-vous";
+                case AlienBossPattern.Action.Charge:
+                    return "CHARGE";
+                case AlienBossPattern.Action.AnnonceOnde:
+                    return "ONDE DE CHOC — éloignez-vous";
+                case AlienBossPattern.Action.Onde:
+                    return "ONDE DE CHOC";
+                case AlienBossPattern.Action.Mue:
+                    return "IL MUE — frappez maintenant";
+                default:
+                    return $"Phase : {_pattern.Phase}";
             }
         }
 
