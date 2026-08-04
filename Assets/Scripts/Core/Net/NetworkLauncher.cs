@@ -20,7 +20,7 @@ namespace Donjon.Core.Net
     public class NetworkLauncher : MonoBehaviour, INetworkRunnerCallbacks
     {
         /// <summary>Longueur du code de salon tiré pour une partie hébergée.</summary>
-        private const int CodeLength = 5;
+        public const int CodeLength = 5;
 
         // Sans I, O, 0 ni 1 : un code se lit à voix haute ou se recopie d'une capture d'écran,
         // et ces quatre caractères se confondent deux à deux dans la plupart des polices.
@@ -95,8 +95,11 @@ namespace Donjon.Core.Net
                 return;
             }
 
-            await _runner.Shutdown();
-            _runner = null;
+            // false, et surtout pas le défaut : Shutdown() détruit sinon le GameObject qui porte
+            // le runner — ici l'amorce, avec la session et la boucle de jeu dessus. Quitter une
+            // partie emporterait le jeu entier.
+            await _runner.Shutdown(false);
+            AbandonRunner(GetComponent<NetworkSceneManagerDefault>());
             SessionCode = string.Empty;
             SetStatus(NetworkStatus.Hors, string.Empty);
         }
@@ -125,33 +128,64 @@ namespace Donjon.Core.Net
             // pour l'accueillir — sinon le premier connecté est perdu.
             GameSession.Instance?.BeginNetworkSession(mode == GameMode.Host);
 
-            StartGameResult result = await _runner.StartGame(new StartGameArgs
+            StartGameResult result;
+
+            try
             {
-                GameMode = mode,
-                SessionName = sessionName,
-                PlayerCount = GameSession.MaxPlayers,
-                SceneManager = sceneManager,
+                result = await _runner.StartGame(new StartGameArgs
+                {
+                    GameMode = mode,
+                    SessionName = sessionName,
+                    PlayerCount = GameSession.MaxPlayers,
+                    SceneManager = sceneManager,
 
-                // Un client ne doit jamais créer la partie qu'il croit rejoindre : sans ce garde,
-                // un code mal recopié ouvrirait un salon vide au lieu de signaler l'erreur.
-                EnableClientSessionCreation = false
-            });
-
-            _isStarting = false;
+                    // Un client ne doit jamais créer la partie qu'il croit rejoindre : sans ce garde,
+                    // un code mal recopié ouvrirait un salon vide au lieu de signaler l'erreur.
+                    EnableClientSessionCreation = false
+                });
+            }
+            catch (Exception exception)
+            {
+                // Une exception laissée passer ne remonterait nulle part : l'appelant est un
+                // gestionnaire de clic, et l'écran resterait bloqué sur « Connexion… » avec ses
+                // deux boutons éteints. Elle vaut un échec ordinaire, dont on peut se relever.
+                Debug.LogError($"{nameof(NetworkLauncher)} : démarrage interrompu — {exception}");
+                AbandonRunner(sceneManager);
+                SetStatus(NetworkStatus.Echec, "Connexion impossible.");
+                return false;
+            }
+            finally
+            {
+                _isStarting = false;
+            }
 
             if (!result.Ok)
             {
-                GameSession.Instance?.EndNetworkSession();
-                Destroy(sceneManager);
-                Destroy(_runner);
-                _runner = null;
+                AbandonRunner(sceneManager);
                 SetStatus(NetworkStatus.Echec, TranslateFailure(mode, result));
                 return false;
             }
 
             SessionCode = sessionName;
-            SetStatus(NetworkStatus.Connecte, mode == GameMode.Host ? $"Partie ouverte — code {sessionName}" : "Connecté.");
+            SetStatus(
+                NetworkStatus.Connecte,
+                mode == GameMode.Host
+                    ? $"Partie ouverte — code {sessionName}"
+                    : "Connecté — l'hôte lance la partie.");
             return true;
+        }
+
+        /// <summary>
+        /// Défait ce qu'un démarrage raté a laissé derrière lui. La session repasse en solo :
+        /// sans ça elle resterait en mode réseau sans réseau, composition vide et sans autorité,
+        /// et le joueur ne pourrait plus rien lancer après un simple code mal recopié.
+        /// </summary>
+        private void AbandonRunner(NetworkSceneManagerDefault sceneManager)
+        {
+            GameSession.Instance?.EndNetworkSession();
+            Destroy(sceneManager);
+            Destroy(_runner);
+            _runner = null;
         }
 
         /// <summary>

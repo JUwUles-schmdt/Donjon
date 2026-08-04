@@ -3,6 +3,7 @@ using System.IO;
 using Donjon.Core.Economy;
 using Donjon.Core.Flow;
 using Donjon.Core.Levels;
+using Donjon.Core.Net;
 using Donjon.Core.Session;
 using Donjon.UI;
 using UnityEditor;
@@ -117,7 +118,8 @@ namespace Donjon.Editor
         }
 
         /// <summary>
-        /// Pose l'amorce de la boucle : la session et le contrôleur de flux, catalogues affectés.
+        /// Pose l'amorce de la boucle : la session, le lanceur réseau et le contrôleur de flux,
+        /// catalogues affectés.
         /// Elle est dans toutes les scènes et non dans la seule scène de session, sinon lancer le
         /// hub ou un niveau directement depuis l'éditeur donnerait une scène sans boucle : offre
         /// vide, tableau de quêtes à trois cartes mortes et shop inerte. Le doublon qu'elle produit
@@ -130,6 +132,12 @@ namespace Donjon.Editor
         {
             GameObject bootstrap = FindOrCreate(BootstrapName);
             EnsureComponent<GameSession>(bootstrap);
+
+            // Le lanceur va jusqu'à porter le runner sur cet objet, et c'est voulu : l'amorce
+            // survit aux changements de scène, la connexion aussi. Posée ailleurs, elle tomberait
+            // à l'entrée dans le hub.
+            EnsureComponent<NetworkLauncher>(bootstrap);
+
             GameFlowController flow = EnsureComponent<GameFlowController>(bootstrap);
 
             EditorSerialization.SetReference(

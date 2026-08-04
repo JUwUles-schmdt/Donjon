@@ -1,4 +1,6 @@
 using Donjon.Core.Levels;
+using Donjon.Core.Net;
+using Donjon.Core.Session;
 using Donjon.UI;
 using TMPro;
 using UnityEngine;
@@ -17,36 +19,71 @@ namespace Donjon.Editor
         private const int TitleSize = 36;
         private const int BodySize = 22;
 
+        private static readonly Vector2 s_buttonSize = new Vector2(180f, 44f);
+        private static readonly Vector2 s_fieldSize = new Vector2(260f, 44f);
+
+        /// <summary>
+        /// Monte l'écran d'ouverture : la composition de la partie, et les deux façons d'y entrer
+        /// à plusieurs — l'héberger, ou la rejoindre avec son code.
+        /// </summary>
         public static void BuildSessionScreen()
         {
             GameObject canvas = EnsureCanvas("SessionCanvas");
             EnsureEventSystem();
 
-            GameObject panel = EnsurePanel(canvas.transform, "SessionPanel", new Vector2(700f, 520f));
+            GameObject panel = EnsurePanel(canvas.transform, "SessionPanel", new Vector2(700f, 620f));
             VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
             layout.spacing = 12f;
+
+            // Composer la session à la main a laissé la place à la jonction en ligne : le bouton
+            // qu'un montage antérieur a posé doit disparaître, sinon il resterait cliquable sans
+            // rien faire.
+            DestroyChild(panel.transform, "AddPlayer");
 
             CreateLabel(panel.transform, "Title", "DONJON", TitleSize);
 
             GameObject rowsRoot = CreateChild(panel.transform, "Rows");
             EnsureVerticalLayout(rowsRoot).spacing = 6f;
 
-            SessionPlayerRow[] rows = new SessionPlayerRow[4];
+            SessionPlayerRow[] rows = new SessionPlayerRow[GameSession.MaxPlayers];
 
             for (int i = 0; i < rows.Length; i++)
             {
                 rows[i] = BuildSessionPlayerRow(rowsRoot.transform, i + 1);
             }
 
-            TMP_Text countLabel = CreateLabel(panel.transform, "Count", "1/4", BodySize);
-            Button addButton = CreateButton(panel.transform, "AddPlayer", "+ Ajouter un joueur");
+            TMP_Text countLabel = CreateLabel(panel.transform, "Count", $"1/{GameSession.MaxPlayers}", BodySize);
+            TMP_Text statusLabel = CreateLabel(panel.transform, "Status", string.Empty, BodySize);
+
+            Button hostButton = CreateButton(panel.transform, "Host", "Héberger une partie");
+
+            GameObject joinRow = CreateChild(panel.transform, "JoinRow");
+            HorizontalLayoutGroup joinLayout = EnsureComponent<HorizontalLayoutGroup>(joinRow);
+            joinLayout.spacing = 10f;
+            joinLayout.childAlignment = TextAnchor.MiddleCenter;
+            joinLayout.childControlWidth = true;
+            joinLayout.childControlHeight = true;
+            joinLayout.childForceExpandWidth = false;
+
+            TMP_InputField codeField = CreateInputField(joinRow.transform, "Code", "Code de la partie");
+            Button joinButton = CreateButton(joinRow.transform, "Join", "Rejoindre");
+
             Button playButton = CreateButton(panel.transform, "Play", "Jouer");
+            Button leaveButton = CreateButton(panel.transform, "Leave", "Quitter la partie");
 
             SessionScreen screen = EnsureComponent<SessionScreen>(panel);
             EditorSerialization.SetArray(screen, "_rows", rows);
-            EditorSerialization.SetReference(screen, "_addPlayerButton", addButton);
+            EditorSerialization.SetReference(screen, "_hostButton", hostButton);
+            EditorSerialization.SetReference(screen, "_joinButton", joinButton);
+            EditorSerialization.SetReference(screen, "_leaveButton", leaveButton);
             EditorSerialization.SetReference(screen, "_playButton", playButton);
+            EditorSerialization.SetReference(screen, "_codeField", codeField);
             EditorSerialization.SetReference(screen, "_countLabel", countLabel);
+            EditorSerialization.SetReference(screen, "_statusLabel", statusLabel);
+
+            // Il n'y a rien à quitter tant qu'on n'est dans aucune partie : l'écran le rallume
+            // à la connexion.
+            leaveButton.gameObject.SetActive(false);
         }
 
         /// <summary>
@@ -247,18 +284,18 @@ namespace Donjon.Editor
             layout.childForceExpandWidth = true;
             layout.childControlWidth = true;
 
-            // Le choix d'arme a quitté cet écran pour l'armurerie du hub : le bouton qu'un montage
-            // antérieur a laissé doit disparaître, sinon il resterait cliquable sans rien faire.
+            // Le choix d'arme a quitté cet écran pour l'armurerie du hub, et le retrait n'a plus
+            // lieu d'être depuis que la composition est celle des connectés. Ce que des montages
+            // antérieurs ont posé doit disparaître, sinon il resterait cliquable sans rien faire.
             DestroyChild(row.transform, "Weapon");
+            DestroyChild(row.transform, "Remove");
 
             TMP_Text name = CreateLabel(row.transform, "Name", $"Joueur {index}", BodySize);
             TMP_Text weaponLabel = CreateLabel(row.transform, "WeaponLabel", "Arme : Epee", BodySize);
-            Button remove = CreateButton(row.transform, "Remove", "Retirer");
 
             SessionPlayerRow component = EnsureComponent<SessionPlayerRow>(row);
             EditorSerialization.SetReference(component, "_nameLabel", name);
             EditorSerialization.SetReference(component, "_weaponLabel", weaponLabel);
-            EditorSerialization.SetReference(component, "_removeButton", remove);
 
             return component;
         }
@@ -408,8 +445,73 @@ namespace Donjon.Editor
             EnsureImage(go, new Color(1f, 1f, 1f, 0.2f));
             Button button = EnsureComponent<Button>(go);
             CreateLabel(go.transform, "Label", label, BodySize);
-            go.GetComponent<RectTransform>().sizeDelta = new Vector2(180f, 44f);
+            go.GetComponent<RectTransform>().sizeDelta = s_buttonSize;
+            EnsureSize(go, s_buttonSize);
             return button;
+        }
+
+        /// <summary>
+        /// Monte un champ de saisie. TMP en réclame trois morceaux : un cadre, une zone découpée
+        /// où le texte ne peut pas déborder, et deux libellés superposés — ce qu'on tape, et ce
+        /// qui s'affiche tant qu'on n'a rien tapé.
+        /// </summary>
+        private static TMP_InputField CreateInputField(Transform parent, string name, string placeholderText)
+        {
+            GameObject go = CreateChild(parent, name);
+            Image background = EnsureImage(go, new Color(1f, 1f, 1f, 0.12f));
+            go.GetComponent<RectTransform>().sizeDelta = s_fieldSize;
+            EnsureSize(go, s_fieldSize);
+
+            GameObject area = CreateChild(go.transform, "TextArea");
+            RectTransform areaRect = area.GetComponent<RectTransform>();
+            Stretch(areaRect);
+            areaRect.offsetMin = new Vector2(12f, 6f);
+            areaRect.offsetMax = new Vector2(-12f, -6f);
+            EnsureComponent<RectMask2D>(area);
+
+            TMP_Text placeholder = CreateLabel(area.transform, "Placeholder", placeholderText, BodySize);
+            TMP_Text text = CreateLabel(area.transform, "Text", string.Empty, BodySize);
+            Stretch(placeholder.rectTransform);
+            Stretch(text.rectTransform);
+
+            TMP_InputField field = EnsureComponent<TMP_InputField>(go);
+            field.targetGraphic = background;
+            field.textViewport = areaRect;
+            field.textComponent = text;
+            field.placeholder = placeholder;
+
+            // Le code est tiré dans un alphabet sans minuscules ; le saisir en majuscules évite
+            // d'avoir à expliquer que la casse ne compte pas.
+            field.characterLimit = NetworkLauncher.CodeLength;
+            field.characterValidation = TMP_InputField.CharacterValidation.None;
+            field.onFocusSelectAll = true;
+            field.lineType = TMP_InputField.LineType.SingleLine;
+
+            return field;
+        }
+
+        /// <summary>Colle un rectangle aux bords de son parent, sans marge.</summary>
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        /// <summary>
+        /// Déclare la taille voulue d'un élément placé dans un groupe de disposition. Sans elle,
+        /// un groupe qui contrôle la taille de ses enfants n'a rien à demander à un objet qui ne
+        /// porte ni texte ni groupe — il lui accorde zéro, et le bouton disparaît.
+        /// </summary>
+        private static void EnsureSize(GameObject go, Vector2 size)
+        {
+            LayoutElement element = EnsureComponent<LayoutElement>(go);
+            element.minHeight = size.y;
+            element.preferredHeight = size.y;
+            element.minWidth = size.x;
+            element.preferredWidth = size.x;
         }
 
         private static Image EnsureImage(GameObject go, Color color)
