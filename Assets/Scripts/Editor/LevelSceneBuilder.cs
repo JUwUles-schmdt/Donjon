@@ -227,18 +227,18 @@ namespace Donjon.Editor
         /// son nombre, et lui donner des dégâts convenables en plus du dédoublement en ferait la
         /// salle la plus dure du niveau — la première.
         /// </summary>
-        private static readonly (string Name, float Health, float Damage, float Delay, float Range, ChessAbility[] Abilities)[] s_chessRooms =
+        private static readonly (string Name, float Health, float Damage, float Delay, float Range, ChessMoveStyle Move, ChessAbility[] Abilities)[] s_chessRooms =
         {
-            ("Pion", 35f, 5f, 2.2f, 3f, new[] { ChessAbility.Clonage }),
-            ("Fou", 80f, 16f, 1.9f, 3.2f, new[] { ChessAbility.Teleportation }),
-            ("Tour", 240f, 32f, 1.5f, 3.6f, s_noAbility),
-            ("Cavalier", 120f, 18f, 1.8f, 3.2f, new[] { ChessAbility.Charge }),
+            ("Pion", 35f, 5f, 2.2f, 3f, ChessMoveStyle.Pion, new[] { ChessAbility.Clonage }),
+            ("Fou", 80f, 16f, 1.9f, 3.2f, ChessMoveStyle.Fou, new[] { ChessAbility.Teleportation }),
+            ("Tour", 240f, 32f, 1.5f, 3.6f, ChessMoveStyle.Tour, s_noAbility),
+            ("Cavalier", 120f, 18f, 1.8f, 3.2f, ChessMoveStyle.Cavalier, new[] { ChessAbility.Charge }),
 
             // La dame a les chiffres du fou : ce qui la rend redoutable n'est pas sa force, c'est
             // qu'on ne sait pas lequel des tours déjà vus elle va jouer.
-            ("Dame", 80f, 16f, 1.9f, 3.2f, s_noAbility),
+            ("Dame", 80f, 16f, 1.9f, 3.2f, ChessMoveStyle.Dame, s_noAbility),
 
-            ("Roi", 340f, 26f, 1.6f, 3.8f, new[] { ChessAbility.Teleportation, ChessAbility.Charge })
+            ("Roi", 340f, 26f, 1.6f, 3.8f, ChessMoveStyle.Roi, new[] { ChessAbility.Teleportation, ChessAbility.Charge })
         };
 
         /// <summary>Les tours que la dame peut emprunter : tout ce qui a été rencontré avant elle.</summary>
@@ -279,7 +279,7 @@ namespace Donjon.Editor
 
         private static ChessRoom BuildChessRoom(int index)
         {
-            (string name, float health, float damage, float delay, float range, ChessAbility[] abilities) = s_chessRooms[index];
+            (string name, float health, float damage, float delay, float range, ChessMoveStyle move, ChessAbility[] abilities) = s_chessRooms[index];
 
             float centerZ = index * ChessRoomSize;
             float half = ChessRoomSize * 0.5f;
@@ -319,7 +319,7 @@ namespace Donjon.Editor
                 door = BuildWall(room.transform, "Door", new Vector3(0f, wallY, frontZ), new Vector3(ChessDoorWidth, ChessWallHeight, 1f), Palette.ChessDoor);
             }
 
-            ChessPiece piece = BuildPiece(name, new Vector3(0f, 1f, centerZ + 3f), health, damage, delay, range, abilities);
+            ChessPiece piece = BuildPiece(name, new Vector3(0f, 1f, centerZ + 3f), health, damage, delay, range, move, abilities);
             MaterialBuilder.Paint(piece.gameObject, $"ChessPiece{index + 1}", Palette.ChessPieces[index % Palette.ChessPieces.Length]);
             piece.transform.SetParent(room.transform, true);
 
@@ -494,6 +494,7 @@ namespace Donjon.Editor
             float damage,
             float delay,
             float range,
+            ChessMoveStyle move,
             ChessAbility[] abilities)
         {
             GameObject go = EnsurePrimitive(name, PrimitiveType.Capsule, position);
@@ -505,6 +506,18 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(piece, "_secondsBetweenHits", delay);
             EditorSerialization.SetFloat(piece, "_range", range);
             EditorSerialization.SetEnumArray(piece, "_abilities", ToInts(abilities));
+
+            // Deux unités par case, soit sept cases dans une salle de quatorze : assez grand pour
+            // qu'un pas se voie, assez petit pour qu'on puisse se placer entre deux.
+            EditorSerialization.SetEnum(piece, "_moveStyle", (int)move);
+            EditorSerialization.SetFloat(piece, "_cellSize", 2f);
+            EditorSerialization.SetInt(piece, "_slideCells", 4);
+            EditorSerialization.SetFloat(piece, "_secondsBetweenSteps", 1.1f);
+            EditorSerialization.SetFloat(piece, "_stepSeconds", 0.35f);
+
+            // Le secteur tient dans la salle : les murs n'arrêtent pas une pièce qui se déplace
+            // par cases, c'est son ancrage qui la retient chez elle.
+            EditorSerialization.SetFloat(piece, "_roamRadius", 6f);
 
             // Une chance sur deux d'employer son tour plutôt que de frapper : c'est ce qui rend le
             // pion imprévisible, et c'est exactement le chiffre qui définit son dédoublement.
