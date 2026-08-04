@@ -217,16 +217,40 @@ namespace Donjon.Editor
         private const float ChessWallHeight = 5f;
         private const float ChessDoorWidth = 4f;
 
-        /// <summary>Les six gardes, de la plus faible à la plus redoutable.</summary>
-        private static readonly (string Name, float Health, float Damage, float Delay, float Range)[] s_chessRooms =
+        private static readonly ChessAbility[] s_noAbility = new ChessAbility[0];
+
+        /// <summary>
+        /// Les six gardes. Chacune se définit par ses chiffres et par le tour qu'elle sait jouer,
+        /// aucune n'ayant de code à elle.
+        ///
+        /// Le pion est délibérément dérisoire au corps à corps : sa menace n'est pas son coup mais
+        /// son nombre, et lui donner des dégâts convenables en plus du dédoublement en ferait la
+        /// salle la plus dure du niveau — la première.
+        /// </summary>
+        private static readonly (string Name, float Health, float Damage, float Delay, float Range, ChessAbility[] Abilities)[] s_chessRooms =
         {
-            ("Pion", 60f, 12f, 2f, 3f),
-            ("Cavalier", 85f, 15f, 1.9f, 3.2f),
-            ("Fou", 110f, 18f, 1.8f, 3.5f),
-            ("Tour", 145f, 22f, 1.7f, 3.8f),
-            ("Dame", 190f, 27f, 1.5f, 4.2f),
-            ("Roi", 250f, 33f, 1.4f, 4.5f)
+            ("Pion", 35f, 5f, 2.2f, 3f, new[] { ChessAbility.Clonage }),
+            ("Fou", 80f, 16f, 1.9f, 3.2f, new[] { ChessAbility.Teleportation }),
+            ("Tour", 240f, 32f, 1.5f, 3.6f, s_noAbility),
+            ("Cavalier", 120f, 18f, 1.8f, 3.2f, new[] { ChessAbility.Charge }),
+
+            // La dame a les chiffres du fou : ce qui la rend redoutable n'est pas sa force, c'est
+            // qu'on ne sait pas lequel des tours déjà vus elle va jouer.
+            ("Dame", 80f, 16f, 1.9f, 3.2f, s_noAbility),
+
+            ("Roi", 340f, 26f, 1.6f, 3.8f, new[] { ChessAbility.Teleportation, ChessAbility.Charge })
         };
+
+        /// <summary>Les tours que la dame peut emprunter : tout ce qui a été rencontré avant elle.</summary>
+        private static readonly ChessAbility[] s_queenBorrows =
+        {
+            ChessAbility.Clonage,
+            ChessAbility.Teleportation,
+            ChessAbility.Charge
+        };
+
+        private const int QueenRoomIndex = 4;
+        private const int KingRoomIndex = 5;
 
         /// <summary>
         /// Salles d'échecs : six salles murées à la file, chacune gardée par une pièce plus dure
@@ -255,7 +279,7 @@ namespace Donjon.Editor
 
         private static ChessRoom BuildChessRoom(int index)
         {
-            (string name, float health, float damage, float delay, float range) = s_chessRooms[index];
+            (string name, float health, float damage, float delay, float range, ChessAbility[] abilities) = s_chessRooms[index];
 
             float centerZ = index * ChessRoomSize;
             float half = ChessRoomSize * 0.5f;
@@ -295,12 +319,34 @@ namespace Donjon.Editor
                 door = BuildWall(room.transform, "Door", new Vector3(0f, wallY, frontZ), new Vector3(ChessDoorWidth, ChessWallHeight, 1f), Palette.ChessDoor);
             }
 
-            ChessPiece piece = BuildPiece(name, new Vector3(0f, 1f, centerZ + 3f), health, damage, delay, range);
+            ChessPiece piece = BuildPiece(name, new Vector3(0f, 1f, centerZ + 3f), health, damage, delay, range, abilities);
             MaterialBuilder.Paint(piece.gameObject, $"ChessPiece{index + 1}", Palette.ChessPieces[index % Palette.ChessPieces.Length]);
             piece.transform.SetParent(room.transform, true);
 
+            // Le roi porte une barre de boss à l'écran, les autres la leur au-dessus de la tête :
+            // c'est la seule chose qui le distingue à l'affichage, et elle suffit à l'annoncer.
+            if (index == KingRoomIndex)
+            {
+                UiBuilder.BuildChessBossBar(piece);
+            }
+            else
+            {
+                UiBuilder.BuildPieceHealthBar(piece);
+            }
+
             ChessRoom component = EnsureComponent<ChessRoom>(room);
             EditorSerialization.SetReference(component, "_piece", piece);
+
+            if (index == QueenRoomIndex)
+            {
+                EditorSerialization.SetEnumArray(component, "_borrowableAbilities", ToInts(s_queenBorrows));
+                EditorSerialization.SetFloat(component, "_borrowChance", 0.75f);
+            }
+            else
+            {
+                EditorSerialization.SetEnumArray(component, "_borrowableAbilities");
+                EditorSerialization.SetFloat(component, "_borrowChance", 0f);
+            }
 
             if (door != null)
             {
@@ -441,20 +487,58 @@ namespace Donjon.Editor
             UiBuilder.BuildAlienHud(alien, pattern);
         }
 
-        private static ChessPiece BuildPiece(string name, Vector3 position, float health, float damage, float delay, float range)
+        private static ChessPiece BuildPiece(
+            string name,
+            Vector3 position,
+            float health,
+            float damage,
+            float delay,
+            float range,
+            ChessAbility[] abilities)
         {
             GameObject go = EnsurePrimitive(name, PrimitiveType.Capsule, position);
 
             ChessPiece piece = EnsureComponent<ChessPiece>(go);
+            EditorSerialization.SetString(piece, "_displayName", name);
             EditorSerialization.SetFloat(piece, "_maxHealth", health);
             EditorSerialization.SetFloat(piece, "_damagePerHit", damage);
             EditorSerialization.SetFloat(piece, "_secondsBetweenHits", delay);
             EditorSerialization.SetFloat(piece, "_range", range);
+            EditorSerialization.SetEnumArray(piece, "_abilities", ToInts(abilities));
 
-            // La pièce reste visible dans l'éditeur : c'est le contrôleur qui masque les trois
-            // salles au démarrage du niveau et n'en rouvre qu'une à la fois.
+            // Une chance sur deux d'employer son tour plutôt que de frapper : c'est ce qui rend le
+            // pion imprévisible, et c'est exactement le chiffre qui définit son dédoublement.
+            EditorSerialization.SetFloat(piece, "_abilityChance", 0.5f);
+            EditorSerialization.SetFloat(piece, "_secondsBetweenAbilities", 6f);
+
+            // Deux dédoublements, transmis en décroissant : un pion en fait deux, qui en font
+            // chacun un. Au-delà, la première salle deviendrait la plus dure du niveau.
+            EditorSerialization.SetInt(piece, "_cloneBudget", 2);
+
+            EditorSerialization.SetFloat(piece, "_teleportDistance", 2.5f);
+            EditorSerialization.SetFloat(piece, "_chargeRange", 14f);
+            EditorSerialization.SetFloat(piece, "_chargeSpeed", 20f);
+            EditorSerialization.SetFloat(piece, "_chargeSeconds", 0.8f);
+            EditorSerialization.SetFloat(piece, "_chargeDamage", 16f);
+            EditorSerialization.SetFloat(piece, "_chargeKnockback", 12f);
+
+            // La pièce reste visible dans l'éditeur : c'est la salle qui l'endort au démarrage du
+            // niveau, et le contrôleur qui n'en réveille qu'une à la fois.
             go.SetActive(true);
             return piece;
+        }
+
+        /// <summary>Convertit des capacités en index, seule forme qu'un champ sérialisé accepte.</summary>
+        private static int[] ToInts(ChessAbility[] abilities)
+        {
+            int[] values = new int[abilities.Length];
+
+            for (int i = 0; i < abilities.Length; i++)
+            {
+                values[i] = (int)abilities[i];
+            }
+
+            return values;
         }
 
         private static GameObject EnsureRoot()

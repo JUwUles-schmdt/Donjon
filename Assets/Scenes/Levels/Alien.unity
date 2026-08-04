@@ -176,7 +176,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: b0daaec345a8d7249b8a7e5d4c4e407e, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -517,19 +517,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Alien.AlienBossPattern
   _moveSpeed: 3.5
+  _meleeTelegraphSeconds: 0.7
   _meleeDamage: 18
   _meleeRange: 4
-  _secondsBetweenMelee: 2.5
-  _chargeTelegraphSeconds: 1.2
-  _chargeSpeed: 16
-  _chargeSeconds: 1.4
-  _chargeDamage: 30
-  _chargeContactRadius: 2.5
-  _secondsBetweenCharges: 9
-  _slamTelegraphSeconds: 1.6
-  _slamRadius: 9
-  _slamDamage: 26
-  _secondsBetweenSlams: 8
+  _secondsBetweenMelee: 3
+  _leapTelegraphSeconds: 1.1
+  _leapSeconds: 0.9
+  _leapHeight: 5
+  _leapDamage: 26
+  _leapImpactRadius: 4.5
+  _secondsBetweenLeaps: 9
+  _rushTelegraphSeconds: 0.6
+  _backdashSpeed: 14
+  _backdashSeconds: 0.45
+  _suspenseSeconds: 0.7
+  _rushSpeed: 26
+  _rushSeconds: 1.1
+  _rushDamage: 34
+  _rushContactRadius: 2.5
+  _secondsBetweenRushes: 11
+  _recoverySeconds: 1.2
   _moultSeconds: 3.5
   _telegraphColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _moultColor: {r: 0.95, g: 0.95, b: 0.6, a: 1}
@@ -1200,7 +1207,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: b0daaec345a8d7249b8a7e5d4c4e407e, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1458,7 +1465,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 4, y: 1, z: 4}
+  m_LocalScale: {x: 6, y: 1, z: 6}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -1733,7 +1740,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: b0daaec345a8d7249b8a7e5d4c4e407e, type: 3}
   m_Type: 3
   m_PreserveAspect: 0
   m_FillCenter: 1

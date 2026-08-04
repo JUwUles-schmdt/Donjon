@@ -37,6 +37,16 @@ namespace Donjon.Editor
             Apply(target, fieldName, property => property.stringValue = value);
         }
 
+        public static void SetBool(Object target, string fieldName, bool value)
+        {
+            Apply(target, fieldName, property => property.boolValue = value);
+        }
+
+        public static void SetInt(Object target, string fieldName, int value)
+        {
+            Apply(target, fieldName, property => property.intValue = value);
+        }
+
         public static void SetFloat(Object target, string fieldName, float value)
         {
             Apply(target, fieldName, property => property.floatValue = value);
@@ -45,6 +55,25 @@ namespace Donjon.Editor
         public static void SetEnum(Object target, string fieldName, int value)
         {
             Apply(target, fieldName, property => property.enumValueIndex = value);
+        }
+
+        /// <summary>
+        /// Remplace le contenu d'une liste de valeurs d'énumération. Distincte de
+        /// <see cref="SetArray"/>, qui n'écrit que des références : une énumération n'est pas un
+        /// objet, et passer par le mauvais champ de <see cref="SerializedProperty"/> laisserait la
+        /// liste à zéro sans rien signaler.
+        /// </summary>
+        public static void SetEnumArray(Object target, string fieldName, params int[] values)
+        {
+            Apply(target, fieldName, property =>
+            {
+                property.arraySize = values.Length;
+
+                for (int i = 0; i < values.Length; i++)
+                {
+                    property.GetArrayElementAtIndex(i).enumValueIndex = values[i];
+                }
+            });
         }
 
         /// <summary>

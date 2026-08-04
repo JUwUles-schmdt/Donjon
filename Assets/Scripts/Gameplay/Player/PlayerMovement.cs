@@ -15,6 +15,9 @@ namespace Donjon.Gameplay.Player
         [Header("Mouvement")]
         [SerializeField] private float _moveSpeed = 5f;
 
+        [Tooltip("Vitesse à laquelle une projection s'éteint. Plus haut, plus court.")]
+        [SerializeField] private float _knockbackDamping = 4f;
+
         [Header("Saut")]
         [SerializeField] private float _jumpForce = 5f;
         [SerializeField] private LayerMask _groundLayer;
@@ -38,6 +41,7 @@ namespace Donjon.Gameplay.Player
         private bool _isControlLocked;
         private Vector3 _platformVelocity;
         private bool _isRidingPlatform;
+        private Vector3 _knockback;
 
         /// <summary>Un joueur à terre est immobilisé jusqu'à ce qu'un coéquipier le relève.</summary>
         private bool IsDowned => _health != null && _health.IsDowned;
@@ -77,6 +81,18 @@ namespace Donjon.Gameplay.Player
         public void ReleasePlatform()
         {
             _isRidingPlatform = false;
+        }
+
+        /// <summary>
+        /// Projette le joueur, le temps que la poussée s'éteigne.
+        ///
+        /// Une impulsion sur le corps ne servirait à rien : le déplacement réécrit la vitesse
+        /// horizontale à chaque pas de physique, et l'aurait effacée avant la fin de l'image.
+        /// La poussée est donc tenue à part, ajoutée au mouvement et amortie d'elle-même.
+        /// </summary>
+        public void ApplyKnockback(Vector3 velocity)
+        {
+            _knockback = velocity;
         }
 
         /// <summary>Le joueur de session que cet avatar incarne, une fois assigné.</summary>
@@ -174,6 +190,10 @@ namespace Donjon.Gameplay.Player
                 _platformVelocity = Vector3.zero;
             }
 
+            // Amortissement exponentiel : la projection est vive au départ puis s'éteint sans
+            // jamais s'arrêter net, ce qu'une soustraction linéaire donnerait.
+            _knockback *= Mathf.Exp(-_knockbackDamping * Time.deltaTime);
+
             // Un panneau ouvert prend la main : ni pivot de caméra, ni reverrouillage du curseur,
             // sinon cliquer dans le shop ferait tourner le joueur sur lui-même.
             if (!_isLocalPlayer || IsDowned || UI.InteractablePanel.IsAnyOpen)
@@ -203,7 +223,7 @@ namespace Donjon.Gameplay.Player
         {
             // Déplacement relatif à l'orientation du personnage (pilotée par la souris ci-dessus).
             Vector3 direction = transform.right * _moveInput.x + transform.forward * _moveInput.y;
-            Vector3 horizontalVelocity = direction * _moveSpeed + _platformVelocity;
+            Vector3 horizontalVelocity = direction * _moveSpeed + _platformVelocity + _knockback;
 
             _rigidbody.linearVelocity = new Vector3(horizontalVelocity.x, _rigidbody.linearVelocity.y, horizontalVelocity.z);
         }

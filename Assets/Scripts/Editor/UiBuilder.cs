@@ -2,6 +2,7 @@ using Donjon.Core.Levels;
 using Donjon.Core.Net;
 using Donjon.Core.Session;
 using Donjon.Gameplay.Levels.Alien;
+using Donjon.Gameplay.Levels.Chess;
 using Donjon.UI;
 using TMPro;
 using UnityEngine;
@@ -241,6 +242,84 @@ namespace Donjon.Editor
             rect.anchoredPosition = position;
             rect.sizeDelta = bounds;
             return label;
+        }
+
+        /// <summary>
+        /// Suspend une barre de vie au-dessus d'une pièce.
+        ///
+        /// Fille de la pièce et non posée dans la scène : le pion se dédouble en se recopiant tout
+        /// entier, et une barre restée à part n'aurait suivi aucun des deux.
+        /// </summary>
+        public static void BuildPieceHealthBar(ChessPiece piece)
+        {
+            GameObject root = CreateChild(piece.transform, "HealthBar");
+
+            Canvas canvas = EnsureComponent<Canvas>(root);
+            canvas.renderMode = RenderMode.WorldSpace;
+
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(180f, 48f);
+            rect.localPosition = new Vector3(0f, 1.4f, 0f);
+            rect.localRotation = Quaternion.identity;
+
+            // Une unité d'interface pour cent d'échelle : la barre fait ainsi moins de deux
+            // unités de large, à la mesure de la pièce et non de l'écran.
+            rect.localScale = Vector3.one * 0.01f;
+
+            GameObject track = CreateChild(root.transform, "Track");
+            EnsureImage(track, new Color(0f, 0f, 0f, 0.65f));
+
+            RectTransform trackRect = track.GetComponent<RectTransform>();
+            trackRect.anchorMin = new Vector2(0.5f, 0f);
+            trackRect.anchorMax = new Vector2(0.5f, 0f);
+            trackRect.pivot = new Vector2(0.5f, 0f);
+            trackRect.anchoredPosition = Vector2.zero;
+            trackRect.sizeDelta = new Vector2(180f, 16f);
+
+            GameObject fill = CreateChild(track.transform, "Fill");
+            Image fillImage = EnsureImage(fill, new Color(0.85f, 0.3f, 0.3f, 0.95f));
+            Stretch(fill.GetComponent<RectTransform>());
+            MakeHorizontalFill(fillImage);
+
+            TMP_Text label = CreateAnchoredLabel(root.transform, "Name", piece.DisplayName, 20, new Vector2(0f, 0f), new Vector2(180f, 26f));
+
+            ChessPieceHud hud = EnsureComponent<ChessPieceHud>(root);
+            EditorSerialization.SetReference(hud, "_piece", piece);
+            EditorSerialization.SetReference(hud, "_fill", fillImage);
+            EditorSerialization.SetReference(hud, "_label", label);
+            EditorSerialization.SetBool(hud, "_faceCamera", true);
+        }
+
+        /// <summary>
+        /// Monte la barre de boss du roi : à l'écran et non au-dessus de sa tête, parce qu'un boss
+        /// se combat en le regardant, et qu'on ne doit pas avoir à lever les yeux pour savoir où
+        /// en est le combat.
+        /// </summary>
+        public static void BuildChessBossBar(ChessPiece king)
+        {
+            GameObject canvas = EnsureCanvas("ChessBossCanvas");
+
+            GameObject root = CreateChild(canvas.transform, "KingBar");
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -24f);
+            rect.sizeDelta = new Vector2(720f, 72f);
+
+            GameObject frame = CreateChild(root.transform, "Frame");
+            EnsureImage(frame, new Color(0f, 0f, 0f, 0.5f));
+            Stretch(frame.GetComponent<RectTransform>());
+
+            TMP_Text label = CreateAnchoredLabel(frame.transform, "Name", king.DisplayName, BodySize, new Vector2(0f, -6f), new Vector2(720f, 28f));
+            Image health = CreateBar(frame.transform, "HealthTrack", new Vector2(0f, -38f), new Vector2(680f, 22f), new Color(0.8f, 0.7f, 0.25f, 0.95f));
+
+            ChessPieceHud hud = EnsureComponent<ChessPieceHud>(root);
+            EditorSerialization.SetReference(hud, "_piece", king);
+            EditorSerialization.SetReference(hud, "_fill", health);
+            EditorSerialization.SetReference(hud, "_label", label);
+            EditorSerialization.SetReference(hud, "_visuals", frame);
+            EditorSerialization.SetBool(hud, "_faceCamera", false);
         }
 
         private static void BuildCrosshair(Transform parent)

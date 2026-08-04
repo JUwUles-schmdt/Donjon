@@ -6,8 +6,8 @@ using UnityEngine;
 namespace Donjon.Gameplay.Levels.Chess
 {
     /// <summary>
-    /// Niveau du pool difficile : six salles murées à la file, chacune gardée par une pièce plus
-    /// forte que la précédente. Abattre la garde ouvre la porte vers la suivante ; franchir la
+    /// Niveau du pool difficile : six salles murées à la file, chacune tenue par une pièce plus
+    /// redoutable que la précédente. Vider une salle ouvre la porte vers la suivante ; vider la
     /// dernière achève le niveau.
     ///
     /// Il prouve qu'un niveau peut enchaîner ses propres étapes sans que la boucle en sache quoi
@@ -42,12 +42,8 @@ namespace Donjon.Gameplay.Levels.Chess
                     continue;
                 }
 
+                room.Cleared += OnRoomCleared;
                 room.Seal();
-
-                if (room.Piece != null)
-                {
-                    room.Piece.Defeated += OnPieceDefeated;
-                }
             }
 
             EnterNextRoom();
@@ -57,9 +53,9 @@ namespace Donjon.Gameplay.Levels.Chess
         {
             foreach (ChessRoom room in _rooms)
             {
-                if (room != null && room.Piece != null)
+                if (room != null)
                 {
-                    room.Piece.Defeated -= OnPieceDefeated;
+                    room.Cleared -= OnRoomCleared;
                 }
             }
         }
@@ -87,32 +83,19 @@ namespace Donjon.Gameplay.Levels.Chess
             room.Awaken();
         }
 
-        private void OnPieceDefeated(ChessPiece piece)
+        /// <summary>
+        /// Une salle est vide. La porte ouverte est la sienne et non celle de la salle courante :
+        /// la salle sait ce qu'elle avait à retenir, y compris les doubles nés en cours de route.
+        /// </summary>
+        private void OnRoomCleared(ChessRoom room)
         {
             if (!IsRunning)
             {
                 return;
             }
 
-            // La porte de la salle où la pièce vient de tomber, et non celle de la salle courante :
-            // deux gardes abattues dans le désordre ouvriraient sinon deux fois le même passage.
-            ChessRoom cleared = FindRoomOf(piece);
-            cleared?.OpenDoor();
-
+            room.OpenDoor();
             EnterNextRoom();
-        }
-
-        private ChessRoom FindRoomOf(ChessPiece piece)
-        {
-            foreach (ChessRoom room in _rooms)
-            {
-                if (room != null && room.Piece == piece)
-                {
-                    return room;
-                }
-            }
-
-            return null;
         }
     }
 }
