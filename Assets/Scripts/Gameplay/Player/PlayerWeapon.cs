@@ -31,6 +31,7 @@ namespace Donjon.Gameplay.Player
         private ProgressionState _progression;
         private SessionPlayer _sessionPlayer;
         private float _nextAttackTime;
+        private float _attackInterval;
 
         private readonly Collider[] _hits = new Collider[16];
 
@@ -45,6 +46,28 @@ namespace Donjon.Gameplay.Player
         }
 
         public WeaponDefinition EquippedDefinition => FindDefinition(EquippedWeapon);
+
+        /// <summary>
+        /// L'avancement du rechargement, de 0 au moment du coup à 1 quand l'arme est de nouveau
+        /// prête. Exposé en proportion et non en secondes restantes : le viseur en fait un arc,
+        /// et il n'a pas à savoir combien de temps dure la cadence de l'arme portée.
+        /// </summary>
+        public float CooldownProgress
+        {
+            get
+            {
+                if (_attackInterval <= 0f)
+                {
+                    return 1f;
+                }
+
+                float remaining = _nextAttackTime - Time.time;
+                return Mathf.Clamp01(1f - remaining / _attackInterval);
+            }
+        }
+
+        /// <summary>Vrai quand un coup peut partir maintenant.</summary>
+        public bool IsAttackReady => Time.time >= _nextAttackTime;
 
         /// <summary>Dégâts d'un coup au palier courant, base du type comprise.</summary>
         public float CurrentDamage
@@ -143,7 +166,8 @@ namespace Donjon.Gameplay.Player
                 return false;
             }
 
-            _nextAttackTime = Time.time + definition.SecondsBetweenAttacks;
+            _attackInterval = definition.SecondsBetweenAttacks;
+            _nextAttackTime = Time.time + _attackInterval;
             ApplyDamageInRange(definition);
             return true;
         }

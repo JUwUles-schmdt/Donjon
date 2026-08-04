@@ -92,6 +92,7 @@ namespace Donjon.Editor
             EnsurePlayer(playerPrefab);
 
             HubUi ui = UiBuilder.BuildHubUi();
+            UiBuilder.BuildPlayerHud();
 
             // Les trois points d'intérêt encerclent le point d'apparition sans qu'aucune de leurs
             // zones ne l'atteigne : l'équipe les voit tous les trois en arrivant, et n'ouvre aucun
@@ -112,6 +113,11 @@ namespace Donjon.Editor
             EnsureBootstrap();
             EnsureGround();
             GameObject player = EnsurePlayer(playerPrefab);
+
+            // L'ATH est surtout utile ici : c'est en niveau qu'on encaisse des coups et qu'on
+            // attend que l'arme se recharge.
+            UiBuilder.BuildPlayerHud();
+
             LevelSceneBuilder.BuildContent(sceneName, player);
 
             return Save(scene, path);

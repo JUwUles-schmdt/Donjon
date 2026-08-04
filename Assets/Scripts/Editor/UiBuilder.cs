@@ -87,6 +87,109 @@ namespace Donjon.Editor
         }
 
         /// <summary>
+        /// Monte l'ATH du joueur : ses points de vie en bas à gauche, et le viseur au centre.
+        /// Posé dans la scène et non sur l'avatar, parce qu'il montre l'état du seul joueur local
+        /// et qu'un avatar par joueur en donnerait autant de copies.
+        /// </summary>
+        public static void BuildPlayerHud()
+        {
+            GameObject canvas = EnsureCanvas("PlayerHudCanvas");
+            BuildVitals(canvas.transform);
+            BuildCrosshair(canvas.transform);
+        }
+
+        private static void BuildVitals(Transform parent)
+        {
+            GameObject root = CreateChild(parent, "Vitals");
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.zero;
+            rect.pivot = Vector2.zero;
+            rect.anchoredPosition = new Vector2(40f, 40f);
+            rect.sizeDelta = new Vector2(320f, 72f);
+
+            GameObject track = CreateChild(root.transform, "Track");
+            EnsureImage(track, new Color(0f, 0f, 0f, 0.55f));
+            RectTransform trackRect = track.GetComponent<RectTransform>();
+            trackRect.anchorMin = Vector2.zero;
+            trackRect.anchorMax = Vector2.zero;
+            trackRect.pivot = Vector2.zero;
+            trackRect.anchoredPosition = Vector2.zero;
+            trackRect.sizeDelta = new Vector2(320f, 28f);
+
+            GameObject fill = CreateChild(track.transform, "Fill");
+            Image fillImage = EnsureImage(fill, new Color(0.35f, 0.8f, 0.4f, 0.95f));
+            Stretch(fill.GetComponent<RectTransform>());
+
+            // Rempli par la largeur depuis la gauche : une barre de vie qui se vide par le milieu,
+            // ce que donnerait le mode par défaut, ne se lit pas d'un coup d'œil.
+            fillImage.type = Image.Type.Filled;
+            fillImage.fillMethod = Image.FillMethod.Horizontal;
+            fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
+            fillImage.fillAmount = 1f;
+
+            TMP_Text label = CreateLabel(root.transform, "Value", "100 / 100", BodySize);
+            RectTransform labelRect = label.rectTransform;
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.zero;
+            labelRect.pivot = Vector2.zero;
+            labelRect.anchoredPosition = new Vector2(0f, 34f);
+            labelRect.sizeDelta = new Vector2(320f, 32f);
+            label.alignment = TextAlignmentOptions.Left;
+
+            PlayerVitalsHud hud = EnsureComponent<PlayerVitalsHud>(root);
+            EditorSerialization.SetReference(hud, "_fill", fillImage);
+            EditorSerialization.SetReference(hud, "_label", label);
+        }
+
+        private static void BuildCrosshair(Transform parent)
+        {
+            GameObject root = CreateChild(parent, "Crosshair");
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(48f, 48f);
+
+            Image ring = CreateCenteredImage(root.transform, "Ring", CrosshairSpriteBuilder.BuildRing(), 48f);
+
+            // L'anneau se referme en tournant depuis le haut : c'est le sens d'une horloge, donc
+            // celui qu'on lit sans avoir à l'apprendre.
+            ring.type = Image.Type.Filled;
+            ring.fillMethod = Image.FillMethod.Radial360;
+            ring.fillOrigin = (int)Image.Origin360.Top;
+            ring.fillClockwise = true;
+            ring.fillAmount = 1f;
+
+            Image dot = CreateCenteredImage(root.transform, "Dot", CrosshairSpriteBuilder.BuildDot(), 48f);
+
+            Crosshair crosshair = EnsureComponent<Crosshair>(root);
+            EditorSerialization.SetReference(crosshair, "_ring", ring);
+            EditorSerialization.SetReference(crosshair, "_dot", dot);
+        }
+
+        private static Image CreateCenteredImage(Transform parent, string name, Sprite sprite, float size)
+        {
+            GameObject go = CreateChild(parent, name);
+            Image image = EnsureComponent<Image>(go);
+            image.sprite = sprite;
+            image.color = new Color(1f, 1f, 1f, 0.85f);
+
+            // Le viseur ne doit intercepter aucun clic : posé au centre, il masquerait sinon ce
+            // qui s'y trouve dans les panneaux ouverts.
+            image.raycastTarget = false;
+
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(size, size);
+            return image;
+        }
+
+        /// <summary>
         /// Monte l'interface du hub et rend ses points d'intérêt : chacun a besoin du panneau qu'il
         /// ouvre et de l'invite qu'il affiche. Seule la cagnotte reste affichée en permanence,
         /// parce qu'elle informe sans rien demander.
@@ -284,18 +387,17 @@ namespace Donjon.Editor
             layout.childForceExpandWidth = true;
             layout.childControlWidth = true;
 
-            // Le choix d'arme a quitté cet écran pour l'armurerie du hub, et le retrait n'a plus
-            // lieu d'être depuis que la composition est celle des connectés. Ce que des montages
-            // antérieurs ont posé doit disparaître, sinon il resterait cliquable sans rien faire.
+            // L'armement a quitté cet écran pour l'armurerie du hub, et le retrait n'a plus lieu
+            // d'être depuis que la composition est celle des connectés. Ce que des montages
+            // antérieurs ont posé doit disparaître, sinon il resterait affiché sans rien dire.
             DestroyChild(row.transform, "Weapon");
+            DestroyChild(row.transform, "WeaponLabel");
             DestroyChild(row.transform, "Remove");
 
             TMP_Text name = CreateLabel(row.transform, "Name", $"Joueur {index}", BodySize);
-            TMP_Text weaponLabel = CreateLabel(row.transform, "WeaponLabel", "Arme : Epee", BodySize);
 
             SessionPlayerRow component = EnsureComponent<SessionPlayerRow>(row);
             EditorSerialization.SetReference(component, "_nameLabel", name);
-            EditorSerialization.SetReference(component, "_weaponLabel", weaponLabel);
 
             return component;
         }

@@ -84,7 +84,6 @@ namespace Donjon.UI
 
             _panel.Open();
             _promptUI.SetActive(false);
-            SetCursorFree(true);
         }
 
         private void ClosePanel()
@@ -96,17 +95,6 @@ namespace Donjon.UI
 
             _panel.Close();
             _promptUI.SetActive(_playerInRange);
-            SetCursorFree(false);
-        }
-
-        /// <summary>
-        /// Libère le curseur pendant qu'un panneau est ouvert, et le reverrouille à la fermeture,
-        /// pour que la caméra ne pivote pas pendant qu'on clique dans l'interface.
-        /// </summary>
-        private static void SetCursorFree(bool isFree)
-        {
-            Cursor.lockState = isFree ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = isFree;
         }
     }
 }
