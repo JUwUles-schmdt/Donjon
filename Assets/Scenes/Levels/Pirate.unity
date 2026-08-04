@@ -805,7 +805,7 @@ GameObject:
   - component: {fileID: 652249515}
   - component: {fileID: 652249514}
   - component: {fileID: 652249513}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Ship
   m_TagString: Untagged
   m_Icon: {fileID: 0}

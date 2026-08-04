@@ -46,6 +46,10 @@ namespace Donjon.Editor
             GameObject root = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             root.name = "Player";
 
+            // L'avatar se voit surtout depuis les autres machines, la vue étant à la première
+            // personne : sa couleur sert à le distinguer des ennemis, pas à se reconnaître soi.
+            MaterialBuilder.Paint(root, "Player", Palette.Player);
+
             Rigidbody body = root.AddComponent<Rigidbody>();
             body.freezeRotation = true;
             body.interpolation = RigidbodyInterpolation.Interpolate;

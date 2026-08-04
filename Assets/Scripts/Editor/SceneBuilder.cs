@@ -98,9 +98,9 @@ namespace Donjon.Editor
             // Les trois points d'intérêt encerclent le point d'apparition sans qu'aucune de leurs
             // zones ne l'atteigne : l'équipe les voit tous les trois en arrivant, et n'ouvre aucun
             // panneau d'emblée.
-            BuildStation(ShopCounterName, new Vector3(6f, 0.5f, 0f), new Vector3(3f, 1f, 1.5f), ui.Shop);
-            BuildStation(ArmoryRackName, new Vector3(0f, 1f, 7f), new Vector3(4f, 2f, 0.5f), ui.Armory);
-            BuildStation(QuestBoardName, new Vector3(-6f, 1f, 0f), new Vector3(0.4f, 2f, 3f), ui.QuestBoard);
+            BuildStation(ShopCounterName, new Vector3(6f, 0.5f, 0f), new Vector3(3f, 1f, 1.5f), ui.Shop, Palette.ShopCounter);
+            BuildStation(ArmoryRackName, new Vector3(0f, 1f, 7f), new Vector3(4f, 2f, 0.5f), ui.Armory, Palette.ArmoryRack);
+            BuildStation(QuestBoardName, new Vector3(-6f, 1f, 0f), new Vector3(0.4f, 2f, 3f), ui.QuestBoard, Palette.QuestBoard);
 
             return Save(scene, path);
         }
@@ -198,7 +198,7 @@ namespace Donjon.Editor
         /// à la fois solide et déclencheur, et parce qu'un volume enfant hériterait de l'échelle du
         /// bloc, qui n'est pas uniforme.
         /// </summary>
-        private static void BuildStation(string name, Vector3 position, Vector3 scale, HubStation ui)
+        private static void BuildStation(string name, Vector3 position, Vector3 scale, HubStation ui, Color color)
         {
             GameObject body = GameObject.Find(name);
 
@@ -210,6 +210,10 @@ namespace Donjon.Editor
 
             body.transform.position = position;
             body.transform.localScale = scale;
+
+            // Chaque point d'intérêt a sa couleur : trois cubes gris identiques obligeraient à
+            // s'approcher de chacun pour savoir lequel est le shop.
+            MaterialBuilder.Paint(body, name, color);
 
             GameObject zone = FindOrCreate($"{name}Zone");
             zone.transform.position = position;
@@ -297,6 +301,8 @@ namespace Donjon.Editor
             // Sans cette couche, la sphère de contrôle sous les pieds ne rencontre rien et le
             // joueur se croit en l'air en permanence.
             ground.layer = layer;
+
+            MaterialBuilder.Paint(ground, "Ground", Palette.Ground);
         }
 
         private static GameObject FindOrCreate(string name)

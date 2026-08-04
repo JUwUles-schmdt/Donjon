@@ -65,6 +65,7 @@ namespace Donjon.Editor
             {
                 GameObject pile = EnsurePrimitive($"DustPile{i + 1}", PrimitiveType.Cube, spots[i]);
                 pile.transform.localScale = new Vector3(1.4f, 1f, 1.4f);
+                MaterialBuilder.Paint(pile, "DustPile", Palette.DustPile);
                 EditorSerialization.SetFloat(EnsureComponent<DustPile>(pile), "_resistance", 20f);
             }
         }
@@ -95,6 +96,7 @@ namespace Donjon.Editor
 
             // Un simple repère à la surface : avec son collider, il ferait trébucher l'équipe à l'arrivée.
             RemoveCollider(finish);
+            MaterialBuilder.Paint(finish, "FinishZone", Palette.FinishZone);
 
             EditorSerialization.SetReference(controller, "_ship", ship.transform);
             EditorSerialization.SetReference(controller, "_finishZone", finish.transform);
@@ -117,6 +119,7 @@ namespace Donjon.Editor
             if (ground != null)
             {
                 EnsureComponent<LethalWater>(ground);
+                MaterialBuilder.Paint(ground, "Sea", Palette.Sea);
             }
         }
 
@@ -136,6 +139,7 @@ namespace Donjon.Editor
             // d'appui n'interroge que cette couche, et un navire resté sur la couche par défaut
             // laisse le joueur se croire en l'air en permanence.
             SetGroundLayer(ship);
+            MaterialBuilder.Paint(ship, "ShipHull", Palette.ShipHull);
 
             // L'équipe apparaît sur le pont, et de peu au-dessus : plus haut elle tomberait à côté
             // du navire, plus bas elle apparaîtrait dans la coque.
@@ -162,6 +166,7 @@ namespace Donjon.Editor
             helm.transform.SetParent(ship.transform, false);
             helm.transform.localPosition = new Vector3(0f, 0.9f, 0.35f);
             helm.transform.localScale = new Vector3(0.12f, 0.4f, 0.05f);
+            MaterialBuilder.Paint(helm, "ShipHelm", Palette.ShipHelm);
 
             GameObject helmZone = FindOrCreate("HelmZone");
             helmZone.transform.SetParent(ship.transform, false);
@@ -195,6 +200,7 @@ namespace Donjon.Editor
             {
                 GameObject go = EnsurePrimitive($"CannonSkiff{i + 1}", PrimitiveType.Cube, posts[i]);
                 go.transform.localScale = new Vector3(2f, 1f, 3.5f);
+                MaterialBuilder.Paint(go, "Skiff", Palette.Skiff);
 
                 CannonSkiff skiff = EnsureComponent<CannonSkiff>(go);
                 EditorSerialization.SetReference(skiff, "_level", controller);
@@ -259,14 +265,14 @@ namespace Donjon.Editor
             GameObject room = FindOrCreate($"Room{index + 1}");
             room.transform.position = new Vector3(0f, 0f, centerZ);
 
-            BuildWall(room.transform, "WallLeft", new Vector3(-half, wallY, centerZ), new Vector3(1f, ChessWallHeight, ChessRoomSize));
-            BuildWall(room.transform, "WallRight", new Vector3(half, wallY, centerZ), new Vector3(1f, ChessWallHeight, ChessRoomSize));
+            BuildWall(room.transform, "WallLeft", new Vector3(-half, wallY, centerZ), new Vector3(1f, ChessWallHeight, ChessRoomSize), Palette.ChessWall);
+            BuildWall(room.transform, "WallRight", new Vector3(half, wallY, centerZ), new Vector3(1f, ChessWallHeight, ChessRoomSize), Palette.ChessWall);
 
             // Seule la première salle porte son mur d'entrée : pour les suivantes, ce rôle est
             // déjà tenu par le mur percé de la salle précédente.
             if (index == 0)
             {
-                BuildWall(room.transform, "WallBack", new Vector3(0f, wallY, centerZ - half), new Vector3(ChessRoomSize, ChessWallHeight, 1f));
+                BuildWall(room.transform, "WallBack", new Vector3(0f, wallY, centerZ - half), new Vector3(ChessRoomSize, ChessWallHeight, 1f), Palette.ChessWall);
             }
 
             float frontZ = centerZ + half;
@@ -274,7 +280,7 @@ namespace Donjon.Editor
 
             if (isLast)
             {
-                BuildWall(room.transform, "WallFront", new Vector3(0f, wallY, frontZ), new Vector3(ChessRoomSize, ChessWallHeight, 1f));
+                BuildWall(room.transform, "WallFront", new Vector3(0f, wallY, frontZ), new Vector3(ChessRoomSize, ChessWallHeight, 1f), Palette.ChessWall);
             }
             else
             {
@@ -283,13 +289,14 @@ namespace Donjon.Editor
                 float sideWidth = (ChessRoomSize - ChessDoorWidth) * 0.5f;
                 float sideOffset = (ChessDoorWidth + sideWidth) * 0.5f;
 
-                BuildWall(room.transform, "WallFrontLeft", new Vector3(-sideOffset, wallY, frontZ), new Vector3(sideWidth, ChessWallHeight, 1f));
-                BuildWall(room.transform, "WallFrontRight", new Vector3(sideOffset, wallY, frontZ), new Vector3(sideWidth, ChessWallHeight, 1f));
+                BuildWall(room.transform, "WallFrontLeft", new Vector3(-sideOffset, wallY, frontZ), new Vector3(sideWidth, ChessWallHeight, 1f), Palette.ChessWall);
+                BuildWall(room.transform, "WallFrontRight", new Vector3(sideOffset, wallY, frontZ), new Vector3(sideWidth, ChessWallHeight, 1f), Palette.ChessWall);
 
-                door = BuildWall(room.transform, "Door", new Vector3(0f, wallY, frontZ), new Vector3(ChessDoorWidth, ChessWallHeight, 1f));
+                door = BuildWall(room.transform, "Door", new Vector3(0f, wallY, frontZ), new Vector3(ChessDoorWidth, ChessWallHeight, 1f), Palette.ChessDoor);
             }
 
             ChessPiece piece = BuildPiece(name, new Vector3(0f, 1f, centerZ + 3f), health, damage, delay, range);
+            MaterialBuilder.Paint(piece.gameObject, $"ChessPiece{index + 1}", Palette.ChessPieces[index % Palette.ChessPieces.Length]);
             piece.transform.SetParent(room.transform, true);
 
             ChessRoom component = EnsureComponent<ChessRoom>(room);
@@ -310,7 +317,7 @@ namespace Donjon.Editor
         /// portent chacune un « WallLeft », et une recherche globale les ferait toutes se
         /// rabattre sur le même mur — ou en créerait six de plus à chaque relance du montage.
         /// </summary>
-        private static GameObject BuildWall(Transform parent, string name, Vector3 position, Vector3 scale)
+        private static GameObject BuildWall(Transform parent, string name, Vector3 position, Vector3 scale, Color color)
         {
             Transform existing = parent.Find(name);
             GameObject wall;
@@ -328,6 +335,7 @@ namespace Donjon.Editor
 
             wall.transform.position = position;
             wall.transform.localScale = scale;
+            MaterialBuilder.Paint(wall, name == "Door" ? "ChessDoor" : "ChessWall", color);
 
             // Une porte laissée ouverte par un montage antérieur doit se refermer : c'est le
             // contrôleur qui l'ouvre, en jeu, et la scène part toujours close.
@@ -385,6 +393,7 @@ namespace Donjon.Editor
 
             GameObject go = EnsurePrimitive("Alien", PrimitiveType.Capsule, new Vector3(0f, 1.5f, 8f));
             go.transform.localScale = new Vector3(1.5f, 1.5f, 1.5f);
+            MaterialBuilder.Paint(go, "Alien", Palette.Alien);
 
             AdaptiveAlien alien = EnsureComponent<AdaptiveAlien>(go);
             EditorSerialization.SetFloat(alien, "_maxHealth", 400f);

@@ -1,0 +1,57 @@
+using UnityEngine;
+
+namespace Donjon.Editor
+{
+    /// <summary>
+    /// Les couleurs du jeu, rassemblées.
+    ///
+    /// Réunies ici plutôt qu'écrites au fil des constructeurs, parce qu'une couleur ne se juge
+    /// jamais seule : c'est côte à côte qu'on voit si la porte se détache du mur et si l'ennemi
+    /// se détache du sol. Le montage n'étant fait que de primitives, la couleur est pour l'instant
+    /// le seul moyen de distinguer un cube d'un autre.
+    /// </summary>
+    public static class Palette
+    {
+        // --- Décor commun ---
+        public static readonly Color Ground = new Color(0.28f, 0.32f, 0.26f);
+        public static readonly Color Player = new Color(0.95f, 0.82f, 0.35f);
+
+        // --- Hub : un point d'intérêt, une couleur, pour les reconnaître de loin ---
+        public static readonly Color ShopCounter = new Color(0.85f, 0.65f, 0.2f);
+        public static readonly Color ArmoryRack = new Color(0.6f, 0.16f, 0.18f);
+        public static readonly Color QuestBoard = new Color(0.35f, 0.5f, 0.75f);
+
+        // --- Ménage ---
+        public static readonly Color DustPile = new Color(0.62f, 0.55f, 0.42f);
+
+        // --- Haute mer ---
+        public static readonly Color Sea = new Color(0.12f, 0.3f, 0.5f);
+        public static readonly Color ShipHull = new Color(0.42f, 0.27f, 0.15f);
+        public static readonly Color ShipHelm = new Color(0.72f, 0.55f, 0.28f);
+        public static readonly Color Skiff = new Color(0.25f, 0.15f, 0.12f);
+        public static readonly Color FinishZone = new Color(0.95f, 0.85f, 0.3f);
+
+        // --- Salles d'échecs ---
+        public static readonly Color ChessWall = new Color(0.2f, 0.2f, 0.24f);
+
+        /// <summary>La porte tranche volontairement sur le mur : c'est ce qui indique la sortie.</summary>
+        public static readonly Color ChessDoor = new Color(0.75f, 0.6f, 0.2f);
+
+        /// <summary>
+        /// Une teinte par garde, du clair au sombre : la salle où l'on se trouve se lit sur la
+        /// pièce qui la tient, sans compteur à l'écran.
+        /// </summary>
+        public static readonly Color[] ChessPieces =
+        {
+            new Color(0.92f, 0.9f, 0.85f),
+            new Color(0.78f, 0.74f, 0.68f),
+            new Color(0.64f, 0.58f, 0.52f),
+            new Color(0.5f, 0.43f, 0.38f),
+            new Color(0.36f, 0.29f, 0.26f),
+            new Color(0.18f, 0.14f, 0.13f)
+        };
+
+        // --- Alien ---
+        public static readonly Color Alien = new Color(0.35f, 0.8f, 0.35f);
+    }
+}
