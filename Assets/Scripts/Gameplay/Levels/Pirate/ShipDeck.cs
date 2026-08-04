@@ -37,7 +37,9 @@ namespace Donjon.Gameplay.Levels.Pirate
                 return;
             }
 
-            player.SetPlatformVelocity(Vector3.zero);
+            // Le pont est lâché, pas l'élan : sauter fait sortir du volume, et un joueur qui
+            // perdrait là la vitesse du navire retomberait derrière lui, à la mer.
+            player.ReleasePlatform();
             _aboard.Remove(player);
         }
 

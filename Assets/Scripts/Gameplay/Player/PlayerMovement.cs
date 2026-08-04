@@ -37,6 +37,7 @@ namespace Donjon.Gameplay.Player
         private PlayerHealth _health;
         private bool _isControlLocked;
         private Vector3 _platformVelocity;
+        private bool _isRidingPlatform;
 
         /// <summary>Un joueur à terre est immobilisé jusqu'à ce qu'un coéquipier le relève.</summary>
         private bool IsDowned => _health != null && _health.IsDowned;
@@ -62,6 +63,20 @@ namespace Donjon.Gameplay.Player
         public void SetPlatformVelocity(Vector3 velocity)
         {
             _platformVelocity = velocity;
+            _isRidingPlatform = true;
+        }
+
+        /// <summary>
+        /// Le joueur quitte son support, sans perdre l'élan qu'il en avait.
+        ///
+        /// C'est ce qui rend le saut praticable sur un bateau en marche : sans cet élan conservé,
+        /// quitter le pont couperait net la vitesse du navire, qui poursuivrait sa route pendant
+        /// que le sauteur retomberait sur place — c'est-à-dire à la mer. L'élan ne s'éteint qu'au
+        /// contact d'un sol immobile.
+        /// </summary>
+        public void ReleasePlatform()
+        {
+            _isRidingPlatform = false;
         }
 
         /// <summary>Le joueur de session que cet avatar incarne, une fois assigné.</summary>
@@ -151,6 +166,13 @@ namespace Donjon.Gameplay.Player
             // Assigner un Transform "GroundCheck" (vide, placé aux pieds du personnage) donne une détection plus précise.
             Transform checkPoint = _groundCheck != null ? _groundCheck : transform;
             _isGrounded = Physics.CheckSphere(checkPoint.position, _groundCheckRadius, _groundLayer);
+
+            // L'élan d'un support quitté ne s'éteint qu'à la retombée, et sur un sol qu'on ne
+            // porte plus : le couper en l'air rendrait tout saut mortel à bord.
+            if (!_isRidingPlatform && _isGrounded)
+            {
+                _platformVelocity = Vector3.zero;
+            }
 
             // Un panneau ouvert prend la main : ni pivot de caméra, ni reverrouillage du curseur,
             // sinon cliquer dans le shop ferait tourner le joueur sur lui-même.

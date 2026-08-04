@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Massue
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Economy.WeaponDefinition
   _weaponType: 2
+  _damageType: 2
   _displayName: Massue
   _baseDamage: 22
   _attacksPerSecond: 0.7

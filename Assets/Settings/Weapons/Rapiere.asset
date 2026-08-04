@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Rapiere
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Economy.WeaponDefinition
   _weaponType: 1
+  _damageType: 1
   _displayName: "Rapi\xE8re"
   _baseDamage: 8
   _attacksPerSecond: 2.2

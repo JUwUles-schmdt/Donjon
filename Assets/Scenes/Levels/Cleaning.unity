@@ -1155,6 +1155,7 @@ MonoBehaviour:
   _upgradeCatalog: {fileID: 11400000, guid: 254485ae50117ba4796104de4a9331fd, type: 2}
   _weaponCatalog: {fileID: 11400000, guid: 56560139d59b3fe4d90fac46a41f8ed9, type: 2}
   _hubSceneName: Hub
+  _readinessTimeoutSeconds: 20
 --- !u!114 &1422116023
 MonoBehaviour:
   m_ObjectHideFlags: 0

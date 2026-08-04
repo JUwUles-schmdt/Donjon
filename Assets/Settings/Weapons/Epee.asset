@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Epee
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Economy.WeaponDefinition
   _weaponType: 0
+  _damageType: 0
   _displayName: "\xC9p\xE9e"
   _baseDamage: 12
   _attacksPerSecond: 1.4

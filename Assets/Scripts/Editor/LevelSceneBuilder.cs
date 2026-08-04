@@ -132,6 +132,11 @@ namespace Donjon.Editor
             ship.transform.rotation = Quaternion.identity;
             ShipController controller = EnsureComponent<ShipController>(ship);
 
+            // Le pont compte comme un sol, sans quoi on ne saute pas dessus : la détection
+            // d'appui n'interroge que cette couche, et un navire resté sur la couche par défaut
+            // laisse le joueur se croire en l'air en permanence.
+            SetGroundLayer(ship);
+
             // L'équipe apparaît sur le pont, et de peu au-dessus : plus haut elle tomberait à côté
             // du navire, plus bas elle apparaîtrait dans la coque.
             if (player != null)
@@ -346,6 +351,24 @@ namespace Donjon.Editor
 
             ground.transform.position = position;
             ground.transform.localScale = scale;
+        }
+
+        /// <summary>
+        /// Range un objet sur la couche que la détection d'appui interroge. Tout ce sur quoi
+        /// l'équipe doit pouvoir sauter doit y figurer, le sol des scènes n'étant qu'un cas
+        /// particulier.
+        /// </summary>
+        private static void SetGroundLayer(GameObject go)
+        {
+            int layer = LayerMask.NameToLayer(SceneBuilder.GroundLayerName);
+
+            if (layer < 0)
+            {
+                Debug.LogError($"LevelSceneBuilder : la couche {SceneBuilder.GroundLayerName} n'existe pas, le saut ne fonctionnera pas sur {go.name}.");
+                return;
+            }
+
+            go.layer = layer;
         }
 
         private static GameObject FindOrCreate(string name)
