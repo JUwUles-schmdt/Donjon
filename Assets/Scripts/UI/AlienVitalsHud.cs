@@ -77,14 +77,20 @@ namespace Donjon.UI
 
             switch (_pattern.CurrentAction)
             {
-                case AlienBossPattern.Action.AnnonceCharge:
-                    return "IL CHARGE — écartez-vous";
-                case AlienBossPattern.Action.Charge:
-                    return "CHARGE";
-                case AlienBossPattern.Action.AnnonceOnde:
-                    return "ONDE DE CHOC — éloignez-vous";
-                case AlienBossPattern.Action.Onde:
-                    return "ONDE DE CHOC";
+                case AlienBossPattern.Action.AnnonceFrappe:
+                    return "IL ARME SON COUP";
+                case AlienBossPattern.Action.AnnonceBond:
+                    return "IL VISE QUELQU'UN — bougez";
+                case AlienBossPattern.Action.Bond:
+                    return "BOND";
+                case AlienBossPattern.Action.AnnonceRuee:
+                case AlienBossPattern.Action.Recul:
+                case AlienBossPattern.Action.Suspens:
+                    return "IL RECULE — dégagez sa ligne";
+                case AlienBossPattern.Action.Ruee:
+                    return "RUÉE";
+                case AlienBossPattern.Action.Repos:
+                    return "À DÉCOUVERT — frappez";
                 case AlienBossPattern.Action.Mue:
                     return "IL MUE — frappez maintenant";
                 default:

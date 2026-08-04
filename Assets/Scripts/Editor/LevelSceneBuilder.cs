@@ -406,26 +406,36 @@ namespace Donjon.Editor
 
             AlienBossPattern pattern = EnsureComponent<AlienBossPattern>(go);
             EditorSerialization.SetFloat(pattern, "_moveSpeed", 3.5f);
+
+            // Chaque coup s'annonce avant de partir : ces délais sont ce qui le rend évitable.
+            // Les raccourcir ne rend pas l'alien plus dur, seulement plus injuste.
+            EditorSerialization.SetFloat(pattern, "_meleeTelegraphSeconds", 0.7f);
             EditorSerialization.SetFloat(pattern, "_meleeDamage", 18f);
             EditorSerialization.SetFloat(pattern, "_meleeRange", 4f);
-            EditorSerialization.SetFloat(pattern, "_secondsBetweenMelee", 2.5f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenMelee", 3f);
 
-            // La charge se voit venir plus d'une seconde à l'avance : c'est ce délai qui la rend
-            // évitable, et sans lui elle ne serait qu'un impôt sur les points de vie.
-            EditorSerialization.SetFloat(pattern, "_chargeTelegraphSeconds", 1.2f);
-            EditorSerialization.SetFloat(pattern, "_chargeSpeed", 16f);
-            EditorSerialization.SetFloat(pattern, "_chargeSeconds", 1.4f);
-            EditorSerialization.SetFloat(pattern, "_chargeDamage", 30f);
-            EditorSerialization.SetFloat(pattern, "_secondsBetweenCharges", 9f);
+            EditorSerialization.SetFloat(pattern, "_leapTelegraphSeconds", 1.1f);
+            EditorSerialization.SetFloat(pattern, "_leapSeconds", 0.9f);
+            EditorSerialization.SetFloat(pattern, "_leapHeight", 5f);
+            EditorSerialization.SetFloat(pattern, "_leapDamage", 26f);
+            EditorSerialization.SetFloat(pattern, "_leapImpactRadius", 4.5f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenLeaps", 9f);
 
-            EditorSerialization.SetFloat(pattern, "_slamTelegraphSeconds", 1.6f);
-            EditorSerialization.SetFloat(pattern, "_slamRadius", 9f);
-            EditorSerialization.SetFloat(pattern, "_slamDamage", 26f);
-            EditorSerialization.SetFloat(pattern, "_secondsBetweenSlams", 8f);
+            EditorSerialization.SetFloat(pattern, "_rushTelegraphSeconds", 0.6f);
+            EditorSerialization.SetFloat(pattern, "_backdashSpeed", 14f);
+            EditorSerialization.SetFloat(pattern, "_backdashSeconds", 0.45f);
+            EditorSerialization.SetFloat(pattern, "_suspenseSeconds", 0.7f);
+            EditorSerialization.SetFloat(pattern, "_rushSpeed", 26f);
+            EditorSerialization.SetFloat(pattern, "_rushSeconds", 1.1f);
+            EditorSerialization.SetFloat(pattern, "_rushDamage", 34f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenRushes", 11f);
+
+            EditorSerialization.SetFloat(pattern, "_recoverySeconds", 1.2f);
             EditorSerialization.SetFloat(pattern, "_moultSeconds", 3.5f);
 
-            // La zone de l'onde de choc doit tenir dans la salle, sinon elle n'y laisse aucun abri.
-            StretchGround(Vector3.zero, new Vector3(4f, 1f, 4f));
+            // La salle doit laisser de quoi reculer devant une ruée de vingt-six unités par
+            // seconde : dans l'arène par défaut, on la prend contre un bord.
+            StretchGround(Vector3.zero, new Vector3(6f, 1f, 6f));
 
             EditorSerialization.SetReference(controller, "_alien", alien);
             UiBuilder.BuildAlienHud(alien, pattern);

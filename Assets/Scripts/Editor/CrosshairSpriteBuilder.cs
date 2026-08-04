@@ -5,9 +5,10 @@ using UnityEngine;
 namespace Donjon.Editor
 {
     /// <summary>
-    /// Dessine les deux formes du viseur et les enregistre comme sprites.
+    /// Dessine les formes de l'ATH et les enregistre comme sprites : le viseur, et le carré plein
+    /// dont sont faites les jauges.
     ///
-    /// Générées plutôt qu'importées : ce sont deux figures géométriques que du code décrit en
+    /// Générées plutôt qu'importées : ce sont des figures géométriques que du code décrit en
     /// quelques lignes, là où un fichier image serait un binaire opaque de plus dans le dépôt,
     /// impossible à relire et à ajuster. Le montage reste ainsi reproductible de bout en bout.
     /// </summary>
@@ -17,7 +18,20 @@ namespace Donjon.Editor
 
         private const string RingPath = SpritesFolder + "/CrosshairRing.png";
         private const string DotPath = SpritesFolder + "/CrosshairDot.png";
+        private const string BarPath = SpritesFolder + "/Bar.png";
         private const int Resolution = 128;
+
+        /// <summary>
+        /// Le carré plein des jauges.
+        ///
+        /// Indispensable, et pas seulement décoratif : une <see cref="UnityEngine.UI.Image"/> sans
+        /// sprite dessine un rectangle plein et ignore son <c>fillAmount</c>. Une barre de vie
+        /// montée sans lui reste éternellement pleine, sans qu'aucune erreur ne le signale.
+        /// </summary>
+        public static Sprite BuildBar()
+        {
+            return Build(BarPath, (_, _) => 1f);
+        }
 
         /// <summary>L'anneau, que le viseur remplit en arc pour montrer le rechargement.</summary>
         public static Sprite BuildRing()

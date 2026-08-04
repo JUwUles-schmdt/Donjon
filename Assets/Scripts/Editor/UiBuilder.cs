@@ -149,13 +149,7 @@ namespace Donjon.Editor
             GameObject fill = CreateChild(track.transform, "Fill");
             Image fillImage = EnsureImage(fill, new Color(0.35f, 0.8f, 0.4f, 0.95f));
             Stretch(fill.GetComponent<RectTransform>());
-
-            // Rempli par la largeur depuis la gauche : une barre de vie qui se vide par le milieu,
-            // ce que donnerait le mode par défaut, ne se lit pas d'un coup d'œil.
-            fillImage.type = Image.Type.Filled;
-            fillImage.fillMethod = Image.FillMethod.Horizontal;
-            fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
-            fillImage.fillAmount = 1f;
+            MakeHorizontalFill(fillImage);
 
             TMP_Text label = CreateLabel(root.transform, "Value", "100 / 100", BodySize);
             RectTransform labelRect = label.rectTransform;
@@ -232,11 +226,7 @@ namespace Donjon.Editor
             GameObject fill = CreateChild(track.transform, "Fill");
             Image fillImage = EnsureImage(fill, color);
             Stretch(fill.GetComponent<RectTransform>());
-
-            fillImage.type = Image.Type.Filled;
-            fillImage.fillMethod = Image.FillMethod.Horizontal;
-            fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
-            fillImage.fillAmount = 1f;
+            MakeHorizontalFill(fillImage);
 
             return fillImage;
         }
@@ -701,6 +691,22 @@ namespace Donjon.Editor
             field.lineType = TMP_InputField.LineType.SingleLine;
 
             return field;
+        }
+
+        /// <summary>
+        /// Fait d'une image une jauge qui se vide par la gauche.
+        ///
+        /// Le sprite est ce qui la rend possible : une image sans sprite dessine un rectangle
+        /// plein et ignore son remplissage, si bien qu'une barre de vie montée sans lui reste
+        /// éternellement pleine — sans qu'aucune erreur ne le dise.
+        /// </summary>
+        private static void MakeHorizontalFill(Image image)
+        {
+            image.sprite = CrosshairSpriteBuilder.BuildBar();
+            image.type = Image.Type.Filled;
+            image.fillMethod = Image.FillMethod.Horizontal;
+            image.fillOrigin = (int)Image.OriginHorizontal.Left;
+            image.fillAmount = 1f;
         }
 
         /// <summary>Colle un rectangle aux bords de son parent, sans marge.</summary>

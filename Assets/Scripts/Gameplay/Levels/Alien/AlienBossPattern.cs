@@ -5,14 +5,16 @@ using UnityEngine;
 namespace Donjon.Gameplay.Levels.Alien
 {
     /// <summary>
-    /// La conduite du combat contre l'alien : il traque, il charge, il frappe le sol, et il mue.
+    /// La conduite du combat contre l'alien : trois capacités, une mue, et rien d'autre.
     ///
-    /// Trois principes tiennent tout le reste. Chaque coup spécial est annoncé avant d'être porté,
-    /// pour qu'on puisse s'en écarter : un boss qui frappe sans prévenir ne se combat pas, il se
-    /// subit. Chaque phase ajoute une menace sans retirer la précédente, pour que l'équipe n'ait
-    /// jamais à désapprendre ce qu'elle vient de comprendre. Et le passage d'une phase à l'autre
-    /// le force à muer, carapace ouverte et adaptation effacée : c'est là que l'équipe est
-    /// récompensée d'avoir poussé, et c'est ce qui empêche le combat de s'enliser.
+    /// Aucun dégât ne vient du simple contact. Se tenir à côté de lui ne coûte rien : tout ce
+    /// qu'il inflige part d'une capacité annoncée, et une capacité annoncée s'évite. C'est ce qui
+    /// fait la différence entre un boss qu'on affronte et un obstacle qu'on contourne — sans cela,
+    /// la meilleure façon de jouer serait de rester loin et d'attendre.
+    ///
+    /// Ses trois coups : une frappe au corps à corps, un bond sur un joueur choisi, et un recul
+    /// suivi d'une ruée en ligne droite. Chacun est annoncé, et chacun laisse une ouverture après
+    /// coup — c'est là qu'on frappe.
     /// </summary>
     [RequireComponent(typeof(AdaptiveAlien))]
     public class AlienBossPattern : MonoBehaviour
@@ -21,34 +23,52 @@ namespace Donjon.Gameplay.Levels.Alien
         public enum Action
         {
             Traque,
-            AnnonceCharge,
-            Charge,
-            AnnonceOnde,
-            Onde,
+            AnnonceFrappe,
+            Frappe,
+            AnnonceBond,
+            Bond,
+            AnnonceRuee,
+            Recul,
+            Suspens,
+            Ruee,
+            Repos,
             Mue
         }
 
         [Header("Déplacement")]
         [SerializeField] private float _moveSpeed = 3.5f;
 
-        [Header("Corps à corps")]
+        [Header("Frappe au corps à corps")]
+        [SerializeField] private float _meleeTelegraphSeconds = 0.7f;
         [SerializeField] private float _meleeDamage = 18f;
         [SerializeField] private float _meleeRange = 4f;
-        [SerializeField] private float _secondsBetweenMelee = 2.5f;
+        [SerializeField] private float _secondsBetweenMelee = 3f;
 
-        [Header("Charge")]
-        [SerializeField] private float _chargeTelegraphSeconds = 1.2f;
-        [SerializeField] private float _chargeSpeed = 16f;
-        [SerializeField] private float _chargeSeconds = 1.4f;
-        [SerializeField] private float _chargeDamage = 30f;
-        [SerializeField] private float _chargeContactRadius = 2.5f;
-        [SerializeField] private float _secondsBetweenCharges = 9f;
+        [Header("Bond")]
+        [SerializeField] private float _leapTelegraphSeconds = 1.1f;
+        [SerializeField] private float _leapSeconds = 0.9f;
+        [SerializeField] private float _leapHeight = 5f;
+        [SerializeField] private float _leapDamage = 26f;
+        [SerializeField] private float _leapImpactRadius = 4.5f;
+        [SerializeField] private float _secondsBetweenLeaps = 9f;
 
-        [Header("Onde de choc")]
-        [SerializeField] private float _slamTelegraphSeconds = 1.6f;
-        [SerializeField] private float _slamRadius = 9f;
-        [SerializeField] private float _slamDamage = 26f;
-        [SerializeField] private float _secondsBetweenSlams = 8f;
+        [Header("Recul puis ruée")]
+        [SerializeField] private float _rushTelegraphSeconds = 0.6f;
+        [SerializeField] private float _backdashSpeed = 14f;
+        [SerializeField] private float _backdashSeconds = 0.45f;
+
+        [Tooltip("Temps suspendu entre le recul et la ruée : c'est la fenêtre pour s'écarter.")]
+        [SerializeField] private float _suspenseSeconds = 0.7f;
+
+        [SerializeField] private float _rushSpeed = 26f;
+        [SerializeField] private float _rushSeconds = 1.1f;
+        [SerializeField] private float _rushDamage = 34f;
+        [SerializeField] private float _rushContactRadius = 2.5f;
+        [SerializeField] private float _secondsBetweenRushes = 11f;
+
+        [Header("Ouverture")]
+        [Tooltip("Temps d'immobilité après une capacité : l'occasion de le frapper.")]
+        [SerializeField] private float _recoverySeconds = 1.2f;
 
         [Header("Mue")]
         [SerializeField] private float _moultSeconds = 3.5f;
@@ -67,11 +87,17 @@ namespace Donjon.Gameplay.Levels.Alien
         private AlienPhase _phase = AlienPhase.Traque;
         private Action _action = Action.Traque;
         private float _actionEndsAt;
+        private float _actionDuration;
+
         private float _nextMeleeTime;
-        private float _nextChargeTime;
-        private float _nextSlamTime;
-        private Vector3 _chargeDirection;
-        private bool _chargeHasHit;
+        private float _nextLeapTime;
+        private float _nextRushTime;
+
+        private Vector3 _rushDirection;
+        private bool _abilityHasHit;
+
+        private Vector3 _leapFrom;
+        private Vector3 _leapTo;
 
         public AlienPhase Phase => _phase;
 
@@ -88,10 +114,10 @@ namespace Donjon.Gameplay.Levels.Alien
                 _restingColor = _renderer.sharedMaterial.GetColor(s_baseColor);
             }
 
-            // Les deux coups spéciaux sont armés d'entrée mais la phase les tient à l'écart :
-            // sans ce délai initial, la première charge partirait avant que l'équipe soit à portée.
-            _nextChargeTime = Time.time + _secondsBetweenCharges;
-            _nextSlamTime = Time.time + _secondsBetweenSlams;
+            // Les capacités sont armées avec un délai : sans lui, la première ruée partirait
+            // avant que l'équipe ait eu le temps d'entrer dans la salle.
+            _nextLeapTime = Time.time + _secondsBetweenLeaps;
+            _nextRushTime = Time.time + _secondsBetweenRushes;
         }
 
         private void Update()
@@ -108,18 +134,51 @@ namespace Donjon.Gameplay.Levels.Alien
                 case Action.Traque:
                     Traquer();
                     break;
-                case Action.AnnonceCharge:
-                    AttendreFinDeLAnnonce(Action.Charge);
+
+                case Action.AnnonceFrappe:
+                    if (Annonce())
+                    {
+                        Frapper();
+                    }
+
                     break;
-                case Action.Charge:
-                    Charger();
+
+                case Action.AnnonceBond:
+                    if (Annonce())
+                    {
+                        StartLeap();
+                    }
+
                     break;
-                case Action.AnnonceOnde:
-                    AttendreFinDeLAnnonce(Action.Onde);
+
+                case Action.Bond:
+                    Bondir();
                     break;
-                case Action.Onde:
-                    FrapperLeSol();
+
+                case Action.AnnonceRuee:
+                    if (Annonce())
+                    {
+                        Begin(Action.Recul, _backdashSeconds);
+                    }
+
                     break;
+
+                case Action.Recul:
+                    Reculer();
+                    break;
+
+                case Action.Suspens:
+                    Viser();
+                    break;
+
+                case Action.Ruee:
+                    Ruer();
+                    break;
+
+                case Action.Repos:
+                    Recuperer();
+                    break;
+
                 case Action.Mue:
                     Muer();
                     break;
@@ -141,7 +200,9 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             _phase = attendue;
-            EnterMoult();
+            _alien.ResetAdaptation();
+            _alien.SetVulnerable(true);
+            Begin(Action.Mue, _moultSeconds);
         }
 
         private static AlienPhase PhaseFor(float healthRatio)
@@ -154,93 +215,101 @@ namespace Donjon.Gameplay.Levels.Alien
             return healthRatio > 0.33f ? AlienPhase.Charge : AlienPhase.Frenesie;
         }
 
+        /// <summary>
+        /// Choisit la prochaine capacité, ou se rapproche à défaut. Les capacités sont essayées de
+        /// la plus lointaine à la plus proche : la frappe passant en dernier, l'alien ne reste pas
+        /// collé à sa cible à marteler pendant que ses deux autres coups sont prêts.
+        /// </summary>
         private void Traquer()
         {
+            Paint(_restingColor);
             PlayerHealth cible = FindNearestPlayer();
 
             if (cible == null)
             {
-                Paint(_restingColor);
                 return;
             }
 
-            Paint(_restingColor);
+            float distance = FlatDistanceTo(cible.transform.position);
 
-            // Les coups spéciaux passent avant l'approche : les tenter d'abord évite que l'alien
-            // reste collé à sa cible sans jamais rien déclencher.
-            if (_phase >= AlienPhase.Frenesie && Time.time >= _nextSlamTime)
+            if (_phase >= AlienPhase.Charge && Time.time >= _nextRushTime)
             {
-                Begin(Action.AnnonceOnde, _slamTelegraphSeconds);
+                _rushDirection = FlatDirectionTo(cible.transform.position);
+                Begin(Action.AnnonceRuee, _rushTelegraphSeconds);
                 return;
             }
 
-            if (_phase >= AlienPhase.Charge && Time.time >= _nextChargeTime && !EstAPortee(cible, _meleeRange))
+            if (_phase >= AlienPhase.Frenesie && Time.time >= _nextLeapTime)
             {
-                _chargeDirection = FlatDirectionTo(cible.transform.position);
-                Begin(Action.AnnonceCharge, _chargeTelegraphSeconds);
+                _leapFrom = transform.position;
+                _leapTo = cible.transform.position;
+                Begin(Action.AnnonceBond, _leapTelegraphSeconds);
                 return;
             }
 
-            if (EstAPortee(cible, _meleeRange))
+            if (distance <= _meleeRange && Time.time >= _nextMeleeTime)
             {
-                Frapper(cible);
+                Begin(Action.AnnonceFrappe, _meleeTelegraphSeconds);
                 return;
             }
 
             Avancer(cible.transform.position, _moveSpeed);
         }
 
-        private void AttendreFinDeLAnnonce(Action suite)
+        /// <summary>
+        /// Tient l'annonce en cours et dit si elle est terminée. L'alien s'y fige : c'est ce temps
+        /// mort qui donne à l'équipe de quoi s'écarter, et qui rend le coup évitable plutôt que subi.
+        /// </summary>
+        private bool Annonce()
         {
             Paint(_telegraphColor);
-
-            // L'alien se fige pendant qu'il s'annonce : c'est ce temps mort qui donne à l'équipe
-            // de quoi se disperser, et qui rend le coup évitable plutôt que subi.
-            if (Time.time < _actionEndsAt)
-            {
-                return;
-            }
-
-            if (suite == Action.Charge)
-            {
-                _chargeHasHit = false;
-                Begin(Action.Charge, _chargeSeconds);
-                return;
-            }
-
-            Begin(Action.Onde, 0f);
+            return Time.time >= _actionEndsAt;
         }
 
-        private void Charger()
+        private void Frapper()
         {
-            transform.position += _chargeDirection * (_chargeSpeed * Time.deltaTime);
+            _nextMeleeTime = Time.time + _secondsBetweenMelee;
 
-            // Une charge ne touche qu'une fois : sans ce garde, elle infligerait ses dégâts à
-            // chaque image passée au contact.
-            if (!_chargeHasHit)
-            {
-                PlayerHealth heurte = FindPlayerWithin(_chargeContactRadius);
+            // Ceux qui se sont écartés pendant l'annonce ne sont plus là : la portée est
+            // réévaluée au moment du coup, jamais à celui où il a été décidé.
+            PlayerHealth touche = FindPlayerWithin(_meleeRange);
+            touche?.TakeDamage(new DamageInfo(_meleeDamage, gameObject, false));
 
-                if (heurte != null)
-                {
-                    _chargeHasHit = true;
-                    heurte.TakeDamage(new DamageInfo(_chargeDamage, gameObject, false));
-                }
-            }
+            Begin(Action.Repos, _recoverySeconds);
+        }
 
-            if (Time.time < _actionEndsAt)
+        private void StartLeap()
+        {
+            _abilityHasHit = false;
+            _leapFrom = transform.position;
+            Begin(Action.Bond, _leapSeconds);
+        }
+
+        /// <summary>
+        /// Le bond suit une parabole jusqu'au point visé, fixé à l'annonce et non poursuivi :
+        /// un bond qui suivrait sa cible serait inévitable, donc sans intérêt.
+        /// </summary>
+        private void Bondir()
+        {
+            float progress = _actionDuration <= 0f ? 1f : 1f - Mathf.Clamp01((_actionEndsAt - Time.time) / _actionDuration);
+
+            Vector3 flat = Vector3.Lerp(_leapFrom, _leapTo, progress);
+            float arc = _leapHeight * 4f * progress * (1f - progress);
+            transform.position = new Vector3(flat.x, flat.y + arc, flat.z);
+
+            if (progress < 1f)
             {
                 return;
             }
 
-            _nextChargeTime = Time.time + _secondsBetweenCharges;
-            Begin(Action.Traque, 0f);
+            Ecraser();
+            _nextLeapTime = Time.time + _secondsBetweenLeaps;
+            Begin(Action.Repos, _recoverySeconds);
         }
 
-        private void FrapperLeSol()
+        /// <summary>L'impact du bond : il frappe tout ce qui est resté sous lui.</summary>
+        private void Ecraser()
         {
-            // L'onde touche tout ce qui est resté dans le cercle, sans se soucier des murs :
-            // c'est une secousse, pas un projectile.
             foreach (PlayerHealth player in PlayerHealth.ActivePlayers)
             {
                 if (player == null || player.IsDowned)
@@ -248,14 +317,78 @@ namespace Donjon.Gameplay.Levels.Alien
                     continue;
                 }
 
-                if (FlatDistanceTo(player.transform.position) <= _slamRadius)
+                if (FlatDistanceTo(player.transform.position) <= _leapImpactRadius)
                 {
-                    player.TakeDamage(new DamageInfo(_slamDamage, gameObject, false));
+                    player.TakeDamage(new DamageInfo(_leapDamage, gameObject, false));
+                }
+            }
+        }
+
+        private void Reculer()
+        {
+            Paint(_telegraphColor);
+
+            // Il recule sans se retourner, face à sa cible : c'est ce qui annonce la ruée, et non
+            // une fuite. Le sens de la ruée est déjà fixé.
+            transform.position -= _rushDirection * (_backdashSpeed * Time.deltaTime);
+
+            if (Time.time >= _actionEndsAt)
+            {
+                Begin(Action.Suspens, _suspenseSeconds);
+            }
+        }
+
+        private void Viser()
+        {
+            Paint(_telegraphColor);
+
+            if (Time.time < _actionEndsAt)
+            {
+                return;
+            }
+
+            _abilityHasHit = false;
+            Begin(Action.Ruee, _rushSeconds);
+        }
+
+        private void Ruer()
+        {
+            transform.position += _rushDirection * (_rushSpeed * Time.deltaTime);
+
+            // Une ruée ne touche qu'une fois : sans ce garde, elle infligerait ses dégâts à
+            // chaque image passée au contact.
+            if (!_abilityHasHit)
+            {
+                PlayerHealth heurte = FindPlayerWithin(_rushContactRadius);
+
+                if (heurte != null)
+                {
+                    _abilityHasHit = true;
+                    heurte.TakeDamage(new DamageInfo(_rushDamage, gameObject, false));
                 }
             }
 
-            _nextSlamTime = Time.time + _secondsBetweenSlams;
-            Begin(Action.Traque, 0f);
+            if (Time.time < _actionEndsAt)
+            {
+                return;
+            }
+
+            _nextRushTime = Time.time + _secondsBetweenRushes;
+            Begin(Action.Repos, _recoverySeconds);
+        }
+
+        /// <summary>
+        /// L'immobilité qui suit chaque capacité. Elle n'est pas un temps perdu : c'est l'ouverture
+        /// que l'équipe attendait, et ce qui fait qu'esquiver un coup rapporte quelque chose.
+        /// </summary>
+        private void Recuperer()
+        {
+            Paint(_restingColor);
+
+            if (Time.time >= _actionEndsAt)
+            {
+                Begin(Action.Traque, 0f);
+            }
         }
 
         private void Muer()
@@ -269,36 +402,19 @@ namespace Donjon.Gameplay.Levels.Alien
 
             _alien.SetVulnerable(false);
 
-            // La mue laisse un répit avant le prochain coup spécial : enchaîner une charge sur la
-            // fin d'une ouverture retirerait à l'équipe le bénéfice de l'avoir provoquée.
-            _nextChargeTime = Time.time + _secondsBetweenCharges * 0.5f;
-            _nextSlamTime = Time.time + _secondsBetweenSlams * 0.5f;
+            // La mue laisse un répit avant la prochaine capacité : enchaîner une ruée sur la fin
+            // d'une ouverture retirerait à l'équipe le bénéfice de l'avoir provoquée.
+            _nextLeapTime = Time.time + _secondsBetweenLeaps * 0.5f;
+            _nextRushTime = Time.time + _secondsBetweenRushes * 0.5f;
 
             Begin(Action.Traque, 0f);
-        }
-
-        private void EnterMoult()
-        {
-            _alien.ResetAdaptation();
-            _alien.SetVulnerable(true);
-            Begin(Action.Mue, _moultSeconds);
         }
 
         private void Begin(Action action, float duration)
         {
             _action = action;
+            _actionDuration = duration;
             _actionEndsAt = Time.time + duration;
-        }
-
-        private void Frapper(PlayerHealth cible)
-        {
-            if (Time.time < _nextMeleeTime)
-            {
-                return;
-            }
-
-            _nextMeleeTime = Time.time + _secondsBetweenMelee;
-            cible.TakeDamage(new DamageInfo(_meleeDamage, gameObject, false));
         }
 
         private void Avancer(Vector3 destination, float speed)
@@ -326,11 +442,6 @@ namespace Donjon.Gameplay.Levels.Alien
             _renderer.GetPropertyBlock(_block);
             _block.SetColor(s_baseColor, color);
             _renderer.SetPropertyBlock(_block);
-        }
-
-        private bool EstAPortee(PlayerHealth player, float range)
-        {
-            return FlatDistanceTo(player.transform.position) <= range;
         }
 
         private Vector3 FlatDirectionTo(Vector3 destination)
