@@ -28,19 +28,7 @@ namespace Donjon.Gameplay.Levels.Chess
         [SerializeField] private float _range = 3f;
 
         [Header("Déplacement")]
-        [SerializeField] private ChessMoveStyle _moveStyle = ChessMoveStyle.Pion;
-
-        [Tooltip("Côté d'une case, en unités.")]
-        [SerializeField] private float _cellSize = 2f;
-
-        [Tooltip("Nombre de cases parcourues d'un trait par les pièces qui glissent.")]
-        [SerializeField] private int _slideCells = 4;
-
-        [Tooltip("Temps d'immobilité entre deux coups joués. C'est le rythme du niveau.")]
-        [SerializeField] private float _secondsBetweenSteps = 1.1f;
-
-        [Tooltip("Durée du glissement vers la case visée.")]
-        [SerializeField] private float _stepSeconds = 0.35f;
+        [SerializeField] private float _moveSpeed = 3f;
 
         [Tooltip("Distance maximale à laquelle la pièce s'écarte de son point de départ.")]
         [SerializeField] private float _roamRadius = 6f;
@@ -68,22 +56,6 @@ namespace Donjon.Gameplay.Levels.Chess
         [SerializeField] private float _chargeDamage = 16f;
         [SerializeField] private float _chargeKnockback = 12f;
 
-        private static readonly Vector2Int[] s_orthogonal =
-        {
-            new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1)
-        };
-
-        private static readonly Vector2Int[] s_diagonal =
-        {
-            new Vector2Int(1, 1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(-1, -1)
-        };
-
-        private static readonly Vector2Int[] s_knight =
-        {
-            new Vector2Int(1, 2), new Vector2Int(2, 1), new Vector2Int(-1, 2), new Vector2Int(-2, 1),
-            new Vector2Int(1, -2), new Vector2Int(2, -1), new Vector2Int(-1, -2), new Vector2Int(-2, -1)
-        };
-
         private HealthPool _health;
         private float _nextHitTime;
         private float _nextAbilityTime;
@@ -92,12 +64,6 @@ namespace Donjon.Gameplay.Levels.Chess
         private bool _chargeHasHit;
 
         private Vector3 _anchor;
-        private float _nextStepTime;
-        private Vector3 _stepFrom;
-        private Vector3 _stepTo;
-        private float _stepEndsAt;
-        private float _stepArc;
-        private bool _isStepping;
 
         /// <summary>Émis quand la pièce tombe.</summary>
         public event Action<ChessPiece> Defeated;
@@ -116,10 +82,6 @@ namespace Donjon.Gameplay.Levels.Chess
         /// <summary>Vrai pendant une charge : la pièce est lancée et ne frappe plus autrement.</summary>
         public bool IsCharging => Time.time < _chargeEndsAt;
 
-        /// <summary>Vrai pendant qu'elle rejoint la case qu'elle vient de jouer.</summary>
-        public bool IsStepping => _isStepping;
-
-        public ChessMoveStyle MoveStyle => _moveStyle;
 
         public IReadOnlyList<ChessAbility> Abilities => _abilities;
 
@@ -187,12 +149,6 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
-            if (IsStepping)
-            {
-                Glisser();
-                return;
-            }
-
             PlayerHealth cible = FindNearestPlayer();
 
             if (cible == null)
@@ -209,148 +165,58 @@ namespace Donjon.Gameplay.Levels.Chess
 
             bool aPortee = FlatDistanceTo(cible.transform.position) <= _range;
 
-            if (aPortee && Time.time >= _nextHitTime)
+            if (aPortee)
             {
-                _nextHitTime = Time.time + _secondsBetweenHits;
-                cible.TakeDamage(new DamageInfo(_damagePerHit, gameObject, false));
+                Regarder(cible.transform.position);
+
+                if (Time.time >= _nextHitTime)
+                {
+                    _nextHitTime = Time.time + _secondsBetweenHits;
+                    cible.TakeDamage(new DamageInfo(_damagePerHit, gameObject, false));
+                }
+
+                // Elle s'arrête une fois à portée : continuer d'avancer la ferait dépasser sa
+                // cible, puis revenir, indéfiniment.
                 return;
             }
 
-            // On ne joue un coup que si l'on n'atteint pas déjà sa cible : une pièce à portée qui
-            // continuerait d'avancer la dépasserait, puis reviendrait, indéfiniment.
-            if (!aPortee && Time.time >= _nextStepTime)
-            {
-                Jouer(cible.transform.position);
-            }
+            Avancer(cible.transform.position);
         }
 
         /// <summary>
-        /// Joue un coup : parmi les cases que sa nature autorise, la pièce prend celle qui la
-        /// rapproche le plus de sa cible.
+        /// Marche vers sa cible, sans dépasser son secteur.
         ///
-        /// Se déplacer par cases et non en marchant droit est ce qui fait le niveau : une tour
-        /// n'approche que par les lignes, un fou que par les diagonales, et l'équipe peut se
-        /// placer là où la pièce ne peut pas aller.
+        /// L'ancrage n'est pas un détail de confort : le déplacement se fait au transform, qui ne
+        /// teste aucune collision. Sans lui, une pièce lancée à la poursuite d'un joueur
+        /// traverserait le mur du fond et irait le chercher dans la salle suivante.
         /// </summary>
-        private void Jouer(Vector3 destination)
+        private void Avancer(Vector3 destination)
         {
-            Vector3 best = transform.position;
-            float bestDistance = FlatDistance(best, destination);
-            bool found = false;
+            Vector3 direction = FlatDirectionTo(destination);
 
-            foreach (Vector2Int move in LegalMoves())
-            {
-                Vector3 candidate = transform.position + new Vector3(move.x, 0f, move.y) * _cellSize;
-
-                // Hors de son secteur, une pièce finirait dans un mur ou dans la salle voisine :
-                // les murs ne l'arrêtent pas, c'est son ancrage qui la retient.
-                if (FlatDistance(candidate, _anchor) > _roamRadius)
-                {
-                    continue;
-                }
-
-                float distance = FlatDistance(candidate, destination);
-
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    best = candidate;
-                    found = true;
-                }
-            }
-
-            _nextStepTime = Time.time + _secondsBetweenSteps + _stepSeconds;
-
-            if (!found)
+            if (direction == Vector3.zero)
             {
                 return;
             }
 
-            _stepFrom = transform.position;
-            _stepTo = best;
-            _stepEndsAt = Time.time + _stepSeconds;
-            _isStepping = true;
+            Vector3 candidate = transform.position + direction * (_moveSpeed * Time.deltaTime);
 
-            // Seul le cavalier saute : c'est la pièce qui passe par-dessus, et l'arc le dit sans
-            // qu'aucun texte ait à l'expliquer.
-            _stepArc = _moveStyle == ChessMoveStyle.Cavalier ? _cellSize : 0f;
+            if (FlatDistance(candidate, _anchor) <= _roamRadius)
+            {
+                transform.position = candidate;
+            }
 
-            Vector3 facing = best - _stepFrom;
-            facing.y = 0f;
+            Regarder(destination);
+        }
 
-            if (facing.sqrMagnitude > 0.0001f)
+        private void Regarder(Vector3 destination)
+        {
+            Vector3 facing = FlatDirectionTo(destination);
+
+            if (facing != Vector3.zero)
             {
                 transform.rotation = Quaternion.LookRotation(facing);
             }
-        }
-
-        /// <summary>Les déplacements que la nature de la pièce autorise, en cases.</summary>
-        private IEnumerable<Vector2Int> LegalMoves()
-        {
-            switch (_moveStyle)
-            {
-                case ChessMoveStyle.Pion:
-                    return s_orthogonal;
-
-                case ChessMoveStyle.Roi:
-                    return Concat(s_orthogonal, s_diagonal);
-
-                case ChessMoveStyle.Cavalier:
-                    return s_knight;
-
-                case ChessMoveStyle.Tour:
-                    return Slide(s_orthogonal);
-
-                case ChessMoveStyle.Fou:
-                    return Slide(s_diagonal);
-
-                default:
-                    return Slide(Concat(s_orthogonal, s_diagonal));
-            }
-        }
-
-        /// <summary>Étire des directions sur plusieurs cases, ce qui distingue une tour d'un roi.</summary>
-        private IEnumerable<Vector2Int> Slide(IEnumerable<Vector2Int> directions)
-        {
-            foreach (Vector2Int direction in directions)
-            {
-                for (int distance = 1; distance <= _slideCells; distance++)
-                {
-                    yield return direction * distance;
-                }
-            }
-        }
-
-        private static IEnumerable<Vector2Int> Concat(Vector2Int[] first, Vector2Int[] second)
-        {
-            foreach (Vector2Int value in first)
-            {
-                yield return value;
-            }
-
-            foreach (Vector2Int value in second)
-            {
-                yield return value;
-            }
-        }
-
-        private void Glisser()
-        {
-            // Posée exactement sur sa case à l'arrivée : interrompre le glissement là où la
-            // dernière image l'a laissée ferait dériver la pièce hors de la grille, un peu plus
-            // à chaque coup joué.
-            if (Time.time >= _stepEndsAt)
-            {
-                transform.position = _stepTo;
-                _isStepping = false;
-                return;
-            }
-
-            float progress = 1f - Mathf.Clamp01((_stepEndsAt - Time.time) / Mathf.Max(0.0001f, _stepSeconds));
-
-            Vector3 flat = Vector3.Lerp(_stepFrom, _stepTo, progress);
-            float arc = _stepArc * 4f * progress * (1f - progress);
-            transform.position = new Vector3(flat.x, flat.y + arc, flat.z);
         }
 
         private bool TryUseAbility(PlayerHealth cible)
