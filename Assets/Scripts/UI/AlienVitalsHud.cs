@@ -91,10 +91,8 @@ namespace Donjon.UI
                     return "RUÉE";
                 case AlienBossPattern.Action.Repos:
                     return "À DÉCOUVERT — frappez";
-                case AlienBossPattern.Action.Mue:
-                    return "IL MUE — frappez maintenant";
                 default:
-                    return $"Phase : {_pattern.Phase}";
+                    return string.Empty;
             }
         }
 

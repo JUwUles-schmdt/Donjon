@@ -27,10 +27,6 @@ namespace Donjon.Gameplay.Levels.Alien
         [Tooltip("Résistance maximale à une nature de coup donnée.")]
         [SerializeField, Range(0.05f, 0.95f)] private float _maxResistance = 0.33f;
 
-        [Header("Mue")]
-        [Tooltip("Multiplicateur de dégâts pendant que l'alien mue, carapace ouverte.")]
-        [SerializeField, Range(1f, 5f)] private float _vulnerableMultiplier = 2f;
-
         private readonly Dictionary<DamageType, float> _resistances = new Dictionary<DamageType, float>();
         private HealthPool _health;
 
@@ -46,9 +42,6 @@ namespace Donjon.Gameplay.Levels.Alien
 
         /// <summary>Plafond de résistance, dont l'ATH tire l'échelle de sa jauge d'adaptation.</summary>
         public float MaxResistance => _maxResistance;
-
-        /// <summary>Vrai pendant la mue : la carapace est ouverte et les coups portent double.</summary>
-        public bool IsVulnerable { get; private set; }
 
         public bool IsAlive => Health.Current > 0f;
 
@@ -71,24 +64,6 @@ namespace Donjon.Gameplay.Levels.Alien
             return _resistances.TryGetValue(damageType, out float resistance) ? resistance : 0f;
         }
 
-        /// <summary>
-        /// Ouvre ou referme la carapace. La mue est le moment où l'équipe est récompensée d'avoir
-        /// poussé jusqu'à la phase suivante, et c'est là qu'il faut frapper fort.
-        /// </summary>
-        public void SetVulnerable(bool vulnerable)
-        {
-            IsVulnerable = vulnerable;
-        }
-
-        /// <summary>
-        /// Efface tout ce que l'alien avait appris. Appelé à chaque mue : le combat repart sur des
-        /// bases neuves, et une équipe qui avait épuisé une nature de coup peut y revenir.
-        /// </summary>
-        public void ResetAdaptation()
-        {
-            _resistances.Clear();
-        }
-
         public void TakeDamage(DamageInfo damage)
         {
             if (!IsAlive || damage.Amount <= 0f)
@@ -98,11 +73,10 @@ namespace Donjon.Gameplay.Levels.Alien
 
             LastDamageType = damage.Type;
             float resistance = GetResistance(damage.Type);
-            float multiplier = IsVulnerable ? _vulnerableMultiplier : 1f;
 
             // La résistance s'applique au coup qui la fait monter, pas au suivant : le premier
             // coup d'une nature encore inconnue passe donc en entier.
-            Health.TakeDamage(damage.Amount * (1f - resistance) * multiplier);
+            Health.TakeDamage(damage.Amount * (1f - resistance));
             _resistances[damage.Type] = Mathf.Min(_maxResistance, resistance + _adaptationPerHit);
 
             if (IsAlive)

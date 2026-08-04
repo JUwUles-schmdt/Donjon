@@ -5,16 +5,19 @@ using UnityEngine;
 namespace Donjon.Gameplay.Levels.Alien
 {
     /// <summary>
-    /// La conduite du combat contre l'alien : trois capacités, une mue, et rien d'autre.
+    /// La conduite du combat contre l'alien : trois capacités, et rien d'autre.
+    ///
+    /// Une frappe au corps à corps, un bond sur un joueur, et un recul suivi d'une ruée en ligne
+    /// droite. Les trois sont disponibles dès le début du combat : elles se relaient par leurs
+    /// seuls délais de réemploi, sans qu'un palier de vie en tienne aucune en réserve.
     ///
     /// Aucun dégât ne vient du simple contact. Se tenir à côté de lui ne coûte rien : tout ce
     /// qu'il inflige part d'une capacité annoncée, et une capacité annoncée s'évite. C'est ce qui
     /// fait la différence entre un boss qu'on affronte et un obstacle qu'on contourne — sans cela,
     /// la meilleure façon de jouer serait de rester loin et d'attendre.
     ///
-    /// Ses trois coups : une frappe au corps à corps, un bond sur un joueur choisi, et un recul
-    /// suivi d'une ruée en ligne droite. Chacun est annoncé, et chacun laisse une ouverture après
-    /// coup — c'est là qu'on frappe.
+    /// Chaque capacité laisse une ouverture après coup, pendant laquelle il reste immobile et à
+    /// découvert : c'est là qu'on frappe, et c'est ce qui fait qu'esquiver rapporte quelque chose.
     /// </summary>
     [RequireComponent(typeof(AdaptiveAlien))]
     public class AlienBossPattern : MonoBehaviour
@@ -31,8 +34,7 @@ namespace Donjon.Gameplay.Levels.Alien
             Recul,
             Suspens,
             Ruee,
-            Repos,
-            Mue
+            Repos
         }
 
         [Header("Déplacement")]
@@ -70,12 +72,8 @@ namespace Donjon.Gameplay.Levels.Alien
         [Tooltip("Temps d'immobilité après une capacité : l'occasion de le frapper.")]
         [SerializeField] private float _recoverySeconds = 1.2f;
 
-        [Header("Mue")]
-        [SerializeField] private float _moultSeconds = 3.5f;
-
         [Header("Couleurs d'annonce")]
         [SerializeField] private Color _telegraphColor = new Color(1f, 0.45f, 0.1f);
-        [SerializeField] private Color _moultColor = new Color(0.95f, 0.95f, 0.6f);
 
         private static readonly int s_baseColor = Shader.PropertyToID("_BaseColor");
 
@@ -84,7 +82,6 @@ namespace Donjon.Gameplay.Levels.Alien
         private MaterialPropertyBlock _block;
         private Color _restingColor;
 
-        private AlienPhase _phase = AlienPhase.Traque;
         private Action _action = Action.Traque;
         private float _actionEndsAt;
         private float _actionDuration;
@@ -98,8 +95,6 @@ namespace Donjon.Gameplay.Levels.Alien
 
         private Vector3 _leapFrom;
         private Vector3 _leapTo;
-
-        public AlienPhase Phase => _phase;
 
         public Action CurrentAction => _action;
 
@@ -126,8 +121,6 @@ namespace Donjon.Gameplay.Levels.Alien
             {
                 return;
             }
-
-            UpdatePhase();
 
             switch (_action)
             {
@@ -178,41 +171,7 @@ namespace Donjon.Gameplay.Levels.Alien
                 case Action.Repos:
                     Recuperer();
                     break;
-
-                case Action.Mue:
-                    Muer();
-                    break;
             }
-        }
-
-        /// <summary>
-        /// Fait passer l'alien à la phase que sa vie commande. Le passage force une mue : c'est ce
-        /// qui distingue un boss d'un sac de points de vie, et cela tombe au moment où l'équipe a
-        /// le plus besoin d'une ouverture.
-        /// </summary>
-        private void UpdatePhase()
-        {
-            AlienPhase attendue = PhaseFor(_alien.Health.Ratio);
-
-            if (attendue == _phase)
-            {
-                return;
-            }
-
-            _phase = attendue;
-            _alien.ResetAdaptation();
-            _alien.SetVulnerable(true);
-            Begin(Action.Mue, _moultSeconds);
-        }
-
-        private static AlienPhase PhaseFor(float healthRatio)
-        {
-            if (healthRatio > 0.66f)
-            {
-                return AlienPhase.Traque;
-            }
-
-            return healthRatio > 0.33f ? AlienPhase.Charge : AlienPhase.Frenesie;
         }
 
         /// <summary>
@@ -232,14 +191,14 @@ namespace Donjon.Gameplay.Levels.Alien
 
             float distance = FlatDistanceTo(cible.transform.position);
 
-            if (_phase >= AlienPhase.Charge && Time.time >= _nextRushTime)
+            if (Time.time >= _nextRushTime)
             {
                 _rushDirection = FlatDirectionTo(cible.transform.position);
                 Begin(Action.AnnonceRuee, _rushTelegraphSeconds);
                 return;
             }
 
-            if (_phase >= AlienPhase.Frenesie && Time.time >= _nextLeapTime)
+            if (Time.time >= _nextLeapTime)
             {
                 _leapFrom = transform.position;
                 _leapTo = cible.transform.position;
@@ -389,25 +348,6 @@ namespace Donjon.Gameplay.Levels.Alien
             {
                 Begin(Action.Traque, 0f);
             }
-        }
-
-        private void Muer()
-        {
-            Paint(_moultColor);
-
-            if (Time.time < _actionEndsAt)
-            {
-                return;
-            }
-
-            _alien.SetVulnerable(false);
-
-            // La mue laisse un répit avant la prochaine capacité : enchaîner une ruée sur la fin
-            // d'une ouverture retirerait à l'équipe le bénéfice de l'avoir provoquée.
-            _nextLeapTime = Time.time + _secondsBetweenLeaps * 0.5f;
-            _nextRushTime = Time.time + _secondsBetweenRushes * 0.5f;
-
-            Begin(Action.Traque, 0f);
         }
 
         private void Begin(Action action, float duration)

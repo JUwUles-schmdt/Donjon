@@ -914,6 +914,8 @@ MonoBehaviour:
   _damagePerHit: 18
   _secondsBetweenHits: 1.8
   _range: 3.2
+  _moveSpeed: 4.5
+  _roamRadius: 6
   _abilities: 02000000
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
@@ -1340,6 +1342,8 @@ MonoBehaviour:
   _damagePerHit: 16
   _secondsBetweenHits: 1.9
   _range: 3.2
+  _moveSpeed: 3.2
+  _roamRadius: 6
   _abilities: 
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
@@ -1595,6 +1599,8 @@ MonoBehaviour:
   _damagePerHit: 26
   _secondsBetweenHits: 1.6
   _range: 3.8
+  _moveSpeed: 3
+  _roamRadius: 6
   _abilities: 0100000002000000
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
@@ -2603,6 +2609,8 @@ MonoBehaviour:
   _damagePerHit: 16
   _secondsBetweenHits: 1.9
   _range: 3.2
+  _moveSpeed: 3.2
+  _roamRadius: 6
   _abilities: 01000000
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
@@ -4610,6 +4618,8 @@ MonoBehaviour:
   _damagePerHit: 5
   _secondsBetweenHits: 2.2
   _range: 3
+  _moveSpeed: 2.2
+  _roamRadius: 6
   _abilities: 00000000
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
@@ -6528,6 +6538,8 @@ MonoBehaviour:
   _damagePerHit: 32
   _secondsBetweenHits: 1.5
   _range: 3.6
+  _moveSpeed: 1.8
+  _roamRadius: 6
   _abilities: 
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6

@@ -452,7 +452,6 @@ namespace Donjon.Editor
             // l'adaptation monter, assez plafonné pour qu'aucune arme ne devienne inutile.
             EditorSerialization.SetFloat(alien, "_adaptationPerHit", 0.01f);
             EditorSerialization.SetFloat(alien, "_maxResistance", 0.33f);
-            EditorSerialization.SetFloat(alien, "_vulnerableMultiplier", 2f);
 
             AlienBossPattern pattern = EnsureComponent<AlienBossPattern>(go);
             EditorSerialization.SetFloat(pattern, "_moveSpeed", 3.5f);
@@ -481,7 +480,6 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(pattern, "_secondsBetweenRushes", 11f);
 
             EditorSerialization.SetFloat(pattern, "_recoverySeconds", 1.2f);
-            EditorSerialization.SetFloat(pattern, "_moultSeconds", 3.5f);
 
             // La salle doit laisser de quoi reculer devant une ruée de vingt-six unités par
             // seconde : dans l'arène par défaut, on la prend contre un bord.
