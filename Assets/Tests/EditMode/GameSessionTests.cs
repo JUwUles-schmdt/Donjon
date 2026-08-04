@@ -187,6 +187,144 @@ namespace Donjon.Tests.EditMode
             Assert.AreEqual(GameSession.MaxPlayers, _session.Players.Count);
         }
 
+        [Test]
+        public void OuvrirUneSessionReseau_OublieLaCompositionSolo()
+        {
+            _session.EnsureLocalPlayer();
+
+            _session.BeginNetworkSession(true);
+
+            Assert.IsTrue(_session.IsNetworked);
+            Assert.IsEmpty(_session.Players);
+            Assert.IsNull(_session.LocalPlayer);
+        }
+
+        [Test]
+        public void LHoteEstLeJoueurDuDernierIndex_PasLePremierArrive()
+        {
+            // Fusion réserve le dernier index au joueur serveur : sur un client, le premier
+            // joueur signalé n'est donc pas l'hôte.
+            _session.BeginNetworkSession(false);
+
+            _session.OnNetworkPlayerJoined(0, true);
+            _session.OnNetworkPlayerJoined(3, false);
+
+            Assert.AreEqual(3, _session.Host.NetworkId);
+            Assert.AreEqual(1, CompteHotes());
+        }
+
+        [Test]
+        public void LAutoriteHote_SuitLeRunnerEtNonLaComposition()
+        {
+            _session.BeginNetworkSession(false);
+            _session.OnNetworkPlayerJoined(0, true);
+
+            // Le joueur local est bien là, mais c'est un client : il ne lance ni niveau ni achat.
+            Assert.IsNotNull(_session.LocalPlayer);
+            Assert.IsFalse(_session.HasHostAuthority);
+        }
+
+        [Test]
+        public void LAutoriteHote_EstAcquiseDesLouvertureDeLaPartie()
+        {
+            _session.BeginNetworkSession(true);
+
+            Assert.IsTrue(_session.HasHostAuthority);
+        }
+
+        [Test]
+        public void LeJoueurLocal_EstCeluiSignaleParLeReseau()
+        {
+            _session.BeginNetworkSession(false);
+
+            _session.OnNetworkPlayerJoined(3, false);
+            SessionPlayer local = _session.OnNetworkPlayerJoined(1, true);
+
+            Assert.AreSame(local, _session.LocalPlayer);
+            Assert.IsFalse(local.IsHost);
+        }
+
+        [Test]
+        public void UneArriveeRejouee_NeCreePasDeDoublon()
+        {
+            _session.BeginNetworkSession(true);
+
+            SessionPlayer premier = _session.OnNetworkPlayerJoined(3, true);
+            SessionPlayer rejoue = _session.OnNetworkPlayerJoined(3, true);
+
+            Assert.AreSame(premier, rejoue);
+            Assert.AreEqual(1, _session.Players.Count);
+        }
+
+        [Test]
+        public void UnDepartReseau_RetireLeJoueurEtRenumeroteLesAutres()
+        {
+            _session.BeginNetworkSession(true);
+            _session.OnNetworkPlayerJoined(0, false);
+            _session.OnNetworkPlayerJoined(1, false);
+            _session.OnNetworkPlayerJoined(3, true);
+
+            Assert.IsTrue(_session.OnNetworkPlayerLeft(0));
+
+            Assert.AreEqual(2, _session.Players.Count);
+            Assert.AreEqual("Joueur 1", _session.Players[0].DisplayName);
+            Assert.AreEqual("Joueur 2", _session.Players[1].DisplayName);
+            Assert.AreSame(_session.LocalPlayer, _session.Host);
+        }
+
+        [Test]
+        public void UnDepartInconnu_NeChangeRien()
+        {
+            _session.BeginNetworkSession(true);
+            _session.OnNetworkPlayerJoined(3, true);
+
+            Assert.IsFalse(_session.OnNetworkPlayerLeft(2));
+            Assert.AreEqual(1, _session.Players.Count);
+        }
+
+        [Test]
+        public void UnRetraitALaMain_EstRefuseEnLigne()
+        {
+            _session.BeginNetworkSession(true);
+            SessionPlayer joueur = _session.OnNetworkPlayerJoined(3, true);
+
+            LogAssert.Expect(LogType.Warning, new Regex(".*composition est celle de la partie en ligne.*"));
+
+            Assert.IsFalse(_session.RemovePlayer(joueur.Id));
+            Assert.AreEqual(1, _session.Players.Count);
+        }
+
+        [Test]
+        public void EnLigne_AucunJoueurDeSecoursNEstPose()
+        {
+            _session.BeginNetworkSession(false);
+
+            Assert.IsNull(_session.EnsureLocalPlayer());
+            Assert.IsEmpty(_session.Players);
+        }
+
+        [Test]
+        public void UneArriveeHorsSessionReseau_EstIgnoree()
+        {
+            LogAssert.Expect(LogType.Warning, new Regex(".*hors session réseau.*"));
+
+            Assert.IsNull(_session.OnNetworkPlayerJoined(0, true));
+            Assert.IsEmpty(_session.Players);
+        }
+
+        [Test]
+        public void FermerLaSessionReseau_RepasseEnSolo()
+        {
+            _session.BeginNetworkSession(true);
+            _session.OnNetworkPlayerJoined(3, true);
+
+            _session.EndNetworkSession();
+
+            Assert.IsFalse(_session.IsNetworked);
+            Assert.IsEmpty(_session.Players);
+            Assert.IsNotNull(_session.EnsureLocalPlayer());
+        }
+
         private void RemplirLaSession()
         {
             for (int i = 1; i <= GameSession.MaxPlayers; i++)

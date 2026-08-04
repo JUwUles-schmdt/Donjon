@@ -9,6 +9,9 @@ namespace Donjon.Core.Session
     /// </summary>
     public class SessionPlayer
     {
+        /// <summary>Valeur de <see cref="NetworkId"/> d'un joueur qui ne vient pas du réseau.</summary>
+        public const int NoNetworkId = -1;
+
         public SessionPlayer(string id, string displayName)
         {
             Id = id;
@@ -18,7 +21,18 @@ namespace Donjon.Core.Session
         /// <summary>Identifiant stable, unique au sein d'une session.</summary>
         public string Id { get; }
 
-        public string DisplayName { get; }
+        /// <summary>
+        /// Nom affiché. En ligne, c'est la <see cref="GameSession"/> qui le renumérote à chaque
+        /// changement de composition, pour que tout le monde voie les mêmes noms.
+        /// </summary>
+        public string DisplayName { get; internal set; }
+
+        /// <summary>
+        /// L'index attribué par Fusion à ce joueur, ou <see cref="NoNetworkId"/> en solo.
+        /// C'est la seule trace du réseau dans la session ; elle sert à retrouver un joueur
+        /// quand une arrivée ou un départ est signalé.
+        /// </summary>
+        public int NetworkId { get; internal set; } = NoNetworkId;
 
         /// <summary>
         /// Seul l'hôte peut lancer un niveau et muter la progression de l'équipe.

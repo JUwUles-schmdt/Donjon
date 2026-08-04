@@ -3,6 +3,7 @@
     "rootNamespace": "Donjon.Editor",
     "references": [
         "Donjon.Runtime",
+        "Fusion.Unity",
         "Unity.InputSystem",
         "Unity.TextMeshPro",
         "UnityEngine.UI"

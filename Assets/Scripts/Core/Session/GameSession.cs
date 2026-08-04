@@ -21,6 +21,8 @@ namespace Donjon.Core.Session
         private readonly List<SessionPlayer> _players = new List<SessionPlayer>();
         private SessionPlayer _localPlayer;
         private int _nextPlayerNumber = 1;
+        private bool _isNetworked;
+        private bool _isNetworkHost;
 
         /// <summary>La session vivante, ou null tant qu'aucune n'a démarré.</summary>
         public static GameSession Instance => s_instance;
@@ -46,11 +48,19 @@ namespace Donjon.Core.Session
             }
         }
 
+        /// <summary>Vrai dès qu'une partie en ligne est ouverte, hôte ou client.</summary>
+        public bool IsNetworked => _isNetworked;
+
         /// <summary>
         /// Vrai quand cette machine héberge la partie. C'est la condition à laquelle sont
         /// subordonnés le lancement d'un niveau et toute mutation de la progression.
+        ///
+        /// En ligne, l'autorité ne se déduit plus de la composition : c'est Fusion qui désigne
+        /// le serveur, et un roster local en cours de remplissage n'a pas à en décider.
         /// </summary>
-        public bool HasHostAuthority => _localPlayer != null && _localPlayer.IsHost;
+        public bool HasHostAuthority => _isNetworked
+            ? _isNetworkHost
+            : _localPlayer != null && _localPlayer.IsHost;
 
         public bool IsFull => _players.Count >= MaxPlayers;
 
@@ -94,6 +104,13 @@ namespace Donjon.Core.Session
         /// </summary>
         public SessionPlayer EnsureLocalPlayer()
         {
+            // En ligne, la composition vient des connectés et d'eux seuls : poser un joueur de
+            // secours ici ferait apparaître un coéquipier fantôme sur une machine.
+            if (_isNetworked)
+            {
+                return _localPlayer;
+            }
+
             if (_players.Count == 0)
             {
                 TryAddPlayer(out _);
@@ -132,6 +149,29 @@ namespace Donjon.Core.Session
         /// </summary>
         public bool TryAddPlayer(string id, string displayName, out SessionPlayer player)
         {
+            bool isFirstPlayer = _players.Count == 0;
+
+            if (!TryCreatePlayer(id, displayName, out player))
+            {
+                return false;
+            }
+
+            if (isFirstPlayer)
+            {
+                player.IsHost = true;
+                _localPlayer = player;
+            }
+
+            RosterChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Valide et insère un joueur, sans rien décider de son rôle : c'est à l'appelant de
+        /// dire qui est l'hôte, la règle n'étant pas la même en solo et en ligne.
+        /// </summary>
+        private bool TryCreatePlayer(string id, string displayName, out SessionPlayer player)
+        {
             player = null;
 
             if (string.IsNullOrEmpty(id))
@@ -153,16 +193,7 @@ namespace Donjon.Core.Session
             }
 
             player = new SessionPlayer(id, displayName);
-            bool isFirstPlayer = _players.Count == 0;
             _players.Add(player);
-
-            if (isFirstPlayer)
-            {
-                player.IsHost = true;
-                _localPlayer = player;
-            }
-
-            RosterChanged?.Invoke();
             return true;
         }
 
@@ -172,6 +203,14 @@ namespace Donjon.Core.Session
         /// </summary>
         public bool RemovePlayer(string id)
         {
+            // En ligne, on ne retire pas un joueur en le rayant d'une liste : il part quand sa
+            // machine se déconnecte, et c'est le réseau qui le signale.
+            if (_isNetworked)
+            {
+                Debug.LogWarning($"GameSession : retrait de {id} refusé, la composition est celle de la partie en ligne.");
+                return false;
+            }
+
             SessionPlayer player = FindPlayer(id);
 
             if (player == null)
@@ -220,6 +259,130 @@ namespace Donjon.Core.Session
             player.EquippedWeapon = weaponType;
             PlayerEquipmentChanged?.Invoke(player);
             return true;
+        }
+
+        // --- Partie en ligne ---------------------------------------------------------------
+        //
+        // La session ne connaît ni Fusion ni le runner : le NetworkLauncher lui traduit les
+        // arrivées et les départs en index, et elle en tire une composition. C'est ce qui
+        // permet à l'économie, au hub et à l'interface de continuer à raisonner en joueurs.
+
+        /// <summary>
+        /// Bascule la session en mode réseau et repart d'une composition vide.
+        /// À appeler avant que le runner ne démarre : les premières arrivées peuvent être
+        /// signalées avant même que la connexion ne soit rendue, et elles ne doivent pas
+        /// tomber dans le roster solo.
+        /// </summary>
+        public void BeginNetworkSession(bool isHost)
+        {
+            _isNetworked = true;
+            _isNetworkHost = isHost;
+            ClearRoster();
+            RosterChanged?.Invoke();
+        }
+
+        /// <summary>Repasse en solo après une déconnexion ou un départ volontaire.</summary>
+        public void EndNetworkSession()
+        {
+            if (!_isNetworked)
+            {
+                return;
+            }
+
+            _isNetworked = false;
+            _isNetworkHost = false;
+            ClearRoster();
+            RosterChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Un joueur rejoint la partie en ligne. Rendre le même joueur pour un index déjà connu
+        /// est voulu : Fusion rejoue les arrivées déjà survenues à qui se connecte en cours de
+        /// route, et une session ne doit pas se peupler de doublons pour autant.
+        /// </summary>
+        public SessionPlayer OnNetworkPlayerJoined(int networkId, bool isLocal)
+        {
+            if (!_isNetworked)
+            {
+                Debug.LogWarning($"GameSession : arrivée du joueur réseau {networkId} reçue hors session réseau, ignorée.");
+                return null;
+            }
+
+            string id = NetworkPlayerId(networkId);
+            SessionPlayer player = FindPlayer(id);
+
+            if (player != null)
+            {
+                return player;
+            }
+
+            if (!TryCreatePlayer(id, string.Empty, out player))
+            {
+                return null;
+            }
+
+            player.NetworkId = networkId;
+
+            if (isLocal)
+            {
+                _localPlayer = player;
+            }
+
+            RefreshNetworkRoster();
+            RosterChanged?.Invoke();
+            return player;
+        }
+
+        /// <summary>Un joueur quitte la partie en ligne.</summary>
+        public bool OnNetworkPlayerLeft(int networkId)
+        {
+            SessionPlayer player = FindPlayer(NetworkPlayerId(networkId));
+
+            if (player == null)
+            {
+                return false;
+            }
+
+            _players.Remove(player);
+
+            if (_localPlayer == player)
+            {
+                _localPlayer = null;
+            }
+
+            RefreshNetworkRoster();
+            RosterChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Rétablit l'ordre, l'hôte et les noms d'une composition en ligne.
+        ///
+        /// Fusion attribue toujours le dernier index au joueur serveur, quel que soit le nombre
+        /// de clients connectés — c'est écrit dans la doc de <c>NetworkRunner.LocalPlayer</c>.
+        /// L'hôte est donc celui dont l'index est le plus grand, ce que chaque machine déduit
+        /// seule : aucune n'a à demander aux autres qui héberge, et toutes affichent la même
+        /// liste dans le même ordre, sous les mêmes noms.
+        /// </summary>
+        private void RefreshNetworkRoster()
+        {
+            _players.Sort((left, right) => left.NetworkId.CompareTo(right.NetworkId));
+
+            for (int i = 0; i < _players.Count; i++)
+            {
+                _players[i].IsHost = i == _players.Count - 1;
+                _players[i].DisplayName = $"Joueur {i + 1}";
+            }
+        }
+
+        /// <summary>Préfixé pour qu'un index réseau ne puisse pas heurter un identifiant solo.</summary>
+        private static string NetworkPlayerId(int networkId) => $"net{networkId}";
+
+        private void ClearRoster()
+        {
+            _players.Clear();
+            _localPlayer = null;
+            _nextPlayerNumber = 1;
         }
 
         public SessionPlayer FindPlayer(string id)

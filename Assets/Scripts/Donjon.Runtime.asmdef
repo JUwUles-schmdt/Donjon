@@ -2,6 +2,7 @@
     "name": "Donjon.Runtime",
     "rootNamespace": "Donjon",
     "references": [
+        "Fusion.Unity",
         "Unity.InputSystem",
         "Unity.TextMeshPro",
         "UnityEngine.UI"
