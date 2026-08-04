@@ -1,39 +1,51 @@
 using System;
 using System.Collections.Generic;
 using Donjon.Core.Combat;
-using Donjon.Core.Economy;
 using Donjon.Gameplay.Player;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Alien
 {
     /// <summary>
-    /// L'ennemi propre au niveau Alien : il retient le type d'arme qui l'a frappé et devient plus
-    /// résistant à ce type. Marteler avec une seule arme devient donc de moins en moins efficace,
-    /// ce qui donne son intérêt à une équipe qui alterne épée, rapière et massue.
+    /// L'ennemi propre au niveau Alien : il retient la façon dont on le frappe et s'endurcit
+    /// contre elle. Marteler d'une seule manière devient donc de moins en moins efficace, ce qui
+    /// donne son intérêt à une équipe qui alterne le tranchant, le perçant et le contondant.
+    ///
+    /// L'adaptation porte sur le type de dégâts et non sur l'arme : deux armes qui tranchent lui
+    /// sont une seule et même menace, et il n'a rien à savoir de l'armurerie.
     /// </summary>
     public class AdaptiveAlien : MonoBehaviour, IDamageable
     {
         [Header("Résistance")]
         [SerializeField] private float _maxHealth = 400f;
 
-        [Tooltip("Résistance gagnée à chaque coup encaissé d'un même type d'arme.")]
-        [SerializeField, Range(0.01f, 0.5f)] private float _adaptationPerHit = 0.08f;
+        [Tooltip("Résistance gagnée à chaque coup encaissé de la même nature.")]
+        [SerializeField, Range(0.001f, 0.5f)] private float _adaptationPerHit = 0.01f;
 
-        [Tooltip("Résistance maximale à un type d'arme donné.")]
-        [SerializeField, Range(0.1f, 0.95f)] private float _maxResistance = 0.8f;
+        [Tooltip("Résistance maximale à une nature de coup donnée.")]
+        [SerializeField, Range(0.05f, 0.95f)] private float _maxResistance = 0.33f;
 
         [Header("Riposte")]
         [SerializeField] private float _damagePerHit = 18f;
         [SerializeField] private float _secondsBetweenHits = 2.5f;
         [SerializeField] private float _range = 4f;
 
-        private readonly Dictionary<WeaponType, float> _resistances = new Dictionary<WeaponType, float>();
+        private readonly Dictionary<DamageType, float> _resistances = new Dictionary<DamageType, float>();
         private HealthPool _health;
         private float _nextHitTime;
 
         /// <summary>Émis quand l'alien tombe.</summary>
         public event Action<AdaptiveAlien> Defeated;
+
+        /// <summary>
+        /// La nature du dernier coup encaissé. C'est celle dont l'ATH montre l'adaptation :
+        /// afficher les trois en même temps noierait la seule qui renseigne sur ce qu'on est en
+        /// train de faire.
+        /// </summary>
+        public DamageType LastDamageType { get; private set; } = DamageType.Tranchant;
+
+        /// <summary>Plafond de résistance, dont l'ATH tire l'échelle de sa jauge d'adaptation.</summary>
+        public float MaxResistance => _maxResistance;
 
         public bool IsAlive => Health.Current > 0f;
 
@@ -50,10 +62,10 @@ namespace Donjon.Gameplay.Levels.Alien
             }
         }
 
-        /// <summary>Résistance acquise contre un type d'arme, entre 0 et le plafond configuré.</summary>
-        public float GetResistance(WeaponType weaponType)
+        /// <summary>Résistance acquise contre une nature de coup, entre 0 et le plafond configuré.</summary>
+        public float GetResistance(DamageType damageType)
         {
-            return _resistances.TryGetValue(weaponType, out float resistance) ? resistance : 0f;
+            return _resistances.TryGetValue(damageType, out float resistance) ? resistance : 0f;
         }
 
         public void TakeDamage(DamageInfo damage)
@@ -63,13 +75,13 @@ namespace Donjon.Gameplay.Levels.Alien
                 return;
             }
 
-            // Le type d'arme n'est pas transporté par le coup : il se lit sur son auteur, ce qui
-            // évite d'alourdir le contrat de dégâts pour un seul niveau.
-            WeaponType weaponType = ResolveWeaponType(damage.Source);
-            float resistance = GetResistance(weaponType);
+            LastDamageType = damage.Type;
+            float resistance = GetResistance(damage.Type);
 
+            // La résistance s'applique au coup qui la fait monter, pas au suivant : le premier
+            // coup d'une nature encore inconnue passe donc en entier.
             Health.TakeDamage(damage.Amount * (1f - resistance));
-            _resistances[weaponType] = Mathf.Min(_maxResistance, resistance + _adaptationPerHit);
+            _resistances[damage.Type] = Mathf.Min(_maxResistance, resistance + _adaptationPerHit);
 
             if (IsAlive)
             {
@@ -96,17 +108,6 @@ namespace Donjon.Gameplay.Levels.Alien
 
             _nextHitTime = Time.time + _secondsBetweenHits;
             victim.TakeDamage(new DamageInfo(_damagePerHit, gameObject, false));
-        }
-
-        private static WeaponType ResolveWeaponType(GameObject source)
-        {
-            if (source == null)
-            {
-                return WeaponType.Epee;
-            }
-
-            PlayerWeapon weapon = source.GetComponentInParent<PlayerWeapon>();
-            return weapon == null ? WeaponType.Epee : weapon.EquippedWeapon;
         }
 
         private PlayerHealth FindPlayerInRange()

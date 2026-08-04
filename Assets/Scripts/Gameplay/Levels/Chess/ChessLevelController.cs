@@ -6,15 +6,18 @@ using UnityEngine;
 namespace Donjon.Gameplay.Levels.Chess
 {
     /// <summary>
-    /// Niveau du pool difficile : une suite de salles, chacune gardée par une pièce plus forte que
-    /// la précédente. Il prouve qu'un niveau peut enchaîner ses propres étapes sans que la boucle
-    /// en sache quoi que ce soit.
+    /// Niveau du pool difficile : six salles murées à la file, chacune gardée par une pièce plus
+    /// forte que la précédente. Abattre la garde ouvre la porte vers la suivante ; franchir la
+    /// dernière achève le niveau.
+    ///
+    /// Il prouve qu'un niveau peut enchaîner ses propres étapes sans que la boucle en sache quoi
+    /// que ce soit : elle ne reçoit qu'une réussite, à la fin.
     /// </summary>
     public class ChessLevelController : LevelController
     {
         [Header("Salles")]
-        [Tooltip("Une pièce par salle, dans l'ordre de difficulté croissante : pion, fou, cavalier.")]
-        [SerializeField] private List<ChessPiece> _rooms = new List<ChessPiece>();
+        [Tooltip("Une salle par étape, dans l'ordre de difficulté croissante.")]
+        [SerializeField] private List<ChessRoom> _rooms = new List<ChessRoom>();
 
         private int _currentRoom = -1;
 
@@ -32,32 +35,36 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
-            foreach (ChessPiece piece in _rooms)
+            foreach (ChessRoom room in _rooms)
             {
-                if (piece == null)
+                if (room == null)
                 {
                     continue;
                 }
 
-                piece.Defeated += OnPieceDefeated;
-                piece.gameObject.SetActive(false);
+                room.Seal();
+
+                if (room.Piece != null)
+                {
+                    room.Piece.Defeated += OnPieceDefeated;
+                }
             }
 
-            OpenNextRoom();
+            EnterNextRoom();
         }
 
         protected override void OnLevelFinished(LevelOutcome outcome)
         {
-            foreach (ChessPiece piece in _rooms)
+            foreach (ChessRoom room in _rooms)
             {
-                if (piece != null)
+                if (room != null && room.Piece != null)
                 {
-                    piece.Defeated -= OnPieceDefeated;
+                    room.Piece.Defeated -= OnPieceDefeated;
                 }
             }
         }
 
-        private void OpenNextRoom()
+        private void EnterNextRoom()
         {
             _currentRoom++;
 
@@ -67,16 +74,17 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
-            ChessPiece piece = _rooms[_currentRoom];
+            ChessRoom room = _rooms[_currentRoom];
 
-            if (piece == null)
+            if (room == null || room.Piece == null)
             {
-                // Une salle vide ne bloque pas la progression : on passe à la suivante.
-                OpenNextRoom();
+                // Une salle sans garde ne bloque personne : sa porte s'ouvre et on passe.
+                room?.OpenDoor();
+                EnterNextRoom();
                 return;
             }
 
-            piece.gameObject.SetActive(true);
+            room.Awaken();
         }
 
         private void OnPieceDefeated(ChessPiece piece)
@@ -86,7 +94,25 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
-            OpenNextRoom();
+            // La porte de la salle où la pièce vient de tomber, et non celle de la salle courante :
+            // deux gardes abattues dans le désordre ouvriraient sinon deux fois le même passage.
+            ChessRoom cleared = FindRoomOf(piece);
+            cleared?.OpenDoor();
+
+            EnterNextRoom();
+        }
+
+        private ChessRoom FindRoomOf(ChessPiece piece)
+        {
+            foreach (ChessRoom room in _rooms)
+            {
+                if (room != null && room.Piece == piece)
+                {
+                    return room;
+                }
+            }
+
+            return null;
         }
     }
 }

@@ -1,3 +1,4 @@
+using Donjon.Core.Combat;
 using UnityEngine;
 
 namespace Donjon.Core.Economy
@@ -10,12 +11,16 @@ namespace Donjon.Core.Economy
     public class WeaponDefinition : ScriptableObject
     {
         [SerializeField] private WeaponType _weaponType;
+        [SerializeField] private DamageType _damageType;
         [SerializeField] private string _displayName;
         [SerializeField] private float _baseDamage = 10f;
         [SerializeField] private float _attacksPerSecond = 1f;
         [SerializeField] private float _range = 2f;
 
         public WeaponType WeaponType => _weaponType;
+
+        /// <summary>La nature des coups portés : l'épée tranche, la rapière perce, la massue assomme.</summary>
+        public DamageType DamageType => _damageType;
 
         public string DisplayName => _displayName;
 
@@ -32,9 +37,16 @@ namespace Donjon.Core.Economy
         /// <summary>
         /// Renseigne la définition par code. Utilisé par le générateur de montage et par les tests.
         /// </summary>
-        public void Configure(WeaponType weaponType, string displayName, float baseDamage, float attacksPerSecond, float range)
+        public void Configure(
+            WeaponType weaponType,
+            DamageType damageType,
+            string displayName,
+            float baseDamage,
+            float attacksPerSecond,
+            float range)
         {
             _weaponType = weaponType;
+            _damageType = damageType;
             _displayName = displayName;
             _baseDamage = baseDamage;
             _attacksPerSecond = attacksPerSecond;

@@ -35,11 +35,34 @@ namespace Donjon.Gameplay.Player
         private bool _isLocalPlayer;
         private SessionPlayer _sessionPlayer;
         private PlayerHealth _health;
+        private bool _isControlLocked;
+        private Vector3 _platformVelocity;
 
         /// <summary>Un joueur à terre est immobilisé jusqu'à ce qu'un coéquipier le relève.</summary>
         private bool IsDowned => _health != null && _health.IsDowned;
 
         public bool IsLocalPlayer => _isLocalPlayer;
+
+        /// <summary>
+        /// Retire ses jambes au joueur sans lui retirer sa vue : c'est ce qui permet à un
+        /// gouvernail de prendre ses touches de déplacement pendant qu'il regarde où il va.
+        /// </summary>
+        public void SetControlLocked(bool locked)
+        {
+            _isControlLocked = locked;
+        }
+
+        /// <summary>
+        /// Le déplacement du support sur lequel le joueur se tient, ajouté au sien.
+        ///
+        /// Ajouté à sa vitesse plutôt qu'appliqué à sa position : le déplacement écrase la vitesse
+        /// du corps à chaque pas de physique, et un joueur poussé par ailleurs serait ramené sur
+        /// place dans la même image.
+        /// </summary>
+        public void SetPlatformVelocity(Vector3 velocity)
+        {
+            _platformVelocity = velocity;
+        }
 
         /// <summary>Le joueur de session que cet avatar incarne, une fois assigné.</summary>
         public SessionPlayer SessionPlayer => _sessionPlayer;
@@ -123,7 +146,7 @@ namespace Donjon.Gameplay.Player
         {
             // À terre, le joueur ne pilote plus rien : ni déplacement, ni caméra. Il reste visible
             // et attend qu'un coéquipier vienne le relever.
-            _moveInput = IsDowned ? Vector2.zero : _moveAction.action.ReadValue<Vector2>();
+            _moveInput = IsDowned || _isControlLocked ? Vector2.zero : _moveAction.action.ReadValue<Vector2>();
 
             // Assigner un Transform "GroundCheck" (vide, placé aux pieds du personnage) donne une détection plus précise.
             Transform checkPoint = _groundCheck != null ? _groundCheck : transform;
@@ -158,7 +181,7 @@ namespace Donjon.Gameplay.Player
         {
             // Déplacement relatif à l'orientation du personnage (pilotée par la souris ci-dessus).
             Vector3 direction = transform.right * _moveInput.x + transform.forward * _moveInput.y;
-            Vector3 horizontalVelocity = direction * _moveSpeed;
+            Vector3 horizontalVelocity = direction * _moveSpeed + _platformVelocity;
 
             _rigidbody.linearVelocity = new Vector3(horizontalVelocity.x, _rigidbody.linearVelocity.y, horizontalVelocity.z);
         }

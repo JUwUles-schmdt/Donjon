@@ -1,6 +1,7 @@
 using Donjon.Core.Levels;
 using Donjon.Core.Net;
 using Donjon.Core.Session;
+using Donjon.Gameplay.Levels.Alien;
 using Donjon.UI;
 using TMPro;
 using UnityEngine;
@@ -140,6 +141,82 @@ namespace Donjon.Editor
             PlayerVitalsHud hud = EnsureComponent<PlayerVitalsHud>(root);
             EditorSerialization.SetReference(hud, "_fill", fillImage);
             EditorSerialization.SetReference(hud, "_label", label);
+        }
+
+        /// <summary>
+        /// Monte l'ATH de l'alien : sa vie, et sous elle son adaptation. Les deux jauges sont
+        /// superposées parce qu'elles se lisent ensemble — voir la vie descendre de moins en
+        /// moins vite pendant que l'adaptation monte est ce qui fait comprendre qu'il faut
+        /// changer de manière de frapper.
+        /// </summary>
+        public static void BuildAlienHud(AdaptiveAlien alien)
+        {
+            GameObject canvas = EnsureCanvas("AlienHudCanvas");
+
+            GameObject root = CreateChild(canvas.transform, "AlienVitals");
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -24f);
+            rect.sizeDelta = new Vector2(720f, 96f);
+
+            GameObject frame = CreateChild(root.transform, "Frame");
+            EnsureImage(frame, new Color(0f, 0f, 0f, 0.5f));
+            Stretch(frame.GetComponent<RectTransform>());
+
+            CreateAnchoredLabel(frame.transform, "Name", "ALIEN", BodySize, new Vector2(0f, -6f), new Vector2(720f, 28f));
+
+            Image health = CreateBar(frame.transform, "HealthTrack", new Vector2(0f, -38f), new Vector2(680f, 22f), new Color(0.85f, 0.25f, 0.3f, 0.95f));
+
+            // L'adaptation juste sous la vie, plus fine : elle informe sur la seconde, pas sur
+            // la première, et une jauge de même taille laisserait croire à deux barres de vie.
+            Image adaptation = CreateBar(frame.transform, "AdaptationTrack", new Vector2(0f, -64f), new Vector2(680f, 12f), new Color(0.45f, 0.7f, 1f, 0.95f));
+
+            TMP_Text label = CreateAnchoredLabel(frame.transform, "AdaptationLabel", "Adaptation", 16, new Vector2(0f, -78f), new Vector2(680f, 20f));
+
+            AlienVitalsHud hud = EnsureComponent<AlienVitalsHud>(root);
+            EditorSerialization.SetReference(hud, "_alien", alien);
+            EditorSerialization.SetReference(hud, "_healthFill", health);
+            EditorSerialization.SetReference(hud, "_adaptationFill", adaptation);
+            EditorSerialization.SetReference(hud, "_adaptationLabel", label);
+        }
+
+        /// <summary>Une jauge : un fond sombre, et par-dessus un remplissage qui se vide par la gauche.</summary>
+        private static Image CreateBar(Transform parent, string name, Vector2 position, Vector2 size, Color color)
+        {
+            GameObject track = CreateChild(parent, name);
+            EnsureImage(track, new Color(0f, 0f, 0f, 0.6f));
+
+            RectTransform trackRect = track.GetComponent<RectTransform>();
+            trackRect.anchorMin = new Vector2(0.5f, 1f);
+            trackRect.anchorMax = new Vector2(0.5f, 1f);
+            trackRect.pivot = new Vector2(0.5f, 1f);
+            trackRect.anchoredPosition = position;
+            trackRect.sizeDelta = size;
+
+            GameObject fill = CreateChild(track.transform, "Fill");
+            Image fillImage = EnsureImage(fill, color);
+            Stretch(fill.GetComponent<RectTransform>());
+
+            fillImage.type = Image.Type.Filled;
+            fillImage.fillMethod = Image.FillMethod.Horizontal;
+            fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
+            fillImage.fillAmount = 1f;
+
+            return fillImage;
+        }
+
+        private static TMP_Text CreateAnchoredLabel(Transform parent, string name, string text, int size, Vector2 position, Vector2 bounds)
+        {
+            TMP_Text label = CreateLabel(parent, name, text, size);
+            RectTransform rect = label.rectTransform;
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = bounds;
+            return label;
         }
 
         private static void BuildCrosshair(Transform parent)

@@ -26,6 +26,9 @@ namespace Donjon.Core.Flow
         [Header("Scènes")]
         [SerializeField] private string _hubSceneName = "Hub";
 
+        [Tooltip("Délai au-delà duquel un niveau démarre malgré un joueur qui n'a pas répondu.")]
+        [SerializeField] private float _readinessTimeoutSeconds = 20f;
+
         private static GameFlowController s_instance;
 
         private ISceneLoader _sceneLoader;
@@ -35,8 +38,17 @@ namespace Donjon.Core.Flow
         private LevelController _currentController;
         private bool _isConfigured;
 
+        private readonly LevelReadiness _readiness = new LevelReadiness();
+        private float _waitDeadline;
+
         /// <summary>Émis à chaque nouvelle offre, c'est-à-dire à chaque arrivée au hub.</summary>
         public event Action<LevelOffer> OfferChanged;
+
+        /// <summary>
+        /// Émis pendant l'attente des joueurs, avec le nombre de prêts puis l'effectif attendu.
+        /// De quoi afficher « 2/4 » plutôt que de laisser croire à un blocage.
+        /// </summary>
+        public event Action<int, int> LevelReadinessChanged;
 
         /// <summary>Émis à l'issue d'un niveau, avec son issue et le montant effectivement versé.</summary>
         public event Action<LevelOutcome, int> LevelCompleted;
@@ -160,13 +172,23 @@ namespace Donjon.Core.Flow
             }
 
             _currentLevel = level;
+
+            // L'attente s'ouvre avant le chargement : la scène peut être prête avant que l'appel
+            // rende la main, et la première annonce de présence tomberait dans le vide.
+            _readiness.BeginWait(level.SceneName);
+            _waitDeadline = Time.time + _readinessTimeoutSeconds;
+
             _sceneLoader?.LoadScene(level.SceneName);
             return true;
         }
 
         /// <summary>
-        /// Rattache le niveau chargé à la boucle et le démarre. Appelée par le niveau lui-même
-        /// quand sa scène est prête.
+        /// Rattache le niveau chargé à la boucle. Appelée par le niveau lui-même quand sa scène
+        /// est prête — ce qui signale du même coup que cette machine a fini de charger.
+        ///
+        /// Le niveau ne démarre pas pour autant : il attend que toute l'équipe y soit. Sans cela,
+        /// le premier arrivé affronte seul les premières secondes pendant que les autres chargent
+        /// encore, et un minuteur de niveau tourne déjà pour des joueurs qui ne voient rien.
         /// </summary>
         public void RegisterLevelController(LevelController controller)
         {
@@ -182,6 +204,67 @@ namespace Donjon.Core.Flow
 
             _currentController = controller;
             _currentController.Finished += OnLevelFinished;
+
+            GameSession session = GameSession.Instance;
+            ReportPlayerReady(session?.LocalPlayer?.Id ?? "local");
+        }
+
+        /// <summary>
+        /// Enregistre qu'un joueur a fini de charger le niveau, et le démarre quand tous y sont.
+        ///
+        /// Publique parce que le réseau devra l'appeler pour les joueurs distants : chaque machine
+        /// signale son propre chargement, aucune ne peut le deviner pour une autre.
+        /// </summary>
+        public void ReportPlayerReady(string playerId)
+        {
+            if (!_readiness.IsWaiting)
+            {
+                // Hors attente, typiquement une scène de niveau ouverte directement dans
+                // l'éditeur : le niveau démarre sans cérémonie plutôt que de rester inerte.
+                _currentController?.BeginLevel(_currentLevel);
+                return;
+            }
+
+            _readiness.Report(playerId);
+            LevelReadinessChanged?.Invoke(_readiness.ReadyCount, ExpectedPlayerCount());
+            TryBeginLevel();
+        }
+
+        private void TryBeginLevel()
+        {
+            if (_currentController == null || !_readiness.IsEveryoneReady(ExpectedPlayerCount()))
+            {
+                return;
+            }
+
+            _readiness.Clear();
+            _currentController.BeginLevel(_currentLevel);
+        }
+
+        /// <summary>
+        /// Combien de joueurs doivent répondre. Hors partie en ligne, l'équipe se réduit à cette
+        /// machine : rien à attendre de personne.
+        /// </summary>
+        private static int ExpectedPlayerCount()
+        {
+            GameSession session = GameSession.Instance;
+            return session == null || !session.IsNetworked ? 1 : session.Players.Count;
+        }
+
+        private void Update()
+        {
+            if (!_readiness.IsWaiting || _currentController == null || Time.time < _waitDeadline)
+            {
+                return;
+            }
+
+            // Un joueur qui ne répond pas ne doit pas retenir les autres indéfiniment : mieux vaut
+            // un niveau commencé sans lui qu'une équipe bloquée sur un écran vide.
+            Debug.LogWarning(
+                $"{nameof(GameFlowController)} : {_readiness.ReadyCount}/{ExpectedPlayerCount()} joueurs prêts "
+                + $"après {_readinessTimeoutSeconds:0} s, le niveau démarre sans attendre les autres.");
+
+            _readiness.Clear();
             _currentController.BeginLevel(_currentLevel);
         }
 
@@ -211,6 +294,7 @@ namespace Donjon.Core.Flow
             }
 
             _currentLevel = null;
+            _readiness.Clear();
 
             if (_currentController != null)
             {

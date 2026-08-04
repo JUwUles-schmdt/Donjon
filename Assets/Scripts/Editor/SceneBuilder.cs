@@ -29,7 +29,8 @@ namespace Donjon.Editor
         /// <summary>La couche portée par les sols, celle que le saut interroge pour se savoir posé.</summary>
         public const string GroundLayerName = "Ground";
 
-        private const string GroundObjectName = "Ground";
+        /// <summary>Le sol commun à toutes les scènes, que les niveaux étendus redimensionnent.</summary>
+        public const string GroundObjectName = "Ground";
         private const string PlayerObjectName = "Player";
         private const string BootstrapName = "Bootstrap";
         private const string ShopCounterName = "ShopCounter";

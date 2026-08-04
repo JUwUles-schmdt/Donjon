@@ -196,7 +196,7 @@ namespace Donjon.Gameplay.Player
                     continue;
                 }
 
-                target.TakeDamage(new DamageInfo(damage, gameObject, true));
+                target.TakeDamage(new DamageInfo(damage, gameObject, true, definition.DamageType));
             }
         }
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using Donjon.Core.Combat;
 using Donjon.Core.Economy;
 using Donjon.Core.Levels;
 using UnityEditor;
@@ -38,12 +39,16 @@ namespace Donjon.Editor
             ("alien", "Chasse à l'alien", Difficulty.Difficile, AlienScene)
         };
 
-        /// <summary>Caractéristiques de base des trois types d'armes.</summary>
-        private static readonly (WeaponType Type, string Name, float Damage, float Rate, float Range)[] s_weapons =
+        /// <summary>
+        /// Caractéristiques de base des trois types d'armes. Chacune porte sa propre nature de
+        /// coup, ce qui donne son sens à l'alternance devant un ennemi qui s'endurcit : trois
+        /// armes qui trancheraient toutes ne laisseraient aucune parade.
+        /// </summary>
+        private static readonly (WeaponType Type, DamageType Damage, string Name, float Power, float Rate, float Range)[] s_weapons =
         {
-            (WeaponType.Epee, "Épée", 12f, 1.4f, 2.2f),
-            (WeaponType.Rapiere, "Rapière", 8f, 2.2f, 2.6f),
-            (WeaponType.Massue, "Massue", 22f, 0.7f, 1.8f)
+            (WeaponType.Epee, DamageType.Tranchant, "Épée", 12f, 1.4f, 2.2f),
+            (WeaponType.Rapiere, DamageType.Percant, "Rapière", 8f, 2.2f, 2.6f),
+            (WeaponType.Massue, DamageType.Contondant, "Massue", 22f, 0.7f, 1.8f)
         };
 
         public static UpgradeCatalog BuildUpgradeCatalog()
@@ -61,7 +66,7 @@ namespace Donjon.Editor
                 })
             };
 
-            foreach ((WeaponType type, _, _, _, _) in s_weapons)
+            foreach ((WeaponType type, _, _, _, _, _) in s_weapons)
             {
                 // Chaque type d'arme a sa propre piste : 0 / 150 / 400, en dégâts.
                 tracks.Add(new UpgradeTrack(UpgradeKey.ForWeapon(type), new[]
@@ -93,10 +98,10 @@ namespace Donjon.Editor
             EditorFolders.Ensure(WeaponsFolder);
             List<WeaponDefinition> definitions = new List<WeaponDefinition>();
 
-            foreach ((WeaponType type, string name, float damage, float rate, float range) in s_weapons)
+            foreach ((WeaponType type, DamageType damage, string name, float power, float rate, float range) in s_weapons)
             {
                 WeaponDefinition definition = LoadOrCreate<WeaponDefinition>($"{WeaponsFolder}/{type}.asset");
-                definition.Configure(type, name, damage, rate, range);
+                definition.Configure(type, damage, name, power, rate, range);
                 EditorUtility.SetDirty(definition);
                 definitions.Add(definition);
             }
