@@ -1,8 +1,6 @@
-using System.Collections.Generic;
 using Donjon.Core.Levels;
 using Donjon.UI;
 using TMPro;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -45,20 +43,37 @@ namespace Donjon.Editor
             Button playButton = CreateButton(panel.transform, "Play", "Jouer");
 
             SessionScreen screen = EnsureComponent<SessionScreen>(panel);
-            SetArray(screen, "_rows", rows);
-            SetReference(screen, "_addPlayerButton", addButton);
-            SetReference(screen, "_playButton", playButton);
-            SetReference(screen, "_countLabel", countLabel);
+            EditorSerialization.SetArray(screen, "_rows", rows);
+            EditorSerialization.SetReference(screen, "_addPlayerButton", addButton);
+            EditorSerialization.SetReference(screen, "_playButton", playButton);
+            EditorSerialization.SetReference(screen, "_countLabel", countLabel);
         }
 
-        public static void BuildHubUi()
+        /// <summary>
+        /// Monte l'interface du hub et rend ses points d'intérêt : chacun a besoin du panneau qu'il
+        /// ouvre et de l'invite qu'il affiche. Seule la cagnotte reste affichée en permanence,
+        /// parce qu'elle informe sans rien demander.
+        /// </summary>
+        public static HubUi BuildHubUi()
         {
             GameObject canvas = EnsureCanvas("HubCanvas");
             EnsureEventSystem();
 
             BuildWalletHud(canvas.transform);
-            BuildLevelSelection(canvas.transform);
-            BuildShop(canvas.transform);
+
+            GameObject shopPrompt = BuildPrompt(canvas.transform, "ShopPrompt", "E — Améliorations");
+            ShopPanel shop = BuildShop(canvas.transform);
+
+            GameObject armoryPrompt = BuildPrompt(canvas.transform, "ArmoryPrompt", "E — Armurerie");
+            ArmoryPanel armory = BuildArmory(canvas.transform);
+
+            GameObject boardPrompt = BuildPrompt(canvas.transform, "QuestBoardPrompt", "E — Tableau de quêtes");
+            LevelSelectionPanel board = BuildLevelSelection(canvas.transform);
+
+            return new HubUi(
+                new HubStation(shop, shopPrompt),
+                new HubStation(armory, armoryPrompt),
+                new HubStation(board, boardPrompt));
         }
 
         private static void BuildWalletHud(Transform parent)
@@ -80,11 +95,11 @@ namespace Donjon.Editor
             TMP_Text players = CreateLabel(banner.transform, "Players", "1 joueur", BodySize);
 
             WalletHud hud = EnsureComponent<WalletHud>(banner);
-            SetReference(hud, "_balanceLabel", balance);
-            SetReference(hud, "_playersLabel", players);
+            EditorSerialization.SetReference(hud, "_balanceLabel", balance);
+            EditorSerialization.SetReference(hud, "_playersLabel", players);
         }
 
-        private static void BuildLevelSelection(Transform parent)
+        private static LevelSelectionPanel BuildLevelSelection(Transform parent)
         {
             GameObject panel = EnsurePanel(parent, "LevelSelectionPanel", new Vector2(900f, 380f));
             RectTransform rect = panel.GetComponent<RectTransform>();
@@ -107,13 +122,40 @@ namespace Donjon.Editor
             };
 
             TMP_Text status = CreateLabel(panel.transform, "Status", "À toi de choisir le niveau.", BodySize);
+            Button close = CreateButton(panel.transform, "Close", "Fermer");
 
             LevelSelectionPanel selection = EnsureComponent<LevelSelectionPanel>(panel);
-            SetArray(selection, "_cards", cards);
-            SetReference(selection, "_statusLabel", status);
+            EditorSerialization.SetArray(selection, "_cards", cards);
+            EditorSerialization.SetReference(selection, "_statusLabel", status);
+            EditorSerialization.SetReference(selection, "_closeButton", close);
+
+            // Le tableau s'ouvre depuis le hub, pas à l'arrivée : sans ça les cartes resteraient
+            // affichées sous le curseur verrouillé de la vue à la première personne, donc hors d'atteinte.
+            panel.SetActive(false);
+            return selection;
         }
 
-        private static void BuildShop(Transform parent)
+        /// <summary>
+        /// L'invite affichée au contact d'un point d'intérêt. Masquée au montage : c'est le point
+        /// d'intérêt qui l'affiche quand le joueur entre dans sa zone, et la retire quand il s'éloigne.
+        /// </summary>
+        private static GameObject BuildPrompt(Transform parent, string name, string text)
+        {
+            GameObject prompt = EnsurePanel(parent, name, new Vector2(420f, 56f));
+            RectTransform rect = prompt.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0f);
+            rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 120f);
+
+            EnsureVerticalLayout(prompt);
+            CreateLabel(prompt.transform, "Label", text, BodySize);
+
+            prompt.SetActive(false);
+            return prompt;
+        }
+
+        private static ShopPanel BuildShop(Transform parent)
         {
             GameObject panel = EnsurePanel(parent, "ShopPanel", new Vector2(640f, 480f));
             VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
@@ -131,14 +173,70 @@ namespace Donjon.Editor
             Button close = CreateButton(panel.transform, "Close", "Fermer");
 
             ShopPanel shop = EnsureComponent<ShopPanel>(panel);
-            SetReference(shop, "_rowTemplate", template);
-            SetReference(shop, "_rowsRoot", rowsRoot.transform);
-            SetReference(shop, "_balanceLabel", balance);
-            SetReference(shop, "_messageLabel", message);
-            SetReference(shop, "_closeButton", close);
+            EditorSerialization.SetReference(shop, "_rowTemplate", template);
+            EditorSerialization.SetReference(shop, "_rowsRoot", rowsRoot.transform);
+            EditorSerialization.SetReference(shop, "_balanceLabel", balance);
+            EditorSerialization.SetReference(shop, "_messageLabel", message);
+            EditorSerialization.SetReference(shop, "_closeButton", close);
 
             // Le shop s'ouvre depuis le point de vente, pas à l'arrivée dans le hub.
             panel.SetActive(false);
+            return shop;
+        }
+
+        /// <summary>
+        /// Monte l'armurerie sur le même moule que le shop : un gabarit de ligne cloné une fois par
+        /// arme du catalogue. Aucune arme n'est nommée ici, sans quoi en ajouter une au catalogue
+        /// demanderait de repasser par le montage de l'interface.
+        /// </summary>
+        private static ArmoryPanel BuildArmory(Transform parent)
+        {
+            GameObject panel = EnsurePanel(parent, "ArmoryPanel", new Vector2(720f, 420f));
+            VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            layout.spacing = 10f;
+
+            CreateLabel(panel.transform, "Title", "ARMURERIE", TitleSize);
+
+            GameObject rowsRoot = CreateChild(panel.transform, "Rows");
+            EnsureVerticalLayout(rowsRoot).spacing = 6f;
+
+            WeaponChoiceRow template = BuildWeaponRow(rowsRoot.transform);
+
+            TMP_Text message = CreateLabel(panel.transform, "Message", string.Empty, BodySize);
+            Button close = CreateButton(panel.transform, "Close", "Fermer");
+
+            ArmoryPanel armory = EnsureComponent<ArmoryPanel>(panel);
+            EditorSerialization.SetReference(armory, "_rowTemplate", template);
+            EditorSerialization.SetReference(armory, "_rowsRoot", rowsRoot.transform);
+            EditorSerialization.SetReference(armory, "_messageLabel", message);
+            EditorSerialization.SetReference(armory, "_closeButton", close);
+
+            // L'armurerie s'ouvre depuis le râtelier, pas à l'arrivée dans le hub.
+            panel.SetActive(false);
+            return armory;
+        }
+
+        private static WeaponChoiceRow BuildWeaponRow(Transform parent)
+        {
+            GameObject row = CreateChild(parent, "WeaponRowTemplate");
+            HorizontalLayoutGroup layout = EnsureComponent<HorizontalLayoutGroup>(row);
+            layout.spacing = 10f;
+            layout.childForceExpandWidth = true;
+            layout.childControlWidth = true;
+
+            TMP_Text name = CreateLabel(row.transform, "Name", "ARME", BodySize);
+            TMP_Text stats = CreateLabel(row.transform, "Stats", "—", BodySize);
+            TMP_Text state = CreateLabel(row.transform, "State", string.Empty, BodySize);
+            Button equip = CreateButton(row.transform, "Equip", "Équiper");
+
+            WeaponChoiceRow component = EnsureComponent<WeaponChoiceRow>(row);
+            EditorSerialization.SetReference(component, "_nameLabel", name);
+            EditorSerialization.SetReference(component, "_statsLabel", stats);
+            EditorSerialization.SetReference(component, "_stateLabel", state);
+            EditorSerialization.SetReference(component, "_equipButton", equip);
+
+            row.SetActive(false);
+            return component;
         }
 
         private static SessionPlayerRow BuildSessionPlayerRow(Transform parent, int index)
@@ -149,16 +247,18 @@ namespace Donjon.Editor
             layout.childForceExpandWidth = true;
             layout.childControlWidth = true;
 
+            // Le choix d'arme a quitté cet écran pour l'armurerie du hub : le bouton qu'un montage
+            // antérieur a laissé doit disparaître, sinon il resterait cliquable sans rien faire.
+            DestroyChild(row.transform, "Weapon");
+
             TMP_Text name = CreateLabel(row.transform, "Name", $"Joueur {index}", BodySize);
-            Button weapon = CreateButton(row.transform, "Weapon", "Epee  ⟳");
-            TMP_Text weaponLabel = weapon.GetComponentInChildren<TMP_Text>();
+            TMP_Text weaponLabel = CreateLabel(row.transform, "WeaponLabel", "Arme : Epee", BodySize);
             Button remove = CreateButton(row.transform, "Remove", "Retirer");
 
             SessionPlayerRow component = EnsureComponent<SessionPlayerRow>(row);
-            SetReference(component, "_nameLabel", name);
-            SetReference(component, "_weaponLabel", weaponLabel);
-            SetReference(component, "_weaponButton", weapon);
-            SetReference(component, "_removeButton", remove);
+            EditorSerialization.SetReference(component, "_nameLabel", name);
+            EditorSerialization.SetReference(component, "_weaponLabel", weaponLabel);
+            EditorSerialization.SetReference(component, "_removeButton", remove);
 
             return component;
         }
@@ -176,11 +276,11 @@ namespace Donjon.Editor
             Button launch = CreateButton(card.transform, "Launch", "Lancer");
 
             LevelOfferCard component = EnsureComponent<LevelOfferCard>(card);
-            SetEnum(component, "_difficulty", (int)difficulty);
-            SetReference(component, "_difficultyLabel", pool);
-            SetReference(component, "_nameLabel", name);
-            SetReference(component, "_rewardLabel", reward);
-            SetReference(component, "_launchButton", launch);
+            EditorSerialization.SetEnum(component, "_difficulty", (int)difficulty);
+            EditorSerialization.SetReference(component, "_difficultyLabel", pool);
+            EditorSerialization.SetReference(component, "_nameLabel", name);
+            EditorSerialization.SetReference(component, "_rewardLabel", reward);
+            EditorSerialization.SetReference(component, "_launchButton", launch);
 
             return component;
         }
@@ -200,11 +300,11 @@ namespace Donjon.Editor
             Button buy = CreateButton(row.transform, "Buy", "Acheter");
 
             UpgradeTrackRow component = EnsureComponent<UpgradeTrackRow>(row);
-            SetReference(component, "_nameLabel", name);
-            SetReference(component, "_tiersLabel", tiers);
-            SetReference(component, "_effectLabel", effect);
-            SetReference(component, "_priceLabel", price);
-            SetReference(component, "_buyButton", buy);
+            EditorSerialization.SetReference(component, "_nameLabel", name);
+            EditorSerialization.SetReference(component, "_tiersLabel", tiers);
+            EditorSerialization.SetReference(component, "_effectLabel", effect);
+            EditorSerialization.SetReference(component, "_priceLabel", price);
+            EditorSerialization.SetReference(component, "_buyButton", buy);
 
             row.SetActive(false);
             return component;
@@ -256,18 +356,34 @@ namespace Donjon.Editor
             return panel;
         }
 
+        /// <summary>
+        /// Crée un enfant, ou reprend celui qui porte déjà ce nom. Dans les deux cas il passe en
+        /// dernier : l'ordre d'affichage suit ainsi l'ordre de construction, y compris sur une
+        /// hiérarchie déjà montée dont on a réarrangé les éléments.
+        /// </summary>
         private static GameObject CreateChild(Transform parent, string name)
+        {
+            GameObject go = FindChild(parent, name);
+
+            if (go == null)
+            {
+                go = new GameObject(name, typeof(RectTransform));
+                go.transform.SetParent(parent, false);
+            }
+
+            go.transform.SetAsLastSibling();
+            return go;
+        }
+
+        /// <summary>Retire un enfant laissé par un montage antérieur et devenu sans objet.</summary>
+        private static void DestroyChild(Transform parent, string name)
         {
             GameObject existing = FindChild(parent, name);
 
             if (existing != null)
             {
-                return existing;
+                Object.DestroyImmediate(existing);
             }
-
-            GameObject go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            return go;
         }
 
         private static GameObject FindChild(Transform parent, string name)
@@ -317,57 +433,6 @@ namespace Donjon.Editor
         {
             T component = go.GetComponent<T>();
             return component != null ? component : go.AddComponent<T>();
-        }
-
-        private static void SetReference(Object target, string fieldName, Object value)
-        {
-            SerializedObject so = new SerializedObject(target);
-            SerializedProperty property = so.FindProperty(fieldName);
-
-            if (property == null)
-            {
-                Debug.LogError($"UiBuilder : champ {fieldName} introuvable sur {target.GetType().Name}.");
-                return;
-            }
-
-            property.objectReferenceValue = value;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void SetEnum(Object target, string fieldName, int value)
-        {
-            SerializedObject so = new SerializedObject(target);
-            SerializedProperty property = so.FindProperty(fieldName);
-
-            if (property == null)
-            {
-                Debug.LogError($"UiBuilder : champ {fieldName} introuvable sur {target.GetType().Name}.");
-                return;
-            }
-
-            property.enumValueIndex = value;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void SetArray(Object target, string fieldName, IReadOnlyList<Object> values)
-        {
-            SerializedObject so = new SerializedObject(target);
-            SerializedProperty property = so.FindProperty(fieldName);
-
-            if (property == null)
-            {
-                Debug.LogError($"UiBuilder : champ {fieldName} introuvable sur {target.GetType().Name}.");
-                return;
-            }
-
-            property.arraySize = values.Count;
-
-            for (int i = 0; i < values.Count; i++)
-            {
-                property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
-            }
-
-            so.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }

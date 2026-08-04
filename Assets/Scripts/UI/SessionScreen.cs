@@ -7,9 +7,10 @@ using UnityEngine.UI;
 namespace Donjon.UI
 {
     /// <summary>
-    /// L'écran d'ouverture : composer la session de un à quatre joueurs, choisir son arme,
-    /// puis entrer dans le hub. Tant que le réseau n'existe pas, les joueurs ajoutés sont locaux
-    /// et servent à observer les règles communes à plusieurs.
+    /// L'écran d'ouverture : composer la session de un à quatre joueurs, puis entrer dans le hub.
+    /// Le choix de l'arme, lui, se fait à l'armurerie du hub et non ici. Tant que le réseau
+    /// n'existe pas, les joueurs ajoutés sont locaux et servent à observer les règles communes
+    /// à plusieurs.
     /// </summary>
     public class SessionScreen : MonoBehaviour
     {
@@ -19,11 +20,11 @@ namespace Donjon.UI
         [SerializeField] private TMP_Text _countLabel;
         [SerializeField] private string _hubSceneName = "Hub";
 
-        private int _nextPlayerNumber = 1;
-
         private void OnEnable()
         {
-            EnsureFirstPlayer();
+            // Le premier joueur est déjà là : la session en pose un au réveil, pour qu'une partie
+            // solo soit jouable sans rien cliquer, y compris quand on lance une scène directement.
+            GameSession.Instance?.EnsureLocalPlayer();
 
             if (GameSession.Instance != null)
             {
@@ -79,20 +80,6 @@ namespace Donjon.UI
             }
         }
 
-        private void EnsureFirstPlayer()
-        {
-            GameSession session = GameSession.Instance;
-
-            if (session == null || session.Players.Count > 0)
-            {
-                return;
-            }
-
-            // Le premier joueur ajouté devient l'hôte et le joueur local : une partie solo est
-            // ainsi immédiatement jouable, sans rien avoir à cliquer.
-            session.TryAddPlayer(NextPlayerId(), "Joueur 1", out _);
-        }
-
         private void Refresh()
         {
             GameSession session = GameSession.Instance;
@@ -137,8 +124,7 @@ namespace Donjon.UI
                 return;
             }
 
-            string id = NextPlayerId();
-            session.TryAddPlayer(id, $"Joueur {_nextPlayerNumber - 1}", out _);
+            session.TryAddPlayer(out _);
         }
 
         private void OnRemoveRequested(SessionPlayer player)
@@ -157,11 +143,6 @@ namespace Donjon.UI
             }
 
             flow.LoadHub();
-        }
-
-        private string NextPlayerId()
-        {
-            return $"p{_nextPlayerNumber++}";
         }
     }
 }

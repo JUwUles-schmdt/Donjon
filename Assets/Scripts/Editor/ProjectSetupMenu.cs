@@ -28,25 +28,34 @@ namespace Donjon.Editor
             UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
 
             UpgradeCatalog upgrades = CatalogBuilder.BuildUpgradeCatalog();
-            List<WeaponDefinition> weapons = CatalogBuilder.BuildWeaponDefinitions();
+            WeaponCatalog weapons = CatalogBuilder.BuildWeaponCatalog();
             LevelCatalog levels = CatalogBuilder.BuildLevelCatalog();
 
+            // Le bilan se relève maintenant, avant que le montage n'ouvre la moindre scène : les
+            // trois catalogues ne survivent pas à ces ouvertures, et les interroger après coup
+            // ferait échouer le montage sur sa dernière ligne. Voir CatalogBuilder.Load.
+            int trackCount = upgrades.Tracks.Count;
+            int weaponCount = weapons.Weapons.Count;
+            int levelCount = levels.Levels.Count;
+
+            // Les catalogues doivent être écrits sur le disque avant le montage : les scènes et le
+            // prefab les rechargent depuis la base de données, une fois chacun ouvert.
             AssetDatabase.SaveAssets();
 
-            SceneBuilder.BuildAll(levels, upgrades);
+            SceneBuilder.BuildAll();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"Donjon : montage terminé. {upgrades.Tracks.Count} pistes d'amélioration, "
-                      + $"{weapons.Count} types d'armes, {levels.Levels.Count} niveaux, "
+            Debug.Log($"Donjon : montage terminé. {trackCount} pistes d'amélioration, "
+                      + $"{weaponCount} types d'armes, {levelCount} niveaux, "
                       + $"{EditorBuildSettings.scenes.Length} scènes déclarées.");
         }
 
         [MenuItem("Donjon/Vérifier les catalogues", priority = 20)]
         public static void ValidateCatalogs()
         {
-            UpgradeCatalog catalog = AssetDatabase.LoadAssetAtPath<UpgradeCatalog>($"{CatalogBuilder.SettingsFolder}/UpgradeCatalog.asset");
+            UpgradeCatalog catalog = AssetDatabase.LoadAssetAtPath<UpgradeCatalog>(CatalogBuilder.UpgradeCatalogPath);
 
             if (catalog == null)
             {

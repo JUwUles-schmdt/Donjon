@@ -6,6 +6,24 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Session.unity
+    guid: ab664075e93dd62469571ee6dcc31875
+  - enabled: 1
+    path: Assets/Scenes/Hub.unity
+    guid: 47da96abe2df4154e9926bfbe9719408
+  - enabled: 1
+    path: Assets/Scenes/Levels/Cleaning.unity
+    guid: f0e80cacc2a02574abb7c47d183938c1
+  - enabled: 1
+    path: Assets/Scenes/Levels/Pirate.unity
+    guid: 401d628bd8c513541936eada78989521
+  - enabled: 1
+    path: Assets/Scenes/Levels/Chess.unity
+    guid: 65a70633f5483ea41b45294b94074175
+  - enabled: 1
+    path: Assets/Scenes/Levels/Alien.unity
+    guid: aa85e0cd5f3d63248908ecd8facf0bd9
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:

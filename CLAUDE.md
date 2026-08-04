@@ -33,7 +33,7 @@ Assets/
 │   │   └── Session/                    # GameSession, SessionPlayer
 │   ├── Gameplay/                       # MonoBehaviour : joueur, armes, ennemis par niveau
 │   │   └── Levels/{Alien,Chess,Cleaning,Pirate}/
-│   ├── UI/                             # Écrans session, hub, shop
+│   ├── UI/                             # Écrans session, hub, shop, armurerie
 │   └── Editor/                         # Donjon.Editor.asmdef + générateurs de montage
 ├── Tests/
 │   └── EditMode/                       # Donjon.Tests.EditMode.asmdef, tests NUnit
@@ -44,6 +44,8 @@ Assets/
 **Séparation structurante** : toute la logique de jeu vit en C# pur dans `Core/`, les `MonoBehaviour` ne sont que des façades. C'est ce qui rend la boucle testable en EditMode sans ouvrir l'éditeur — ne pas y remettre de dépendance à `UnityEngine` au-delà des types de valeur.
 
 **Montage généré, pas cliqué** : scènes, hiérarchies UI, assets de catalogue et liaisons sont construits par les scripts de `Scripts/Editor/` (`SceneBuilder`, `UiBuilder`, `CatalogBuilder`, menu `ProjectSetupMenu`). Le montage doit rester reproductible par script : une liaison faite à la main dans l'inspecteur sera perdue à la prochaine régénération.
+
+**Piège du montage — charger les assets après l'ouverture de la scène** : `EditorSceneManager.OpenScene`/`NewScene` décharge les assets que plus rien ne retient. Un `ScriptableObject` chargé *avant* devient une référence morte, qui se comporte comme `null` : l'affecter à un champ sérialisé y écrit « None » sans erreur, et donne un jeu qui se lance et ne fait rien. Tout asset écrit dans une scène ou un prefab doit donc être rechargé via `CatalogBuilder.Load` **après** l'ouverture, jamais transporté à travers. `EditorSerialization.SetReference` journalise désormais toute valeur vide plutôt que de l'écrire.
 
 ## Conventions de nommage C#
 

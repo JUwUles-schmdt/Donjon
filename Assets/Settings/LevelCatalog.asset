@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8629238e6b169ac4da8fcca15b47463e, type: 3}
+  m_Name: LevelCatalog
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Levels.LevelCatalog
+  _levels:
+  - {fileID: 11400000, guid: f881e40f531eeaf4dbd7b2425948c1be, type: 2}
+  - {fileID: 11400000, guid: cc1186dcdf084b34b92cbd2f3d2f6a60, type: 2}
+  - {fileID: 11400000, guid: 9ff7893f1e44ac141ad97b2a090ba85f, type: 2}
+  - {fileID: 11400000, guid: 1faf60a6dc7c8314eb306c7c7f3cee63, type: 2}

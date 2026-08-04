@@ -5,18 +5,20 @@ using UnityEngine.InputSystem;
 namespace Donjon.UI
 {
     /// <summary>
-    /// Le point de vente du hub : affiche une invite quand le joueur s'approche, ouvre le shop
-    /// piloté par la progression, et le referme dès qu'il s'éloigne.
+    /// Un point d'intérêt du hub : affiche une invite quand le joueur s'approche, ouvre le panneau
+    /// qui lui est rattaché, et le referme dès qu'il s'éloigne. Le comptoir du shop et le tableau
+    /// de quêtes sont deux instances de ce même composant réglées sur des panneaux différents :
+    /// ajouter un point d'intérêt au hub ne demande donc aucune ligne de code.
     /// </summary>
     [RequireComponent(typeof(Collider))]
-    public class ShopInteractable : MonoBehaviour
+    public class PanelInteractable : MonoBehaviour
     {
         [Header("Input Actions")]
         [SerializeField] private InputActionReference _interactAction;
 
         [Header("UI")]
         [SerializeField] private GameObject _promptUI;
-        [SerializeField] private ShopPanel _shopPanel;
+        [SerializeField] private InteractablePanel _panel;
 
         private bool _playerInRange;
 
@@ -54,7 +56,7 @@ namespace Donjon.UI
 
             _playerInRange = false;
             _promptUI.SetActive(false);
-            CloseShop();
+            ClosePanel();
         }
 
         private void OnInteractPerformed(InputAction.CallbackContext context)
@@ -64,42 +66,42 @@ namespace Donjon.UI
                 return;
             }
 
-            ToggleShop();
+            TogglePanel();
         }
 
-        private void ToggleShop()
+        private void TogglePanel()
         {
-            if (_shopPanel == null)
+            if (_panel == null)
             {
                 return;
             }
 
-            if (_shopPanel.IsOpen)
+            if (_panel.IsOpen)
             {
-                CloseShop();
+                ClosePanel();
                 return;
             }
 
-            _shopPanel.Open();
+            _panel.Open();
             _promptUI.SetActive(false);
             SetCursorFree(true);
         }
 
-        private void CloseShop()
+        private void ClosePanel()
         {
-            if (_shopPanel == null || !_shopPanel.IsOpen)
+            if (_panel == null || !_panel.IsOpen)
             {
                 return;
             }
 
-            _shopPanel.Close();
+            _panel.Close();
             _promptUI.SetActive(_playerInRange);
             SetCursorFree(false);
         }
 
         /// <summary>
         /// Libère le curseur pendant qu'un panneau est ouvert, et le reverrouille à la fermeture,
-        /// pour que la caméra ne pivote pas pendant qu'on clique dans le shop.
+        /// pour que la caméra ne pivote pas pendant qu'on clique dans l'interface.
         /// </summary>
         private static void SetCursorFree(bool isFree)
         {

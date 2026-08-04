@@ -4,15 +4,18 @@ using Donjon.Core.Economy;
 using Donjon.Core.Flow;
 using Donjon.Core.Levels;
 using Donjon.Core.Session;
+using Donjon.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace Donjon.Editor
 {
     /// <summary>
-    /// Crée les scènes du jeu, y pose l'amorce de la boucle et les déclare dans les Build Settings.
+    /// Crée les scènes du jeu, y pose l'amorce de la boucle, l'avatar et le contenu de chaque
+    /// niveau, puis les déclare dans les Build Settings.
     /// Rejouable : une scène déjà présente est rouverte et complétée, jamais dupliquée.
     /// </summary>
     public static class SceneBuilder
@@ -22,74 +25,195 @@ namespace Donjon.Editor
         public const string SessionSceneName = "Session";
         public const string HubSceneName = "Hub";
 
-        public static void BuildAll(LevelCatalog levelCatalog, UpgradeCatalog upgradeCatalog)
+        /// <summary>La couche portée par les sols, celle que le saut interroge pour se savoir posé.</summary>
+        public const string GroundLayerName = "Ground";
+
+        private const string GroundObjectName = "Ground";
+        private const string PlayerObjectName = "Player";
+        private const string BootstrapName = "Bootstrap";
+        private const string ShopCounterName = "ShopCounter";
+        private const string ArmoryRackName = "ArmoryRack";
+        private const string QuestBoardName = "QuestBoard";
+        private const string StandaloneCameraName = "Main Camera";
+
+        /// <summary>Rayon de la zone qui détecte l'approche d'un point d'intérêt du hub.</summary>
+        private const float StationReach = 3f;
+
+        /// <summary>Le point d'apparition de l'avatar, en retrait de ce que chaque scène pose devant lui.</summary>
+        private static readonly Vector3 s_playerSpawn = new Vector3(0f, PrefabBuilder.SpawnHeight, -6f);
+
+        /// <summary>
+        /// Monte les six scènes. Ne reçoit aucun catalogue : ceux-ci sont rechargés scène par
+        /// scène, une fois qu'elle est ouverte, faute de quoi ils y seraient écrits vides.
+        /// </summary>
+        public static void BuildAll()
         {
+            // L'avatar se monte avant les scènes : chacune d'elles en pose une instance, il doit
+            // donc déjà exister en tant qu'asset quand la première scène s'ouvre.
+            GameObject playerPrefab = PrefabBuilder.BuildPlayerPrefab();
+
             List<string> scenePaths = new List<string>
             {
-                BuildSessionScene(levelCatalog, upgradeCatalog),
-                BuildHubScene()
+                BuildSessionScene(),
+                BuildHubScene(playerPrefab)
             };
 
             foreach (string sceneName in CatalogBuilder.LevelSceneNames())
             {
-                scenePaths.Add(BuildEmptyLevelScene(sceneName));
+                scenePaths.Add(BuildLevelScene(sceneName, playerPrefab));
             }
 
             RegisterInBuildSettings(scenePaths);
         }
 
-        private static string BuildSessionScene(LevelCatalog levelCatalog, UpgradeCatalog upgradeCatalog)
+        private static string BuildSessionScene()
         {
             string path = $"{ScenesFolder}/{SessionSceneName}.unity";
             Scene scene = OpenOrCreate(path);
 
-            // L'amorce vit dans la première scène et survit ensuite à tous les chargements.
-            GameObject bootstrap = FindOrCreate("Bootstrap");
-            GameSession session = EnsureComponent<GameSession>(bootstrap);
-            GameFlowController flow = EnsureComponent<GameFlowController>(bootstrap);
-            SetReference(flow, "_levelCatalog", levelCatalog);
-            SetReference(flow, "_upgradeCatalog", upgradeCatalog);
-            SetString(flow, "_hubSceneName", HubSceneName);
+            EnsureBootstrap();
 
+            // Seule scène sans avatar : elle n'a que son écran de composition, il lui faut donc
+            // une caméra à elle.
             EnsureCamera();
             UiBuilder.BuildSessionScreen();
 
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene, path);
-            return path;
+            return Save(scene, path);
         }
 
-        private static string BuildHubScene()
+        private static string BuildHubScene(GameObject playerPrefab)
         {
             string path = $"{ScenesFolder}/{HubSceneName}.unity";
             Scene scene = OpenOrCreate(path);
 
-            EnsureCamera();
+            EnsureBootstrap();
             EnsureGround();
-            UiBuilder.BuildHubUi();
+            EnsurePlayer(playerPrefab);
 
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene, path);
-            return path;
+            HubUi ui = UiBuilder.BuildHubUi();
+
+            // Les trois points d'intérêt encerclent le point d'apparition sans qu'aucune de leurs
+            // zones ne l'atteigne : l'équipe les voit tous les trois en arrivant, et n'ouvre aucun
+            // panneau d'emblée.
+            BuildStation(ShopCounterName, new Vector3(6f, 0.5f, 0f), new Vector3(3f, 1f, 1.5f), ui.Shop);
+            BuildStation(ArmoryRackName, new Vector3(0f, 1f, 7f), new Vector3(4f, 2f, 0.5f), ui.Armory);
+            BuildStation(QuestBoardName, new Vector3(-6f, 1f, 0f), new Vector3(0.4f, 2f, 3f), ui.QuestBoard);
+
+            return Save(scene, path);
         }
 
-        private static string BuildEmptyLevelScene(string sceneName)
+        private static string BuildLevelScene(string sceneName, GameObject playerPrefab)
         {
-            EnsureFolder(LevelScenesFolder);
+            EditorFolders.Ensure(LevelScenesFolder);
             string path = $"{LevelScenesFolder}/{sceneName}.unity";
             Scene scene = OpenOrCreate(path);
 
-            EnsureCamera();
+            EnsureBootstrap();
             EnsureGround();
+            GameObject player = EnsurePlayer(playerPrefab);
+            LevelSceneBuilder.BuildContent(sceneName, player);
 
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene, path);
-            return path;
+            return Save(scene, path);
+        }
+
+        /// <summary>
+        /// Pose l'amorce de la boucle : la session et le contrôleur de flux, catalogues affectés.
+        /// Elle est dans toutes les scènes et non dans la seule scène de session, sinon lancer le
+        /// hub ou un niveau directement depuis l'éditeur donnerait une scène sans boucle : offre
+        /// vide, tableau de quêtes à trois cartes mortes et shop inerte. Le doublon qu'elle produit
+        /// quand on arrive par la boucle se retire de lui-même à son réveil.
+        ///
+        /// Les catalogues sont rechargés ici, dans la scène déjà ouverte, et non reçus en
+        /// paramètre : voir <see cref="CatalogBuilder.Load{T}"/>.
+        /// </summary>
+        private static void EnsureBootstrap()
+        {
+            GameObject bootstrap = FindOrCreate(BootstrapName);
+            EnsureComponent<GameSession>(bootstrap);
+            GameFlowController flow = EnsureComponent<GameFlowController>(bootstrap);
+
+            EditorSerialization.SetReference(
+                flow, "_levelCatalog", CatalogBuilder.Load<LevelCatalog>(CatalogBuilder.LevelCatalogPath));
+            EditorSerialization.SetReference(
+                flow, "_upgradeCatalog", CatalogBuilder.Load<UpgradeCatalog>(CatalogBuilder.UpgradeCatalogPath));
+            EditorSerialization.SetReference(
+                flow, "_weaponCatalog", CatalogBuilder.Load<WeaponCatalog>(CatalogBuilder.WeaponCatalogPath));
+            EditorSerialization.SetString(flow, "_hubSceneName", HubSceneName);
+        }
+
+        /// <summary>
+        /// Pose l'avatar dans la scène, ou repositionne celui qui s'y trouve déjà. L'instance reste
+        /// liée au prefab : régler l'avatar une fois le propage à toutes les scènes qui le portent.
+        /// </summary>
+        private static GameObject EnsurePlayer(GameObject prefab)
+        {
+            if (prefab == null)
+            {
+                Debug.LogError("SceneBuilder : aucun prefab d'avatar, la scène restera injouable.");
+                return null;
+            }
+
+            GameObject player = GameObject.Find(PlayerObjectName);
+
+            // Un objet de ce nom qui ne vient pas du prefab est un reste d'un montage antérieur :
+            // le garder ferait cohabiter deux avatars dont un seul suivrait les réglages.
+            if (player != null && PrefabUtility.GetCorrespondingObjectFromSource(player) == null)
+            {
+                Object.DestroyImmediate(player);
+                player = null;
+            }
+
+            if (player == null)
+            {
+                player = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                player.name = PlayerObjectName;
+            }
+
+            player.transform.SetPositionAndRotation(s_playerSpawn, Quaternion.identity);
+
+            // L'avatar porte sa propre caméra : celle laissée par un montage antérieur ferait
+            // doublon, avec deux AudioListener actifs et un avertissement à chaque lancement.
+            RemoveStandaloneCamera(player);
+            return player;
+        }
+
+        /// <summary>
+        /// Pose un point d'intérêt du hub : un bloc visible, et à côté un volume en déclencheur qui
+        /// détecte l'approche. Deux objets plutôt qu'un, parce qu'un même collider ne peut pas être
+        /// à la fois solide et déclencheur, et parce qu'un volume enfant hériterait de l'échelle du
+        /// bloc, qui n'est pas uniforme.
+        /// </summary>
+        private static void BuildStation(string name, Vector3 position, Vector3 scale, HubStation ui)
+        {
+            GameObject body = GameObject.Find(name);
+
+            if (body == null)
+            {
+                body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                body.name = name;
+            }
+
+            body.transform.position = position;
+            body.transform.localScale = scale;
+
+            GameObject zone = FindOrCreate($"{name}Zone");
+            zone.transform.position = position;
+
+            // Le collider avant le composant : PanelInteractable exige un collider, et Unity lui en
+            // ajouterait un solide d'office si la zone n'en portait pas déjà un en déclencheur.
+            SphereCollider trigger = EnsureComponent<SphereCollider>(zone);
+            trigger.isTrigger = true;
+            trigger.radius = StationReach;
+
+            PanelInteractable interactable = EnsureComponent<PanelInteractable>(zone);
+            EditorSerialization.SetReference(interactable, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
+            EditorSerialization.SetReference(interactable, "_panel", ui.Panel);
+            EditorSerialization.SetReference(interactable, "_promptUI", ui.Prompt);
         }
 
         private static Scene OpenOrCreate(string path)
         {
-            EnsureFolder(Path.GetDirectoryName(path)?.Replace('\\', '/'));
+            EditorFolders.Ensure(Path.GetDirectoryName(path)?.Replace('\\', '/'));
 
             if (File.Exists(path))
             {
@@ -101,6 +225,13 @@ namespace Donjon.Editor
             return scene;
         }
 
+        private static string Save(Scene scene, string path)
+        {
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, path);
+            return path;
+        }
+
         private static void EnsureCamera()
         {
             if (Object.FindFirstObjectByType<Camera>() != null)
@@ -108,23 +239,49 @@ namespace Donjon.Editor
                 return;
             }
 
-            GameObject go = new GameObject("Main Camera");
+            GameObject go = new GameObject(StandaloneCameraName);
             go.tag = "MainCamera";
             go.AddComponent<Camera>();
             go.AddComponent<AudioListener>();
             go.transform.position = new Vector3(0f, 3f, -8f);
         }
 
-        private static void EnsureGround()
+        private static void RemoveStandaloneCamera(GameObject player)
         {
-            if (GameObject.Find("Ground") != null)
+            GameObject camera = GameObject.Find(StandaloneCameraName);
+
+            if (camera == null || (player != null && camera.transform.IsChildOf(player.transform)))
             {
                 return;
             }
 
-            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
+            Object.DestroyImmediate(camera);
+        }
+
+        private static void EnsureGround()
+        {
+            GameObject ground = GameObject.Find(GroundObjectName);
+
+            if (ground == null)
+            {
+                ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                ground.name = GroundObjectName;
+            }
+
+            ground.transform.position = Vector3.zero;
             ground.transform.localScale = new Vector3(4f, 1f, 4f);
+
+            int layer = LayerMask.NameToLayer(GroundLayerName);
+
+            if (layer < 0)
+            {
+                Debug.LogError($"SceneBuilder : la couche {GroundLayerName} n'existe pas, le saut ne fonctionnera pas.");
+                return;
+            }
+
+            // Sans cette couche, la sphère de contrôle sous les pieds ne rencontre rien et le
+            // joueur se croit en l'air en permanence.
+            ground.layer = layer;
         }
 
         private static GameObject FindOrCreate(string name)
@@ -162,55 +319,6 @@ namespace Donjon.Editor
         {
             T component = go.GetComponent<T>();
             return component != null ? component : go.AddComponent<T>();
-        }
-
-        private static void SetReference(Object target, string fieldName, Object value)
-        {
-            SerializedObject so = new SerializedObject(target);
-            SerializedProperty property = so.FindProperty(fieldName);
-
-            if (property == null)
-            {
-                Debug.LogError($"SceneBuilder : champ {fieldName} introuvable sur {target.GetType().Name}.");
-                return;
-            }
-
-            property.objectReferenceValue = value;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void SetString(Object target, string fieldName, string value)
-        {
-            SerializedObject so = new SerializedObject(target);
-            SerializedProperty property = so.FindProperty(fieldName);
-
-            if (property == null)
-            {
-                Debug.LogError($"SceneBuilder : champ {fieldName} introuvable sur {target.GetType().Name}.");
-                return;
-            }
-
-            property.stringValue = value;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void EnsureFolder(string folder)
-        {
-            if (string.IsNullOrEmpty(folder) || AssetDatabase.IsValidFolder(folder))
-            {
-                return;
-            }
-
-            string parent = Path.GetDirectoryName(folder)?.Replace('\\', '/');
-            string leaf = Path.GetFileName(folder);
-
-            if (string.IsNullOrEmpty(parent) || string.IsNullOrEmpty(leaf))
-            {
-                return;
-            }
-
-            EnsureFolder(parent);
-            AssetDatabase.CreateFolder(parent, leaf);
         }
     }
 }

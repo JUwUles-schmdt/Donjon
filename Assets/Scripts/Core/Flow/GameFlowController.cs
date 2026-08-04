@@ -19,6 +19,10 @@ namespace Donjon.Core.Flow
         [SerializeField] private LevelCatalog _levelCatalog;
         [SerializeField] private UpgradeCatalog _upgradeCatalog;
 
+        // Table de consultation de l'armurerie, sans effet sur la boucle : d'où son absence de
+        // Configure, qui ne prend que ce dont le déroulement d'une partie dépend.
+        [SerializeField] private WeaponCatalog _weaponCatalog;
+
         [Header("Scènes")]
         [SerializeField] private string _hubSceneName = "Hub";
 
@@ -44,6 +48,9 @@ namespace Donjon.Core.Flow
 
         /// <summary>Le catalogue de niveaux en vigueur, dont sont tirées les propositions.</summary>
         public LevelCatalog LevelCatalog => _levelCatalog;
+
+        /// <summary>Le catalogue d'armes en vigueur, dont l'armurerie tire ses lignes.</summary>
+        public WeaponCatalog WeaponCatalog => _weaponCatalog;
 
         public LevelOffer CurrentOffer { get; private set; }
 
@@ -103,6 +110,19 @@ namespace Donjon.Core.Flow
             _sceneLoader = sceneLoader;
             _saveRepository = saveRepository;
             _offerGenerator = new LevelOfferGenerator(_levelCatalog, random);
+
+            // Un catalogue absent ne fait rien tomber, il vide la boucle : trois propositions
+            // sans niveau au hub, un shop sans ligne, une armurerie sans arme. Le dire ici évite
+            // de chercher la panne dans l'interface, qui ne fait qu'afficher ce qu'elle reçoit.
+            if (_levelCatalog == null)
+            {
+                Debug.LogError($"{nameof(GameFlowController)} : aucun catalogue de niveaux, l'offre du hub restera vide.");
+            }
+
+            if (_upgradeCatalog == null)
+            {
+                Debug.LogError($"{nameof(GameFlowController)} : aucun catalogue d'améliorations, le shop restera vide.");
+            }
 
             Progression = new ProgressionState(_upgradeCatalog, hasHostAuthority ?? DefaultHostAuthority);
             Progression.UpgradePurchased += OnProgressionChanged;

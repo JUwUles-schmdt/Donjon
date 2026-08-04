@@ -144,6 +144,49 @@ namespace Donjon.Tests.EditMode
             Assert.AreEqual(3, emissions);
         }
 
+        [Test]
+        public void UneSessionVide_SeDonneUnJoueurLocalHote()
+        {
+            SessionPlayer local = _session.EnsureLocalPlayer();
+
+            Assert.IsNotNull(local);
+            Assert.AreSame(local, _session.LocalPlayer);
+            Assert.IsTrue(_session.HasHostAuthority);
+            Assert.AreEqual(1, _session.Players.Count);
+        }
+
+        [Test]
+        public void UneSessionDejaComposee_NEstPasCompleteeUneSecondeFois()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out SessionPlayer premier);
+
+            Assert.AreSame(premier, _session.EnsureLocalPlayer());
+            Assert.AreEqual(1, _session.Players.Count);
+        }
+
+        [Test]
+        public void UnAjoutSansIdentifiant_NeReprendPasCeluiDUnJoueurPresent()
+        {
+            _session.TryAddPlayer("p1", "Joueur 1", out _);
+
+            _session.TryAddPlayer(out SessionPlayer second);
+
+            Assert.AreEqual("p2", second.Id);
+            Assert.IsNull(_session.FindPlayer("p3"));
+        }
+
+        [Test]
+        public void UnAjoutSansIdentifiant_SurUneSessionPleine_EstRefuse()
+        {
+            RemplirLaSession();
+
+            LogAssert.Expect(LogType.Warning, new Regex(".*session déjà complète.*"));
+
+            Assert.IsFalse(_session.TryAddPlayer(out SessionPlayer refuse));
+            Assert.IsNull(refuse);
+            Assert.AreEqual(GameSession.MaxPlayers, _session.Players.Count);
+        }
+
         private void RemplirLaSession()
         {
             for (int i = 1; i <= GameSession.MaxPlayers; i++)

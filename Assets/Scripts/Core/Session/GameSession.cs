@@ -20,6 +20,7 @@ namespace Donjon.Core.Session
 
         private readonly List<SessionPlayer> _players = new List<SessionPlayer>();
         private SessionPlayer _localPlayer;
+        private int _nextPlayerNumber = 1;
 
         /// <summary>La session vivante, ou null tant qu'aucune n'a démarré.</summary>
         public static GameSession Instance => s_instance;
@@ -74,6 +75,7 @@ namespace Donjon.Core.Session
             if (Application.isPlaying)
             {
                 DontDestroyOnLoad(gameObject);
+                EnsureLocalPlayer();
             }
         }
 
@@ -83,6 +85,45 @@ namespace Donjon.Core.Session
             {
                 s_instance = null;
             }
+        }
+
+        /// <summary>
+        /// Garantit qu'il y a un joueur local. Sans elle, une scène lancée directement depuis
+        /// l'éditeur — le hub, un niveau — tournerait sans autorité hôte : plus rien n'y serait
+        /// lançable ni achetable, alors que rien n'est cassé.
+        /// </summary>
+        public SessionPlayer EnsureLocalPlayer()
+        {
+            if (_players.Count == 0)
+            {
+                TryAddPlayer(out _);
+            }
+
+            return _localPlayer;
+        }
+
+        /// <summary>
+        /// Ajoute un joueur en lui attribuant le prochain identifiant libre et son numéro
+        /// d'arrivée comme nom.
+        /// </summary>
+        public bool TryAddPlayer(out SessionPlayer player)
+        {
+            // Un identifiant libéré par un départ ne doit pas être repris : deux joueurs
+            // successifs porteraient le même nom dans la même session.
+            while (FindPlayer($"p{_nextPlayerNumber}") != null)
+            {
+                _nextPlayerNumber++;
+            }
+
+            int number = _nextPlayerNumber;
+
+            if (!TryAddPlayer($"p{number}", $"Joueur {number}", out player))
+            {
+                return false;
+            }
+
+            _nextPlayerNumber++;
+            return true;
         }
 
         /// <summary>

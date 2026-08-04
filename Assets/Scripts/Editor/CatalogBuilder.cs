@@ -18,13 +18,24 @@ namespace Donjon.Editor
         public const string WeaponsFolder = SettingsFolder + "/Weapons";
         public const string LevelsFolder = SettingsFolder + "/Levels";
 
+        public const string UpgradeCatalogPath = SettingsFolder + "/UpgradeCatalog.asset";
+        public const string WeaponCatalogPath = SettingsFolder + "/WeaponCatalog.asset";
+        public const string LevelCatalogPath = SettingsFolder + "/LevelCatalog.asset";
+
+        // Les noms de scènes sont nommés plutôt qu'écrits en clair : le constructeur de contenu
+        // s'appuie dessus pour savoir quoi poser, et un nom qui change doit le rester des deux côtés.
+        public const string CleaningScene = "Cleaning";
+        public const string PirateScene = "Pirate";
+        public const string ChessScene = "Chess";
+        public const string AlienScene = "Alien";
+
         /// <summary>Description d'un niveau du jeu : identifiant, libellé, pool et scène.</summary>
         private static readonly (string Id, string Name, Difficulty Pool, string Scene)[] s_levels =
         {
-            ("menage", "Ménage au château", Difficulty.Facile, "Cleaning"),
-            ("pirate", "Haute mer", Difficulty.Moyen, "Pirate"),
-            ("echecs", "Salles d'échecs", Difficulty.Difficile, "Chess"),
-            ("alien", "Chasse à l'alien", Difficulty.Difficile, "Alien")
+            ("menage", "Ménage au château", Difficulty.Facile, CleaningScene),
+            ("pirate", "Haute mer", Difficulty.Moyen, PirateScene),
+            ("echecs", "Salles d'échecs", Difficulty.Difficile, ChessScene),
+            ("alien", "Chasse à l'alien", Difficulty.Difficile, AlienScene)
         };
 
         /// <summary>Caractéristiques de base des trois types d'armes.</summary>
@@ -37,7 +48,7 @@ namespace Donjon.Editor
 
         public static UpgradeCatalog BuildUpgradeCatalog()
         {
-            UpgradeCatalog catalog = LoadOrCreate<UpgradeCatalog>($"{SettingsFolder}/UpgradeCatalog.asset");
+            UpgradeCatalog catalog = LoadOrCreate<UpgradeCatalog>(UpgradeCatalogPath);
 
             List<UpgradeTrack> tracks = new List<UpgradeTrack>
             {
@@ -72,9 +83,14 @@ namespace Donjon.Editor
             return catalog;
         }
 
-        public static List<WeaponDefinition> BuildWeaponDefinitions()
+        /// <summary>
+        /// Écrit les définitions d'armes et le catalogue qui les rassemble. Un seul point d'entrée
+        /// pour les deux : l'armurerie lit le catalogue, l'avatar lit les définitions, et rien ne
+        /// garantirait qu'ils voient la même liste s'ils se montaient séparément.
+        /// </summary>
+        public static WeaponCatalog BuildWeaponCatalog()
         {
-            EnsureFolder(WeaponsFolder);
+            EditorFolders.Ensure(WeaponsFolder);
             List<WeaponDefinition> definitions = new List<WeaponDefinition>();
 
             foreach ((WeaponType type, string name, float damage, float rate, float range) in s_weapons)
@@ -85,12 +101,15 @@ namespace Donjon.Editor
                 definitions.Add(definition);
             }
 
-            return definitions;
+            WeaponCatalog catalog = LoadOrCreate<WeaponCatalog>(WeaponCatalogPath);
+            catalog.Configure(definitions);
+            EditorUtility.SetDirty(catalog);
+            return catalog;
         }
 
         public static LevelCatalog BuildLevelCatalog()
         {
-            EnsureFolder(LevelsFolder);
+            EditorFolders.Ensure(LevelsFolder);
             List<LevelDefinition> levels = new List<LevelDefinition>();
 
             foreach ((string id, string name, Difficulty pool, string scene) in s_levels)
@@ -101,7 +120,7 @@ namespace Donjon.Editor
                 levels.Add(level);
             }
 
-            LevelCatalog catalog = LoadOrCreate<LevelCatalog>($"{SettingsFolder}/LevelCatalog.asset");
+            LevelCatalog catalog = LoadOrCreate<LevelCatalog>(LevelCatalogPath);
             catalog.Configure(levels);
             EditorUtility.SetDirty(catalog);
             return catalog;
@@ -116,9 +135,30 @@ namespace Donjon.Editor
             }
         }
 
+        /// <summary>
+        /// Recharge un asset depuis la base de données.
+        ///
+        /// À rappeler après chaque ouverture ou création de scène, et jamais avant : Unity décharge
+        /// à ce moment-là les assets que plus rien ne retient, et la référence C# qu'on gardait
+        /// devient une référence morte. Elle se comporte comme null sans en être une, si bien que
+        /// l'affecter à un champ sérialisé y écrit « None » en silence — c'est ainsi que les six
+        /// scènes se sont retrouvées avec des catalogues vides et l'avatar sans aucune arme.
+        /// </summary>
+        public static T Load<T>(string assetPath) where T : ScriptableObject
+        {
+            T asset = AssetDatabase.LoadAssetAtPath<T>(assetPath);
+
+            if (asset == null)
+            {
+                Debug.LogError($"CatalogBuilder : {assetPath} introuvable, le montage laissera une référence vide.");
+            }
+
+            return asset;
+        }
+
         private static T LoadOrCreate<T>(string assetPath) where T : ScriptableObject
         {
-            EnsureFolder(Path.GetDirectoryName(assetPath).Replace('\\', '/'));
+            EditorFolders.Ensure(Path.GetDirectoryName(assetPath).Replace('\\', '/'));
 
             T asset = AssetDatabase.LoadAssetAtPath<T>(assetPath);
 
@@ -130,25 +170,6 @@ namespace Donjon.Editor
             asset = ScriptableObject.CreateInstance<T>();
             AssetDatabase.CreateAsset(asset, assetPath);
             return asset;
-        }
-
-        private static void EnsureFolder(string folder)
-        {
-            if (string.IsNullOrEmpty(folder) || AssetDatabase.IsValidFolder(folder))
-            {
-                return;
-            }
-
-            string parent = Path.GetDirectoryName(folder)?.Replace('\\', '/');
-            string leaf = Path.GetFileName(folder);
-
-            if (string.IsNullOrEmpty(parent) || string.IsNullOrEmpty(leaf))
-            {
-                return;
-            }
-
-            EnsureFolder(parent);
-            AssetDatabase.CreateFolder(parent, leaf);
         }
     }
 }

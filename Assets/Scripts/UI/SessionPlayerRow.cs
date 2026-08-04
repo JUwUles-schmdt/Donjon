@@ -1,5 +1,4 @@
 using System;
-using Donjon.Core.Economy;
 using Donjon.Core.Session;
 using TMPro;
 using UnityEngine;
@@ -9,22 +8,16 @@ namespace Donjon.UI
 {
     /// <summary>
     /// Une ligne de l'écran de session : un joueur, son statut d'hôte et le type d'arme qu'il porte.
-    /// Le choix d'arme est individuel ; les paliers, eux, restent communs à l'équipe.
+    /// L'arme n'y est qu'affichée : elle se choisit à l'armurerie du hub, devant le râtelier, et
+    /// non depuis un écran de menu.
     /// </summary>
     public class SessionPlayerRow : MonoBehaviour
     {
         [SerializeField] private TMP_Text _nameLabel;
         [SerializeField] private TMP_Text _weaponLabel;
-        [SerializeField] private Button _weaponButton;
         [SerializeField] private Button _removeButton;
 
         private SessionPlayer _player;
-        private static readonly WeaponType[] s_weaponOrder =
-        {
-            WeaponType.Epee,
-            WeaponType.Rapiere,
-            WeaponType.Massue
-        };
 
         /// <summary>Émis quand l'utilisateur demande le retrait de ce joueur.</summary>
         public event Action<SessionPlayer> RemoveRequested;
@@ -33,11 +26,6 @@ namespace Donjon.UI
 
         private void OnEnable()
         {
-            if (_weaponButton != null)
-            {
-                _weaponButton.onClick.AddListener(OnWeaponCycled);
-            }
-
             if (_removeButton != null)
             {
                 _removeButton.onClick.AddListener(OnRemoveClicked);
@@ -46,11 +34,6 @@ namespace Donjon.UI
 
         private void OnDisable()
         {
-            if (_weaponButton != null)
-            {
-                _weaponButton.onClick.RemoveListener(OnWeaponCycled);
-            }
-
             if (_removeButton != null)
             {
                 _removeButton.onClick.RemoveListener(OnRemoveClicked);
@@ -75,7 +58,7 @@ namespace Donjon.UI
 
             if (_weaponLabel != null)
             {
-                _weaponLabel.text = $"{player.EquippedWeapon}  ⟳";
+                _weaponLabel.text = $"Arme : {player.EquippedWeapon}";
             }
 
             // L'hôte ne peut pas se retirer lui-même : la session perdrait son point d'autorité.
@@ -83,24 +66,6 @@ namespace Donjon.UI
             {
                 _removeButton.gameObject.SetActive(!player.IsHost);
             }
-        }
-
-        /// <summary>
-        /// Passe au type d'arme suivant. Un bouton qui fait défiler trois valeurs remplace une
-        /// liste déroulante : le générateur de montage sait le construire entièrement par code,
-        /// là où un TMP_Dropdown exige un gabarit de liste monté à la main.
-        /// </summary>
-        private void OnWeaponCycled()
-        {
-            if (_player == null || GameSession.Instance == null)
-            {
-                return;
-            }
-
-            int index = Array.IndexOf(s_weaponOrder, _player.EquippedWeapon);
-            int next = (index + 1) % s_weaponOrder.Length;
-
-            GameSession.Instance.TrySetEquippedWeapon(_player.Id, s_weaponOrder[next]);
         }
 
         private void OnRemoveClicked()

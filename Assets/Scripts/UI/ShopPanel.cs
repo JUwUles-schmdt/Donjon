@@ -11,7 +11,7 @@ namespace Donjon.UI
     /// Le shop du hub. Ses lignes sont produites à partir du catalogue et non codées en dur :
     /// ajouter un type d'arme y ajoute sa piste sans qu'une ligne de ce panneau change.
     /// </summary>
-    public class ShopPanel : MonoBehaviour
+    public class ShopPanel : InteractablePanel
     {
         [SerializeField] private UpgradeTrackRow _rowTemplate;
         [SerializeField] private Transform _rowsRoot;
@@ -24,19 +24,9 @@ namespace Donjon.UI
         private UpgradeCatalog _catalog;
         private bool _isBuilt;
 
-        private static int s_openPanels;
-
-        public bool IsOpen => gameObject.activeSelf;
-
-        /// <summary>
-        /// Vrai tant qu'un panneau est ouvert. Le déplacement s'en sert pour ne pas faire pivoter
-        /// la caméra ni reverrouiller le curseur pendant qu'on clique dans une interface.
-        /// </summary>
-        public static bool IsAnyOpen => s_openPanels > 0;
-
-        private void OnEnable()
+        protected override void OnEnable()
         {
-            s_openPanels++;
+            base.OnEnable();
 
             if (_closeButton != null)
             {
@@ -47,9 +37,9 @@ namespace Donjon.UI
             RefreshAll();
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
         {
-            s_openPanels = Mathf.Max(0, s_openPanels - 1);
+            base.OnDisable();
 
             if (_closeButton != null)
             {
@@ -60,16 +50,6 @@ namespace Donjon.UI
             {
                 _progression.Wallet.BalanceChanged -= OnBalanceChanged;
             }
-        }
-
-        public void Open()
-        {
-            gameObject.SetActive(true);
-        }
-
-        public void Close()
-        {
-            gameObject.SetActive(false);
         }
 
         private void BuildRows()
