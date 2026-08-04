@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Donjon.Core.Combat;
 using Donjon.Core.Economy;
 using NUnit.Framework;
 using UnityEngine;
@@ -63,7 +64,7 @@ namespace Donjon.Tests.EditMode
         {
             WeaponDefinition weapon = ScriptableObject.CreateInstance<WeaponDefinition>();
             _created.Add(weapon);
-            weapon.Configure(weaponType, weaponType.ToString(), 10f, 1f, 2f);
+            weapon.Configure(weaponType, DamageType.Tranchant, weaponType.ToString(), 10f, 1f, 2f);
             return weapon;
         }
     }

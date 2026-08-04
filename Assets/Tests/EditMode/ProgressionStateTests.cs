@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Donjon.Core.Combat;
 using Donjon.Core.Economy;
 using NUnit.Framework;
 using UnityEngine;
@@ -24,10 +25,10 @@ namespace Donjon.Tests.EditMode
             });
 
             _epee = ScriptableObject.CreateInstance<WeaponDefinition>();
-            _epee.Configure(WeaponType.Epee, "Épée", 10f, 1.5f, 2f);
+            _epee.Configure(WeaponType.Epee, DamageType.Tranchant, "Épée", 10f, 1.5f, 2f);
 
             _massue = ScriptableObject.CreateInstance<WeaponDefinition>();
-            _massue.Configure(WeaponType.Massue, "Massue", 18f, 0.7f, 1.8f);
+            _massue.Configure(WeaponType.Massue, DamageType.Contondant, "Massue", 18f, 0.7f, 1.8f);
         }
 
         [TearDown]

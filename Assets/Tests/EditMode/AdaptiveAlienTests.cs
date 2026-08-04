@@ -1,5 +1,4 @@
 using Donjon.Core.Combat;
-using Donjon.Core.Economy;
 using Donjon.Gameplay.Levels.Alien;
 using NUnit.Framework;
 using UnityEngine;
@@ -56,26 +55,59 @@ namespace Donjon.Tests.EditMode
         [Test]
         public void LaResistance_MonteAvecLesCoupsEncaisses()
         {
-            Assert.AreEqual(0f, _alien.GetResistance(WeaponType.Epee));
+            Assert.AreEqual(0f, _alien.GetResistance(DamageType.Tranchant));
 
             Frapper(10f);
-            float apresUnCoup = _alien.GetResistance(WeaponType.Epee);
+            float apresUnCoup = _alien.GetResistance(DamageType.Tranchant);
 
             Frapper(10f);
 
             Assert.Greater(apresUnCoup, 0f);
-            Assert.Greater(_alien.GetResistance(WeaponType.Epee), apresUnCoup);
+            Assert.Greater(_alien.GetResistance(DamageType.Tranchant), apresUnCoup);
         }
 
         [Test]
         public void LaResistance_NeDepassePasSonPlafond()
         {
-            for (int i = 0; i < 200; i++)
+            // Largement de quoi saturer l'adaptation, quel que soit le pas configuré.
+            for (int i = 0; i < 500; i++)
             {
                 Frapper(1f);
             }
 
-            Assert.LessOrEqual(_alien.GetResistance(WeaponType.Epee), 0.95f);
+            Assert.AreEqual(_alien.MaxResistance, _alien.GetResistance(DamageType.Tranchant), 0.001f);
+        }
+
+        /// <summary>
+        /// La règle du niveau tient dans ce test : s'endurcir contre une nature de coup ne protège
+        /// de rien contre les deux autres. Sans cela, marteler d'une seule main resterait la
+        /// meilleure façon de jouer et l'alien n'aurait aucun intérêt.
+        /// </summary>
+        [Test]
+        public void SEndurcirContreUneNature_NeProtegePasDesAutres()
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                Frapper(10f, DamageType.Tranchant);
+            }
+
+            Assert.Greater(_alien.GetResistance(DamageType.Tranchant), 0f);
+            Assert.AreEqual(0f, _alien.GetResistance(DamageType.Percant));
+            Assert.AreEqual(0f, _alien.GetResistance(DamageType.Contondant));
+
+            float avant = _alien.Health.Current;
+            Frapper(10f, DamageType.Percant);
+
+            // Le premier coup d'une nature encore inconnue passe en entier.
+            Assert.AreEqual(avant - 10f, _alien.Health.Current, 0.01f);
+        }
+
+        [Test]
+        public void LaDerniereNatureEncaissee_EstCelleQueLAthMontre()
+        {
+            Frapper(10f, DamageType.Contondant);
+
+            Assert.AreEqual(DamageType.Contondant, _alien.LastDamageType);
         }
 
         [Test]
@@ -91,11 +123,14 @@ namespace Donjon.Tests.EditMode
             Assert.IsFalse(_alien.IsAlive);
         }
 
-        private void Frapper(float degats)
+        /// <summary>
+        /// Porte un coup. La nature est tranchante par défaut : la plupart de ces tests observent
+        /// l'adaptation elle-même, à laquelle la nature choisie ne change rien tant qu'elle ne
+        /// varie pas d'un coup à l'autre.
+        /// </summary>
+        private void Frapper(float degats, DamageType nature = DamageType.Tranchant)
         {
-            // Sans auteur identifiable, le coup est attribué à l'épée : c'est le comportement
-            // par défaut, et il suffit à observer l'adaptation.
-            _alien.TakeDamage(new DamageInfo(degats, null, true));
+            _alien.TakeDamage(new DamageInfo(degats, null, true, nature));
         }
     }
 }
