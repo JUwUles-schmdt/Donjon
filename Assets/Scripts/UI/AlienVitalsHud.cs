@@ -80,9 +80,11 @@ namespace Donjon.UI
                 case AlienBossPattern.Action.AnnonceFrappe:
                     return "IL ARME SON COUP";
                 case AlienBossPattern.Action.AnnonceBond:
-                    return "IL VISE QUELQU'UN — bougez";
+                    return "IL PREND SON ÉLAN — dispersez-vous";
                 case AlienBossPattern.Action.Bond:
-                    return "BOND";
+                    return "IL CHERCHE SA CIBLE";
+                case AlienBossPattern.Action.Piquee:
+                    return "IL PIQUE — dégagez";
                 case AlienBossPattern.Action.AnnonceRuee:
                 case AlienBossPattern.Action.Recul:
                 case AlienBossPattern.Action.Suspens:

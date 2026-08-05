@@ -29,6 +29,7 @@ namespace Donjon.Gameplay.Levels.Alien
 
         private readonly Dictionary<DamageType, float> _resistances = new Dictionary<DamageType, float>();
         private HealthPool _health;
+        private bool _isInvulnerable;
 
         /// <summary>Émis quand l'alien tombe.</summary>
         public event Action<AdaptiveAlien> Defeated;
@@ -64,9 +65,21 @@ namespace Donjon.Gameplay.Levels.Alien
             return _resistances.TryGetValue(damageType, out float resistance) ? resistance : 0f;
         }
 
+        /// <summary>
+        /// Rend l'alien intouchable, ou le rend de nouveau vulnérable.
+        ///
+        /// C'est ce qui fait de la chasse une chasse : dans le dédale, il poursuit et ne se combat
+        /// pas. Sans cela, l'équipe se retournerait dans le premier couloir venu pour l'abattre là,
+        /// et la phase entière se réduirait au combat qu'elle vient d'interrompre.
+        /// </summary>
+        public void SetInvulnerable(bool invulnerable)
+        {
+            _isInvulnerable = invulnerable;
+        }
+
         public void TakeDamage(DamageInfo damage)
         {
-            if (!IsAlive || damage.Amount <= 0f)
+            if (!IsAlive || _isInvulnerable || damage.Amount <= 0f)
             {
                 return;
             }

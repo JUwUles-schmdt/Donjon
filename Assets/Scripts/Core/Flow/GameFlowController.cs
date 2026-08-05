@@ -29,6 +29,9 @@ namespace Donjon.Core.Flow
         [Tooltip("Délai au-delà duquel un niveau démarre malgré un joueur qui n'a pas répondu.")]
         [SerializeField] private float _readinessTimeoutSeconds = 20f;
 
+        [Tooltip("Temps laissé à l'équipe devant l'issue du niveau avant que le hub ne se charge.")]
+        [SerializeField] private float _returnDelaySeconds = 5f;
+
         private static GameFlowController s_instance;
 
         private ISceneLoader _sceneLoader;
@@ -40,6 +43,8 @@ namespace Donjon.Core.Flow
 
         private readonly LevelReadiness _readiness = new LevelReadiness();
         private float _waitDeadline;
+        private float _returnAtTime;
+        private bool _isReturning;
 
         /// <summary>Émis à chaque nouvelle offre, c'est-à-dire à chaque arrivée au hub.</summary>
         public event Action<LevelOffer> OfferChanged;
@@ -69,6 +74,21 @@ namespace Donjon.Core.Flow
         public LevelDefinition CurrentLevel => _currentLevel;
 
         public bool IsInLevel => _currentLevel != null;
+
+        /// <summary>Vrai pendant le temps laissé devant l'issue, avant que le hub ne se charge.</summary>
+        public bool IsReturningToHub => _isReturning;
+
+        /// <summary>Secondes restantes avant le retour au hub, pour qui veut les afficher.</summary>
+        public float ReturnCountdown => _isReturning ? Mathf.Max(0f, _returnAtTime - Time.time) : 0f;
+
+        /// <summary>
+        /// L'issue du dernier niveau et ce qu'elle a rapporté. Retenues en plus d'être émises :
+        /// un affichage posé dans la scène du niveau n'existe pas encore quand la boucle démarre,
+        /// et s'abonner à un événement déjà passé ne rattrape rien. Il lit, il ne guette pas.
+        /// </summary>
+        public LevelOutcome LastOutcome { get; private set; }
+
+        public int LastReward { get; private set; }
 
         /// <summary>La boucle vivante, ou null tant que la partie n'a pas démarré.</summary>
         public static GameFlowController Instance => s_instance;
@@ -253,6 +273,17 @@ namespace Donjon.Core.Flow
 
         private void Update()
         {
+            if (_isReturning)
+            {
+                if (Time.time >= _returnAtTime)
+                {
+                    _isReturning = false;
+                    ReturnToHub();
+                }
+
+                return;
+            }
+
             if (!_readiness.IsWaiting || _currentController == null || Time.time < _waitDeadline)
             {
                 return;
@@ -302,8 +333,22 @@ namespace Donjon.Core.Flow
                 _currentController = null;
             }
 
+            LastOutcome = outcome;
+            LastReward = granted;
             LevelCompleted?.Invoke(outcome, granted);
-            ReturnToHub();
+
+            // Le hub ne se charge pas dans la seconde : une victoire qui coupe au noir à l'instant
+            // où le dernier ennemi tombe se lit comme un plantage, et une équipe qui vient
+            // d'échouer n'a jamais vu ce qui l'a tuée. Ces quelques secondes sont le seul moment où
+            // le niveau se regarde plutôt qu'il ne se joue.
+            if (_returnDelaySeconds <= 0f)
+            {
+                ReturnToHub();
+                return;
+            }
+
+            _isReturning = true;
+            _returnAtTime = Time.time + _returnDelaySeconds;
         }
 
         /// <summary>

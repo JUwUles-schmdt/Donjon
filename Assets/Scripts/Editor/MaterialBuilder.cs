@@ -18,6 +18,7 @@ namespace Donjon.Editor
         // nulle part, et l'objet reste du gris par défaut sans qu'aucune erreur soit signalée.
         private const string BaseColorProperty = "_BaseColor";
         private const string ShaderName = "Universal Render Pipeline/Lit";
+        private const string UnlitShaderName = "Universal Render Pipeline/Unlit";
 
         /// <summary>
         /// Peint un objet, en créant le matériau du rôle demandé s'il n'existe pas encore.
@@ -39,6 +40,55 @@ namespace Donjon.Editor
             }
 
             renderer.sharedMaterial = Get(role, color);
+        }
+
+        /// <summary>
+        /// Rend un matériau translucide et sans éclairage, celui des effets : traînée de lame,
+        /// onde de choc. Créé au besoin et remis à sa couleur de référence.
+        ///
+        /// Sans éclairage à dessein : un effet doit garder la même intensité dans une cave et en
+        /// plein soleil, sans quoi la traînée d'un coup d'épée disparaîtrait précisément là où
+        /// l'on voit le moins bien.
+        ///
+        /// La transparence d'URP ne s'obtient pas en baissant l'alpha : il faut basculer le mode de
+        /// surface, les facteurs de mélange, l'écriture de profondeur et la file de rendu. Un
+        /// matériau à qui l'on n'aurait donné qu'un alpha resterait parfaitement opaque.
+        /// </summary>
+        public static Material GetTransparent(string role, Color color)
+        {
+            EditorFolders.Ensure(MaterialsFolder);
+            string path = $"{MaterialsFolder}/{role}.mat";
+
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+
+            if (material == null)
+            {
+                Shader shader = Shader.Find(UnlitShaderName);
+
+                if (shader == null)
+                {
+                    Debug.LogError($"MaterialBuilder : shader {UnlitShaderName} introuvable, {role} n'aura aucun effet.");
+                    return null;
+                }
+
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+                AssetDatabase.SaveAssets();
+            }
+
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHATEST_ON");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+
+            material.SetColor(BaseColorProperty, color);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         /// <summary>

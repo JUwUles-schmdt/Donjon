@@ -48,6 +48,12 @@ namespace Donjon.Editor
         /// <summary>Épaisseur d'une tache : de quoi la voir sans qu'elle fasse trébucher.</summary>
         private const float DustStainThickness = 0.03f;
 
+        /// <summary>Demi-côté de la cave, murs exclus.</summary>
+        private const float CaveHalfSize = 15f;
+
+        /// <summary>Hauteur sous plafond. Basse à dessein : c'est une cave, pas une salle.</summary>
+        private const float CaveHeight = 4.5f;
+
         /// <summary>
         /// Ménage au château : cinq taches à effacer avant la fin du minuteur. Le contrôleur les
         /// recense lui-même au démarrage, il n'y a donc rien à lui affecter.
@@ -60,6 +66,8 @@ namespace Donjon.Editor
             GameObject root = EnsureRoot();
             CleaningLevelController controller = EnsureComponent<CleaningLevelController>(root);
             EditorSerialization.SetFloat(controller, "_timeLimitSeconds", 120f);
+
+            BuildCave();
 
             // Rechargé après l'ouverture de la scène, jamais avant : voir CatalogBuilder.Load.
             WeaponDefinition broom = CatalogBuilder.Load<WeaponDefinition>(CatalogBuilder.BroomPath);
@@ -93,6 +101,107 @@ namespace Donjon.Editor
 
                 EditorSerialization.SetFloat(EnsureComponent<DustPile>(stain), "_resistance", 20f);
             }
+        }
+
+        /// <summary>
+        /// La cave : quatre murs, un plafond bas, quelques piliers et des torches.
+        ///
+        /// Fermée, et c'est tout l'intérêt. Le ménage se déroulait jusqu'ici sur un sol ouvert sous
+        /// un ciel vide, où l'on voyait les cinq taches d'un seul coup d'œil depuis le point
+        /// d'apparition : il n'y avait rien à chercher, seulement à marcher. Des murs et des piliers
+        /// rendent au niveau la seule chose qu'il puisse demander — trouver ce qui reste à faire.
+        ///
+        /// Les torches ne sont pas un ornement : sous un plafond, la lumière directionnelle de la
+        /// scène ne descend plus jusqu'au sol, et une cave sans torche est une cave noire.
+        /// </summary>
+        private static void BuildCave()
+        {
+            GameObject cave = FindOrCreate("Cave");
+            cave.transform.position = Vector3.zero;
+
+            GameObject ground = GameObject.Find(SceneBuilder.GroundObjectName);
+
+            if (ground != null)
+            {
+                // Le sol commun devient celui de la cave : il déborde à peine des murs, ce qui
+                // suffit à ne pas laisser voir le vide par une jointure.
+                ground.transform.localScale = new Vector3(CaveHalfSize * 0.22f, 1f, CaveHalfSize * 0.22f);
+                MaterialBuilder.Paint(ground, "CaveFloor", Palette.CaveFloor);
+            }
+
+            float wallY = CaveHeight * 0.5f;
+            float span = CaveHalfSize * 2f;
+
+            BuildCaveBlock(cave.transform, "WallNorth", new Vector3(0f, wallY, CaveHalfSize), new Vector3(span, CaveHeight, 1f));
+            BuildCaveBlock(cave.transform, "WallSouth", new Vector3(0f, wallY, -CaveHalfSize), new Vector3(span, CaveHeight, 1f));
+            BuildCaveBlock(cave.transform, "WallEast", new Vector3(CaveHalfSize, wallY, 0f), new Vector3(1f, CaveHeight, span));
+            BuildCaveBlock(cave.transform, "WallWest", new Vector3(-CaveHalfSize, wallY, 0f), new Vector3(1f, CaveHeight, span));
+            BuildCaveBlock(cave.transform, "Ceiling", new Vector3(0f, CaveHeight, 0f), new Vector3(span, 0.6f, span));
+
+            // Quatre piliers, décalés du centre : ils coupent la vue sans jamais enfermer, et ce
+            // sont eux qui obligent à faire le tour de la salle pour la vider.
+            Vector3[] pillars =
+            {
+                new Vector3(-7f, 0f, 6f),
+                new Vector3(6f, 0f, 9f),
+                new Vector3(8f, 0f, -5f),
+                new Vector3(-5f, 0f, -8f)
+            };
+
+            for (int i = 0; i < pillars.Length; i++)
+            {
+                BuildCaveBlock(
+                    cave.transform,
+                    $"Pillar{i + 1}",
+                    pillars[i] + Vector3.up * (CaveHeight * 0.5f),
+                    new Vector3(1.6f, CaveHeight, 1.6f));
+
+                BuildTorch(cave.transform, $"Torch{i + 1}", pillars[i] + new Vector3(0f, CaveHeight * 0.62f, 0f));
+            }
+        }
+
+        private static void BuildCaveBlock(Transform parent, string name, Vector3 position, Vector3 scale)
+        {
+            Transform existing = parent.Find(name);
+            GameObject block;
+
+            if (existing != null)
+            {
+                block = existing.gameObject;
+            }
+            else
+            {
+                block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                block.name = name;
+                block.transform.SetParent(parent, true);
+            }
+
+            block.transform.position = position;
+            block.transform.localScale = scale;
+            MaterialBuilder.Paint(block, "CaveWall", Palette.CaveWall);
+
+            // Laissés hors de la couche du sol, comme les murs des salles d'échecs : la sphère
+            // sous les pieds les rencontrerait dès qu'on se colle à eux, et l'on sauterait
+            // indéfiniment le long d'un mur.
+        }
+
+        /// <summary>Une torche : une source de lumière chaude, sans support à modéliser.</summary>
+        private static void BuildTorch(Transform parent, string name, Vector3 position)
+        {
+            Transform existing = parent.Find(name);
+            GameObject torch = existing != null ? existing.gameObject : new GameObject(name);
+            torch.transform.SetParent(parent, true);
+            torch.transform.position = position;
+
+            Light light = EnsureComponent<Light>(torch);
+            light.type = LightType.Point;
+            light.color = Palette.Torch;
+            light.range = 18f;
+            light.intensity = 3.2f;
+
+            // Sans ombres : quatre sources qui en projettent dans une salle à piliers coûtent cher
+            // pour un niveau dont l'enjeu est de voir la poussière, pas de voir les ombres.
+            light.shadows = LightShadows.None;
         }
 
         /// <summary>Distance à parcourir jusqu'à l'arrivée, en unités.</summary>
@@ -794,12 +903,65 @@ namespace Donjon.Editor
 
             EditorSerialization.SetFloat(pattern, "_recoverySeconds", 1.2f);
 
+            // Le bond monte d'abord et ne choisit qu'ensuite : c'est le temps de la montée qui
+            // laisse à l'équipe de quoi se disperser, et celui de la chute qui punit ceux qui sont
+            // restés groupés.
+            EditorSerialization.SetFloat(pattern, "_leapRiseSeconds", 0.75f);
+            EditorSerialization.SetFloat(pattern, "_leapDiveSeconds", 0.45f);
+            EditorSerialization.SetFloat(pattern, "_leapKnockback", 14f);
+            EditorSerialization.SetFloat(pattern, "_huntSpeed", 4.6f);
+
+            // L'onde part du sol et non du milieu du corps : l'alien mesure une capsule et demie,
+            // et son centre est à un mètre et demi au-dessus de ses pieds.
+            EditorSerialization.SetReference(
+                pattern,
+                "_shockwave",
+                VfxBuilder.BuildShockwave(go.transform, -0.95f, 5.5f));
+
             // La salle doit laisser de quoi reculer devant une ruée de vingt-six unités par
             // seconde : dans l'arène par défaut, on la prend contre un bord.
             StretchGround(Vector3.zero, new Vector3(6f, 1f, 6f));
 
             EditorSerialization.SetReference(controller, "_alien", alien);
+            EditorSerialization.SetReference(controller, "_pattern", pattern);
+            EditorSerialization.SetReference(controller, "_arena", root.transform);
+            EditorSerialization.SetReference(controller, "_maze", BuildAlienMaze());
+            EditorSerialization.SetFloat(controller, "_huntStartsAtRatio", 0.6f);
+
             UiBuilder.BuildAlienHud(alien, pattern);
+        }
+
+        /// <summary>
+        /// Le dédale de la chasse : un point d'ancrage vide, à l'écart de l'arène.
+        ///
+        /// Vide au montage, et c'est voulu : ses murs sont creusés au moment où la chasse s'ouvre,
+        /// autrement l'équipe apprendrait le plan à la première visite. Ce qui est monté ici, ce
+        /// sont son emplacement et les deux matériaux qu'il emploiera — le reste n'existe qu'en jeu.
+        ///
+        /// À l'écart et non par-dessus l'arène : les deux lieux doivent pouvoir coexister le temps
+        /// d'une bascule, et un dédale creusé autour du point de combat enfermerait les joueurs qui
+        /// s'y trouvent encore.
+        /// </summary>
+        private static AlienMaze BuildAlienMaze()
+        {
+            GameObject maze = FindOrCreate("AlienMaze");
+            maze.transform.position = new Vector3(120f, 0f, -20f);
+            maze.transform.rotation = Quaternion.identity;
+
+            AlienMaze component = EnsureComponent<AlienMaze>(maze);
+            EditorSerialization.SetInt(component, "_columns", 7);
+            EditorSerialization.SetInt(component, "_rows", 7);
+            EditorSerialization.SetFloat(component, "_cellSize", 6f);
+            EditorSerialization.SetFloat(component, "_wallHeight", 5f);
+            EditorSerialization.SetFloat(component, "_wallThickness", 0.6f);
+            EditorSerialization.SetFloat(component, "_exitReach", 3f);
+
+            // Les matériaux sont affectés maintenant : le dédale est bâti en jeu, où l'on ne
+            // dispose plus du constructeur de matériaux, qui ne vit que dans l'éditeur.
+            EditorSerialization.SetReference(component, "_wallMaterial", MaterialBuilder.Get("CaveWall", Palette.CaveWall));
+            EditorSerialization.SetReference(component, "_floorMaterial", MaterialBuilder.Get("CaveFloor", Palette.CaveFloor));
+
+            return component;
         }
 
         private static ChessPiece BuildPiece(

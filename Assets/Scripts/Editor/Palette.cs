@@ -39,8 +39,24 @@ namespace Donjon.Editor
         public static readonly Color ArmoryRack = new Color(0.6f, 0.16f, 0.18f);
         public static readonly Color QuestBoard = new Color(0.35f, 0.5f, 0.75f);
 
-        // --- Ménage ---
+        // --- Ménage, dans une cave ---
         public static readonly Color DustPile = new Color(0.62f, 0.55f, 0.42f);
+
+        /// <summary>La pierre des murs, assez sombre pour que la poussière s'y détache.</summary>
+        public static readonly Color CaveWall = new Color(0.24f, 0.23f, 0.25f);
+
+        public static readonly Color CaveFloor = new Color(0.31f, 0.29f, 0.28f);
+
+        /// <summary>Les torches, seule source de lumière de la cave.</summary>
+        public static readonly Color Torch = new Color(1f, 0.72f, 0.36f);
+
+        // --- Effets ---
+
+        /// <summary>La traînée d'une lame : claire et à peine teintée, elle ne doit rien cacher.</summary>
+        public static readonly Color Sweep = new Color(1f, 0.97f, 0.85f, 0.75f);
+
+        /// <summary>L'onde de choc de l'alien, de sa couleur à lui.</summary>
+        public static readonly Color Shockwave = new Color(0.6f, 1f, 0.65f, 0.6f);
 
         // --- Haute mer ---
         public static readonly Color Sea = new Color(0.12f, 0.3f, 0.5f);

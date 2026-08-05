@@ -126,6 +126,39 @@ namespace Donjon.Editor
             GameObject canvas = EnsureCanvas("PlayerHudCanvas");
             BuildVitals(canvas.transform);
             BuildCrosshair(canvas.transform);
+            BuildOutcomeBanner(canvas.transform);
+        }
+
+        /// <summary>
+        /// Le bandeau d'issue, au milieu de l'écran et éteint jusqu'à la fin du niveau. Au milieu
+        /// et non dans un coin : c'est le seul moment où l'on ne joue plus, et il n'y a donc rien
+        /// qu'il puisse cacher.
+        /// </summary>
+        private static void BuildOutcomeBanner(Transform parent)
+        {
+            GameObject root = CreateChild(parent, "LevelOutcome");
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, 120f);
+            rect.sizeDelta = new Vector2(720f, 140f);
+
+            GameObject panel = CreateChild(root.transform, "Panel");
+            EnsureImage(panel, new Color(0f, 0f, 0f, 0.65f));
+            Stretch(panel.GetComponent<RectTransform>());
+
+            TMP_Text title = CreateAnchoredLabel(panel.transform, "Title", "NIVEAU RÉUSSI", 44, new Vector2(0f, -18f), new Vector2(720f, 56f));
+            TMP_Text detail = CreateAnchoredLabel(panel.transform, "Detail", string.Empty, 24, new Vector2(0f, -80f), new Vector2(720f, 34f));
+
+            LevelOutcomeHud hud = EnsureComponent<LevelOutcomeHud>(root);
+            EditorSerialization.SetReference(hud, "_panel", panel);
+            EditorSerialization.SetReference(hud, "_titleLabel", title);
+            EditorSerialization.SetReference(hud, "_detailLabel", detail);
+
+            // Éteint au montage : c'est la fin du niveau qui l'allume, et une scène ouverte dans
+            // l'éditeur ne doit pas s'ouvrir sur un « niveau réussi » figé.
+            panel.SetActive(false);
         }
 
         private static void BuildVitals(Transform parent)

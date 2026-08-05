@@ -31,6 +31,7 @@ namespace Donjon.Gameplay.Levels.Alien
             Frappe,
             AnnonceBond,
             Bond,
+            Piquee,
             AnnonceRuee,
             Recul,
             Suspens,
@@ -49,11 +50,24 @@ namespace Donjon.Gameplay.Levels.Alien
 
         [Header("Bond")]
         [SerializeField] private float _leapTelegraphSeconds = 1.1f;
-        [SerializeField] private float _leapSeconds = 0.9f;
-        [SerializeField] private float _leapHeight = 5f;
+
+        [Tooltip("Temps de la montée, pendant lequel il n'a encore choisi personne.")]
+        [SerializeField] private float _leapRiseSeconds = 0.75f;
+
+        [Tooltip("Temps de la chute sur la cible choisie en l'air.")]
+        [SerializeField] private float _leapDiveSeconds = 0.45f;
+
+        [SerializeField] private float _leapHeight = 6f;
         [SerializeField] private float _leapDamage = 26f;
-        [SerializeField] private float _leapImpactRadius = 4.5f;
+        [SerializeField] private float _leapImpactRadius = 5.5f;
+
+        [Tooltip("Force avec laquelle l'onde de choc écarte ceux qu'elle rattrape.")]
+        [SerializeField] private float _leapKnockback = 14f;
+
         [SerializeField] private float _secondsBetweenLeaps = 9f;
+
+        [Tooltip("L'onde de choc à l'impact. Facultative : sans elle, le coup porte sans se voir.")]
+        [SerializeField] private RingVfx _shockwave;
 
         [Header("Recul puis ruée")]
         [SerializeField] private float _rushTelegraphSeconds = 0.6f;
@@ -73,8 +87,13 @@ namespace Donjon.Gameplay.Levels.Alien
         [Tooltip("Temps d'immobilité après une capacité : l'occasion de le frapper.")]
         [SerializeField] private float _recoverySeconds = 1.2f;
 
+        [Header("Chasse")]
+        [Tooltip("Allure dans le dédale, où il ne fait que poursuivre.")]
+        [SerializeField] private float _huntSpeed = 4.6f;
+
         private AdaptiveAlien _alien;
         private EnemyTelegraph _telegraph;
+        private bool _isHunting;
 
         private Action _action = Action.Traque;
         private float _actionEndsAt;
@@ -112,6 +131,7 @@ namespace Donjon.Gameplay.Levels.Alien
 
                     case Action.Frappe:
                     case Action.Bond:
+                    case Action.Piquee:
                     case Action.Ruee:
                         return EnemyStance.Coup;
 
@@ -121,6 +141,26 @@ namespace Donjon.Gameplay.Levels.Alien
                     default:
                         return EnemyStance.Traque;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Bascule entre le combat et la chasse. Dans le dédale il ne garde que ses jambes et sa
+        /// frappe : un bond de six mètres de haut dans un couloir de six de large retomberait dans
+        /// un mur, et une ruée à vingt-six mètres par seconde traverserait la moitié du plan avant
+        /// qu'on ait pu s'écarter — deux capacités taillées pour une arène, pas pour un couloir.
+        /// </summary>
+        public void SetHunting(bool hunting)
+        {
+            _isHunting = hunting;
+            Begin(Action.Traque, 0f);
+
+            if (!hunting)
+            {
+                // Les capacités reviennent armées : elles repartiraient sinon toutes ensemble à
+                // l'instant où le combat final s'ouvre.
+                _nextLeapTime = Time.time + _secondsBetweenLeaps;
+                _nextRushTime = Time.time + _secondsBetweenRushes;
             }
         }
 
@@ -166,6 +206,10 @@ namespace Donjon.Gameplay.Levels.Alien
 
                 case Action.Bond:
                     Bondir();
+                    break;
+
+                case Action.Piquee:
+                    Piquer();
                     break;
 
                 case Action.AnnonceRuee:
@@ -214,6 +258,19 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             float distance = FlatDistanceTo(cible.transform.position);
+
+            // Dans le dédale, il ne lui reste que la poursuite et la frappe.
+            if (_isHunting)
+            {
+                if (distance <= _meleeRange && Time.time >= _nextMeleeTime)
+                {
+                    Begin(Action.AnnonceFrappe, _meleeTelegraphSeconds);
+                    return;
+                }
+
+                Avancer(cible.transform.position, _huntSpeed);
+                return;
+            }
 
             if (Time.time >= _nextRushTime)
             {
@@ -264,20 +321,48 @@ namespace Donjon.Gameplay.Levels.Alien
         {
             _abilityHasHit = false;
             _leapFrom = transform.position;
-            Begin(Action.Bond, _leapSeconds);
+            Begin(Action.Bond, _leapRiseSeconds);
         }
 
         /// <summary>
-        /// Le bond suit une parabole jusqu'au point visé, fixé à l'annonce et non poursuivi :
-        /// un bond qui suivrait sa cible serait inévitable, donc sans intérêt.
+        /// La montée : il s'élève sur place, sans avancer.
+        ///
+        /// Il ne choisit personne en montant, et c'est ce qui fait tout le coup : tant qu'il est en
+        /// l'air, personne ne sait encore sur qui il va tomber, et l'équipe doit se disperser au
+        /// lieu de s'écarter d'un point connu d'avance.
         /// </summary>
         private void Bondir()
         {
-            float progress = _actionDuration <= 0f ? 1f : 1f - Mathf.Clamp01((_actionEndsAt - Time.time) / _actionDuration);
+            float progress = Progress();
 
-            Vector3 flat = Vector3.Lerp(_leapFrom, _leapTo, progress);
-            float arc = _leapHeight * 4f * progress * (1f - progress);
-            transform.position = new Vector3(flat.x, flat.y + arc, flat.z);
+            // Une montée qui ralentit en haut : elle marque le sommet, qui est l'instant où la
+            // cible se décide, et donne le temps de le voir.
+            transform.position = _leapFrom + Vector3.up * (_leapHeight * Mathf.Sin(progress * Mathf.PI * 0.5f));
+
+            if (progress < 1f)
+            {
+                return;
+            }
+
+            PlayerHealth cible = FindNearestPlayer();
+
+            // Le point visé est pris au sommet, et à la hauteur d'où il est parti : le viser à la
+            // hauteur du joueur le ferait atterrir enfoncé dans le sol.
+            _leapTo = cible == null ? _leapFrom : cible.transform.position;
+            _leapTo.y = _leapFrom.y;
+
+            _leapFrom = transform.position;
+            Begin(Action.Piquee, _leapDiveSeconds);
+        }
+
+        /// <summary>
+        /// Le piqué : il tombe sur celui qu'il a choisi, de plus en plus vite. Rapide à dessein —
+        /// c'est la dispersion pendant la montée qui sauve, pas la course pendant la chute.
+        /// </summary>
+        private void Piquer()
+        {
+            float progress = Progress();
+            transform.position = Vector3.Lerp(_leapFrom, _leapTo, progress * progress);
 
             if (progress < 1f)
             {
@@ -289,9 +374,15 @@ namespace Donjon.Gameplay.Levels.Alien
             Begin(Action.Repos, _recoverySeconds);
         }
 
-        /// <summary>L'impact du bond : il frappe tout ce qui est resté sous lui.</summary>
+        /// <summary>
+        /// L'impact : une onde qui part de son point de chute, frappe et repousse tout ce qu'elle
+        /// rencontre. La projection compte autant que les dégâts — elle défait le rassemblement de
+        /// l'équipe autour du boss, qui est précisément la position d'où elle le frappait.
+        /// </summary>
         private void Ecraser()
         {
+            _shockwave?.Play();
+
             foreach (PlayerHealth player in PlayerHealth.ActivePlayers)
             {
                 if (player == null || player.IsDowned)
@@ -299,11 +390,25 @@ namespace Donjon.Gameplay.Levels.Alien
                     continue;
                 }
 
-                if (FlatDistanceTo(player.transform.position) <= _leapImpactRadius)
+                Vector3 delta = player.transform.position - transform.position;
+                delta.y = 0f;
+
+                if (delta.magnitude > _leapImpactRadius)
                 {
-                    player.TakeDamage(new DamageInfo(_leapDamage, gameObject, false));
+                    continue;
                 }
+
+                player.TakeDamage(new DamageInfo(_leapDamage, gameObject, false));
+
+                Vector3 push = delta.sqrMagnitude <= 0.0001f ? transform.forward : delta.normalized;
+                player.GetComponent<PlayerMovement>()?.ApplyKnockback(push * _leapKnockback);
             }
+        }
+
+        /// <summary>L'avancement de l'action en cours, de 0 à 1.</summary>
+        private float Progress()
+        {
+            return _actionDuration <= 0f ? 1f : 1f - Mathf.Clamp01((_actionEndsAt - Time.time) / _actionDuration);
         }
 
         private void Reculer()

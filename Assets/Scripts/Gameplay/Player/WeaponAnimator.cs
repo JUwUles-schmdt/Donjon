@@ -1,4 +1,5 @@
 using Donjon.Core.Economy;
+using Donjon.Gameplay.Combat;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Player
@@ -24,6 +25,10 @@ namespace Donjon.Gameplay.Player
         [Header("Repos")]
         [SerializeField] private float _breathAmplitude = 0.012f;
         [SerializeField] private float _breathSpeed = 1.5f;
+
+        [Header("Effet")]
+        [Tooltip("La traînée laissée par le coup. Facultative : sans elle, le geste se joue seul.")]
+        [SerializeField] private RingVfx _sweep;
 
         /// <summary>Le temps que l'arme met à revenir en place après une garde relâchée.</summary>
         private const float ReturnSeconds = 0.18f;
@@ -56,6 +61,7 @@ namespace Donjon.Gameplay.Player
         private Swing _swing;
         private WeaponType _shownWeapon;
         private bool _hasShownWeapon;
+        private bool _hasSwept;
 
         /// <summary>Le geste en cours. Un seul à la fois : l'arme n'a qu'une trajectoire.</summary>
         private enum Motion
@@ -158,6 +164,7 @@ namespace Donjon.Gameplay.Player
             }
 
             _swing = SwingFor(definition.WeaponType);
+            _hasSwept = false;
 
             // Le geste ne dépasse jamais la cadence de l'arme : une rapière qui pique deux fois par
             // seconde entamerait sinon son coup suivant avant d'avoir fini le précédent, et ne
@@ -256,6 +263,14 @@ namespace Donjon.Gameplay.Player
             if (progress < _swing.WindupAt)
             {
                 return WeaponPose.Blend(_motionFrom, _swing.Windup, Smooth(progress / _swing.WindupAt));
+            }
+
+            // La traînée part au moment où l'arme se met en mouvement, pas à celui où le coup a été
+            // décidé : jouée dès l'appui, elle serait déjà éteinte quand la lame passe.
+            if (!_hasSwept)
+            {
+                _hasSwept = true;
+                _sweep?.Play(_swing.ArcRoll);
             }
 
             if (progress < _swing.StrikeAt)
@@ -381,7 +396,7 @@ namespace Donjon.Gameplay.Player
                     return new Swing(
                         new WeaponPose(new Vector3(0.02f, 0.02f, -0.22f), new Vector3(-6f, 12f, 0f)), 0.25f,
                         new WeaponPose(new Vector3(-0.02f, -0.02f, 0.44f), new Vector3(2f, -6f, 0f)), 0.45f,
-                        0.3f);
+                        0.3f, 0f);
 
                 case WeaponType.Balai:
                     // Un balayage large et à plat, sans élan vers le haut : le balai pousse la
@@ -389,21 +404,21 @@ namespace Donjon.Gameplay.Player
                     return new Swing(
                         new WeaponPose(new Vector3(0.2f, 0.03f, -0.1f), new Vector3(4f, 30f, -10f)), 0.3f,
                         new WeaponPose(new Vector3(-0.3f, -0.04f, 0.14f), new Vector3(10f, -34f, 12f)), 0.6f,
-                        0.5f);
+                        0.5f, 6f);
 
                 case WeaponType.Massue:
                     // Un moulinet : elle monte haut, tombe lourdement, et met du temps à revenir.
                     return new Swing(
                         new WeaponPose(new Vector3(0.04f, 0.24f, -0.26f), new Vector3(-72f, 8f, -12f)), 0.35f,
                         new WeaponPose(new Vector3(-0.02f, -0.22f, 0.26f), new Vector3(64f, -6f, 10f)), 0.62f,
-                        0.6f);
+                        0.6f, 82f);
 
                 default:
                     // Une taille en diagonale, du haut à droite vers le bas à gauche.
                     return new Swing(
                         new WeaponPose(new Vector3(0.10f, 0.16f, -0.18f), new Vector3(-30f, 22f, -35f)), 0.28f,
                         new WeaponPose(new Vector3(-0.24f, -0.14f, 0.20f), new Vector3(28f, -40f, 55f)), 0.55f,
-                        0.45f);
+                        0.45f, -38f);
             }
         }
 
@@ -437,13 +452,14 @@ namespace Donjon.Gameplay.Player
         /// <summary>Un coup : la pose de préparation, celle de la frappe, et quand chacune tombe.</summary>
         private readonly struct Swing
         {
-            public Swing(WeaponPose windup, float windupAt, WeaponPose strike, float strikeAt, float seconds)
+            public Swing(WeaponPose windup, float windupAt, WeaponPose strike, float strikeAt, float seconds, float arcRoll)
             {
                 Windup = windup;
                 WindupAt = windupAt;
                 Strike = strike;
                 StrikeAt = strikeAt;
                 Seconds = seconds;
+                ArcRoll = arcRoll;
             }
 
             public WeaponPose Windup { get; }
@@ -458,6 +474,13 @@ namespace Donjon.Gameplay.Player
 
             /// <summary>Durée du geste entier, plafonnée par la cadence de l'arme.</summary>
             public float Seconds { get; }
+
+            /// <summary>
+            /// Inclinaison de la traînée laissée par le coup : à plat pour une fente, en diagonale
+            /// pour une taille, à la verticale pour un moulinet. C'est ce qui fait que l'effet dit
+            /// la même chose que le geste, au lieu de flotter à côté de lui.
+            /// </summary>
+            public float ArcRoll { get; }
         }
     }
 }

@@ -931,7 +931,6 @@ MonoBehaviour:
   _chargeKnockback: 12
   _telegraphSeconds: 0.5
   _abilityTelegraphSeconds: 0.7
-  _recoverySeconds: 0.7
 --- !u!23 &268164548
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1381,7 +1380,6 @@ MonoBehaviour:
   _chargeKnockback: 12
   _telegraphSeconds: 0.5
   _abilityTelegraphSeconds: 0.7
-  _recoverySeconds: 0.7
 --- !u!23 &370748724
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1658,7 +1656,6 @@ MonoBehaviour:
   _chargeKnockback: 12
   _telegraphSeconds: 0.5
   _abilityTelegraphSeconds: 0.7
-  _recoverySeconds: 0.7
 --- !u!23 &450383831
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2827,7 +2824,6 @@ MonoBehaviour:
   _chargeKnockback: 12
   _telegraphSeconds: 0.5
   _abilityTelegraphSeconds: 0.7
-  _recoverySeconds: 0.7
 --- !u!23 &660688445
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -5130,7 +5126,6 @@ MonoBehaviour:
   _chargeKnockback: 12
   _telegraphSeconds: 0.5
   _abilityTelegraphSeconds: 0.7
-  _recoverySeconds: 0.7
 --- !u!23 &1202940829
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -7209,7 +7204,6 @@ MonoBehaviour:
   _chargeKnockback: 12
   _telegraphSeconds: 0.5
   _abilityTelegraphSeconds: 0.7
-  _recoverySeconds: 0.7
 --- !u!23 &1602520505
 MeshRenderer:
   m_ObjectHideFlags: 0
