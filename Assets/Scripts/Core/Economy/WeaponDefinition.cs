@@ -17,6 +17,9 @@ namespace Donjon.Core.Economy
         [SerializeField] private float _attacksPerSecond = 1f;
         [SerializeField] private float _range = 2f;
 
+        [Tooltip("Ne touche que la cible la plus proche, au lieu de tout ce qui est à portée.")]
+        [SerializeField] private bool _singleTarget;
+
         [Header("Tour de l'arme")]
         [SerializeField] private WeaponSpell _spell;
         [SerializeField] private float _spellCooldownSeconds = 6f;
@@ -40,6 +43,16 @@ namespace Donjon.Core.Economy
         public float SecondsBetweenAttacks => _attacksPerSecond <= 0f ? 0f : 1f / _attacksPerSecond;
 
         public float Range => _range;
+
+        /// <summary>
+        /// Vrai quand le coup ne porte que sur une seule cible, la plus proche.
+        ///
+        /// C'est ce qui distingue une pointe d'une lame : une arme d'estoc perce ce qu'elle vise et
+        /// rien d'autre, là où une taille emporte tout ce qui passe dans son arc. Sans cette
+        /// distinction, les trois armes frappaient une foule de la même façon, et il ne restait
+        /// entre elles qu'une différence de chiffres.
+        /// </summary>
+        public bool SingleTarget => _singleTarget;
 
         /// <summary>Le tour que porte l'arme, employé au clic droit.</summary>
         public WeaponSpell Spell => _spell;
@@ -77,7 +90,8 @@ namespace Donjon.Core.Economy
             string displayName,
             float baseDamage,
             float attacksPerSecond,
-            float range)
+            float range,
+            bool singleTarget = false)
         {
             _weaponType = weaponType;
             _damageType = damageType;
@@ -85,6 +99,7 @@ namespace Donjon.Core.Economy
             _baseDamage = baseDamage;
             _attacksPerSecond = attacksPerSecond;
             _range = range;
+            _singleTarget = singleTarget;
         }
 
         /// <summary>

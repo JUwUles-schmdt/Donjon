@@ -258,6 +258,10 @@ namespace Donjon.Gameplay.Player
             float damage = CurrentDamage * damageMultiplier;
             int touched = 0;
 
+            Collider nearestHit = null;
+            IDamageable nearestTarget = null;
+            float nearestDistance = float.MaxValue;
+
             for (int i = 0; i < count; i++)
             {
                 Collider hit = _hits[i];
@@ -276,18 +280,47 @@ namespace Donjon.Gameplay.Player
                     continue;
                 }
 
-                target.TakeDamage(new DamageInfo(damage, gameObject, true, definition.DamageType));
-                touched++;
-
-                if (knockback > 0f)
+                // Une arme d'estoc retient la plus proche et la frappe seule, une fois la sphère
+                // entièrement parcourue. Frapper la première rencontrée reviendrait à s'en remettre
+                // à l'ordre dans lequel la physique rend ses collisions, qui n'a rien à voir avec
+                // ce que le joueur avait devant lui.
+                if (definition.SingleTarget)
                 {
-                    // Repoussée dans le sens du coup et à l'horizontale : une poussée qui suivrait
-                    // la ligne de visée enverrait la cible en l'air ou dans le sol selon l'angle.
-                    KnockbackReceiver.Push(hit.transform, PushDirection(origin, hit.transform) * knockback);
+                    float distance = (hit.transform.position - origin.position).sqrMagnitude;
+
+                    if (distance < nearestDistance)
+                    {
+                        nearestDistance = distance;
+                        nearestTarget = target;
+                        nearestHit = hit;
+                    }
+
+                    continue;
                 }
+
+                Strike(definition, target, hit.transform, origin, damage, knockback);
+                touched++;
+            }
+
+            if (nearestTarget != null)
+            {
+                Strike(definition, nearestTarget, nearestHit.transform, origin, damage, knockback);
+                touched++;
             }
 
             return touched;
+        }
+
+        private void Strike(WeaponDefinition definition, IDamageable target, Transform hit, Transform origin, float damage, float knockback)
+        {
+            target.TakeDamage(new DamageInfo(damage, gameObject, true, definition.DamageType));
+
+            if (knockback > 0f)
+            {
+                // Repoussée dans le sens du coup et à l'horizontale : une poussée qui suivrait
+                // la ligne de visée enverrait la cible en l'air ou dans le sol selon l'angle.
+                KnockbackReceiver.Push(hit, PushDirection(origin, hit) * knockback);
+            }
         }
 
         /// <summary>

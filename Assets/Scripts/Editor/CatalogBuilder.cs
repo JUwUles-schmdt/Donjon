@@ -69,6 +69,10 @@ namespace Donjon.Editor
                 SpellPower = 0.7f
             },
 
+            // Quatre coups par seconde, et un seul touché à la fois : c'est une pointe. Elle rend
+            // en cadence ce qu'elle perd en portée d'arc — devant une salle qui se remplit, elle
+            // devra choisir qui elle perce pendant que l'épée fauche tout ce qui passe.
+            //
             // La ruée part à 22 m/s et s'éteint d'elle-même : sa durée est celle de son élan.
             new WeaponBlueprint
             {
@@ -76,8 +80,9 @@ namespace Donjon.Editor
                 Damage = DamageType.Percant,
                 Name = "Rapière",
                 BaseDamage = 8f,
-                AttacksPerSecond = 2.2f,
+                AttacksPerSecond = 4f,
                 Range = 2.6f,
+                SingleTarget = true,
                 Spell = WeaponSpell.Dash,
                 SpellCooldown = 3.5f,
                 SpellSeconds = 0.25f,
@@ -114,6 +119,7 @@ namespace Donjon.Editor
             public float BaseDamage;
             public float AttacksPerSecond;
             public float Range;
+            public bool SingleTarget;
             public WeaponSpell Spell;
             public float SpellCooldown;
             public float SpellSeconds;
@@ -171,7 +177,14 @@ namespace Donjon.Editor
             foreach (WeaponBlueprint weapon in s_weapons)
             {
                 WeaponDefinition definition = LoadOrCreate<WeaponDefinition>($"{WeaponsFolder}/{weapon.Type}.asset");
-                definition.Configure(weapon.Type, weapon.Damage, weapon.Name, weapon.BaseDamage, weapon.AttacksPerSecond, weapon.Range);
+                definition.Configure(
+                    weapon.Type,
+                    weapon.Damage,
+                    weapon.Name,
+                    weapon.BaseDamage,
+                    weapon.AttacksPerSecond,
+                    weapon.Range,
+                    weapon.SingleTarget);
                 definition.ConfigureSpell(weapon.Spell, weapon.SpellCooldown, weapon.SpellSeconds, weapon.SpellPower, weapon.SpellKnockback);
                 EditorUtility.SetDirty(definition);
                 definitions.Add(definition);
