@@ -16,6 +16,19 @@ namespace Donjon.Editor
         public static readonly Color Ground = new Color(0.28f, 0.32f, 0.26f);
         public static readonly Color Player = new Color(0.95f, 0.82f, 0.35f);
 
+        // --- Armes : trois matières, partagées par les trois armes ---
+
+        /// <summary>L'acier des lames, assez clair pour se détacher de tous les décors du jeu.</summary>
+        public static readonly Color WeaponSteel = new Color(0.76f, 0.79f, 0.84f);
+
+        public static readonly Color WeaponGrip = new Color(0.33f, 0.21f, 0.13f);
+
+        /// <summary>Le laiton des gardes et des pommeaux, qui sépare la lame de la main.</summary>
+        public static readonly Color WeaponGuard = new Color(0.72f, 0.58f, 0.24f);
+
+        /// <summary>La tête de la massue, plus sombre que l'acier : c'est une masse, pas un fil.</summary>
+        public static readonly Color MaceHead = new Color(0.4f, 0.4f, 0.45f);
+
         // --- Hub : un point d'intérêt, une couleur, pour les reconnaître de loin ---
         public static readonly Color ShopCounter = new Color(0.85f, 0.65f, 0.2f);
         public static readonly Color ArmoryRack = new Color(0.6f, 0.16f, 0.18f);

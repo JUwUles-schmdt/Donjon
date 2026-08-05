@@ -40,16 +40,86 @@ namespace Donjon.Editor
         };
 
         /// <summary>
-        /// Caractéristiques de base des trois types d'armes. Chacune porte sa propre nature de
-        /// coup, ce qui donne son sens à l'alternance devant un ennemi qui s'endurcit : trois
-        /// armes qui trancheraient toutes ne laisseraient aucune parade.
+        /// Caractéristiques de base des trois types d'armes, frappe et tour compris. Chacune porte
+        /// sa propre nature de coup, ce qui donne son sens à l'alternance devant un ennemi qui
+        /// s'endurcit : trois armes qui trancheraient toutes ne laisseraient aucune parade.
+        ///
+        /// Frappe et tour tiennent dans la même table plutôt que dans deux : deux tables indexées
+        /// par type d'arme finiraient par diverger, et une arme se retrouverait avec le tour d'une
+        /// autre sans que rien ne le signale.
+        ///
+        /// Les tours sont taillés pour aller avec la cadence : la parade convient à l'épée, assez
+        /// lente pour qu'attendre coûte peu ; la ruée va à la rapière, qui n'encaisse rien et doit
+        /// s'écarter ; le coup lourd revient à la massue, dont on frappe déjà rarement.
         /// </summary>
-        private static readonly (WeaponType Type, DamageType Damage, string Name, float Power, float Rate, float Range)[] s_weapons =
+        private static readonly WeaponBlueprint[] s_weapons =
         {
-            (WeaponType.Epee, DamageType.Tranchant, "Épée", 12f, 1.4f, 2.2f),
-            (WeaponType.Rapiere, DamageType.Percant, "Rapière", 8f, 2.2f, 2.6f),
-            (WeaponType.Massue, DamageType.Contondant, "Massue", 22f, 0.7f, 1.8f)
+            // La parade retire 70 % des dégâts pendant deux secondes et demie au plus.
+            new WeaponBlueprint
+            {
+                Type = WeaponType.Epee,
+                Damage = DamageType.Tranchant,
+                Name = "Épée",
+                BaseDamage = 12f,
+                AttacksPerSecond = 1.4f,
+                Range = 2.2f,
+                Spell = WeaponSpell.Parade,
+                SpellCooldown = 6f,
+                SpellSeconds = 2.5f,
+                SpellPower = 0.7f
+            },
+
+            // La ruée part à 22 m/s et s'éteint d'elle-même : sa durée est celle de son élan.
+            new WeaponBlueprint
+            {
+                Type = WeaponType.Rapiere,
+                Damage = DamageType.Percant,
+                Name = "Rapière",
+                BaseDamage = 8f,
+                AttacksPerSecond = 2.2f,
+                Range = 2.6f,
+                Spell = WeaponSpell.Dash,
+                SpellCooldown = 3.5f,
+                SpellSeconds = 0.25f,
+                SpellPower = 22f
+            },
+
+            // Le coup lourd se prépare un tiers de seconde, puis frappe au double et repousse.
+            new WeaponBlueprint
+            {
+                Type = WeaponType.Massue,
+                Damage = DamageType.Contondant,
+                Name = "Massue",
+                BaseDamage = 22f,
+                AttacksPerSecond = 0.7f,
+                Range = 1.8f,
+                Spell = WeaponSpell.CoupLourd,
+                SpellCooldown = 7f,
+                SpellSeconds = 0.35f,
+                SpellPower = 2f,
+                SpellKnockback = 14f
+            }
         };
+
+        /// <summary>
+        /// Une ligne de la table des armes. Nommée plutôt que rangée dans un n-uplet de onze
+        /// colonnes : à ce nombre-là, l'ordre des valeurs n'est plus lisible au premier coup d'œil,
+        /// et deux chiffres échangés donneraient une arme silencieusement fausse.
+        /// </summary>
+        private struct WeaponBlueprint
+        {
+            public WeaponType Type;
+            public DamageType Damage;
+            public string Name;
+            public float BaseDamage;
+            public float AttacksPerSecond;
+            public float Range;
+            public WeaponSpell Spell;
+            public float SpellCooldown;
+            public float SpellSeconds;
+            public float SpellPower;
+            public float SpellKnockback;
+        }
 
         public static UpgradeCatalog BuildUpgradeCatalog()
         {
@@ -66,10 +136,10 @@ namespace Donjon.Editor
                 })
             };
 
-            foreach ((WeaponType type, _, _, _, _, _) in s_weapons)
+            foreach (WeaponBlueprint weapon in s_weapons)
             {
                 // Chaque type d'arme a sa propre piste : 0 / 150 / 400, en dégâts.
-                tracks.Add(new UpgradeTrack(UpgradeKey.ForWeapon(type), new[]
+                tracks.Add(new UpgradeTrack(UpgradeKey.ForWeapon(weapon.Type), new[]
                 {
                     new UpgradeTier(0, 0f),
                     new UpgradeTier(150, 6f),
@@ -98,10 +168,11 @@ namespace Donjon.Editor
             EditorFolders.Ensure(WeaponsFolder);
             List<WeaponDefinition> definitions = new List<WeaponDefinition>();
 
-            foreach ((WeaponType type, DamageType damage, string name, float power, float rate, float range) in s_weapons)
+            foreach (WeaponBlueprint weapon in s_weapons)
             {
-                WeaponDefinition definition = LoadOrCreate<WeaponDefinition>($"{WeaponsFolder}/{type}.asset");
-                definition.Configure(type, damage, name, power, rate, range);
+                WeaponDefinition definition = LoadOrCreate<WeaponDefinition>($"{WeaponsFolder}/{weapon.Type}.asset");
+                definition.Configure(weapon.Type, weapon.Damage, weapon.Name, weapon.BaseDamage, weapon.AttacksPerSecond, weapon.Range);
+                definition.ConfigureSpell(weapon.Spell, weapon.SpellCooldown, weapon.SpellSeconds, weapon.SpellPower, weapon.SpellKnockback);
                 EditorUtility.SetDirty(definition);
                 definitions.Add(definition);
             }

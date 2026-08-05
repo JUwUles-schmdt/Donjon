@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using Donjon.Core.Combat;
 using Donjon.Core.Economy;
 using Donjon.Core.Session;
+using Donjon.Gameplay.Combat;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -32,8 +34,16 @@ namespace Donjon.Gameplay.Player
         private SessionPlayer _sessionPlayer;
         private float _nextAttackTime;
         private float _attackInterval;
+        private bool _isAttackLocked;
 
         private readonly Collider[] _hits = new Collider[16];
+
+        /// <summary>
+        /// Émis quand un coup part, avec l'arme qui l'a porté. C'est ce à quoi s'accroche
+        /// l'animation : l'arme n'a pas à savoir qu'un modèle la représente à l'écran, et une
+        /// scène montée sans modèle d'arme reste jouable.
+        /// </summary>
+        public event Action<WeaponDefinition> Attacked;
 
         /// <summary>Le type d'arme actuellement porté, celui du joueur de session rattaché.</summary>
         public WeaponType EquippedWeapon
@@ -67,7 +77,18 @@ namespace Donjon.Gameplay.Player
         }
 
         /// <summary>Vrai quand un coup peut partir maintenant.</summary>
-        public bool IsAttackReady => Time.time >= _nextAttackTime;
+        public bool IsAttackReady => !_isAttackLocked && Time.time >= _nextAttackTime;
+
+        /// <summary>
+        /// Retire au joueur sa frappe le temps d'un tour.
+        ///
+        /// Sans cela, une parade tenue ne coûterait rien : on frapperait du clic gauche à couvert,
+        /// et se garder cesserait d'être un choix pour devenir un réflexe permanent.
+        /// </summary>
+        public void SetAttackLocked(bool locked)
+        {
+            _isAttackLocked = locked;
+        }
 
         /// <summary>Dégâts d'un coup au palier courant, base du type comprise.</summary>
         public float CurrentDamage
@@ -161,22 +182,50 @@ namespace Donjon.Gameplay.Player
                 return false;
             }
 
-            if (Time.time < _nextAttackTime)
+            if (_isAttackLocked || Time.time < _nextAttackTime)
             {
                 return false;
             }
 
             _attackInterval = definition.SecondsBetweenAttacks;
             _nextAttackTime = Time.time + _attackInterval;
-            ApplyDamageInRange(definition);
+            ApplyDamageInRange(definition, 1f, 1f, 0f);
+            Attacked?.Invoke(definition);
             return true;
         }
 
-        private void ApplyDamageInRange(WeaponDefinition definition)
+        /// <summary>
+        /// Porte un coup hors cadence, majoré et repoussant, et rend le nombre de cibles touchées.
+        /// C'est ce qu'emploie le coup lourd de la massue : il n'attend pas que l'arme soit prête,
+        /// il a son propre délai de réemploi, mais il replace la frappe ordinaire sur sa cadence —
+        /// sinon un coup lourd s'enchaînerait aussitôt d'un coup normal gratuit.
+        /// </summary>
+        public int StrikeWithForce(float damageMultiplier, float rangeMultiplier, float knockback)
+        {
+            if (_health != null && _health.IsDowned)
+            {
+                return 0;
+            }
+
+            WeaponDefinition definition = EquippedDefinition;
+
+            if (definition == null)
+            {
+                return 0;
+            }
+
+            _attackInterval = definition.SecondsBetweenAttacks;
+            _nextAttackTime = Time.time + _attackInterval;
+            return ApplyDamageInRange(definition, damageMultiplier, rangeMultiplier, knockback);
+        }
+
+        private int ApplyDamageInRange(WeaponDefinition definition, float damageMultiplier, float rangeMultiplier, float knockback)
         {
             Transform origin = _attackOrigin != null ? _attackOrigin : transform;
-            int count = Physics.OverlapSphereNonAlloc(origin.position, definition.Range, _hits, _targetLayers, QueryTriggerInteraction.Ignore);
-            float damage = CurrentDamage;
+            float range = definition.Range * rangeMultiplier;
+            int count = Physics.OverlapSphereNonAlloc(origin.position, range, _hits, _targetLayers, QueryTriggerInteraction.Ignore);
+            float damage = CurrentDamage * damageMultiplier;
+            int touched = 0;
 
             for (int i = 0; i < count; i++)
             {
@@ -197,7 +246,29 @@ namespace Donjon.Gameplay.Player
                 }
 
                 target.TakeDamage(new DamageInfo(damage, gameObject, true, definition.DamageType));
+                touched++;
+
+                if (knockback > 0f)
+                {
+                    // Repoussée dans le sens du coup et à l'horizontale : une poussée qui suivrait
+                    // la ligne de visée enverrait la cible en l'air ou dans le sol selon l'angle.
+                    KnockbackReceiver.Push(hit.transform, PushDirection(origin, hit.transform) * knockback);
+                }
             }
+
+            return touched;
+        }
+
+        /// <summary>
+        /// Le sens dans lequel un coup repousse sa cible : de l'origine de la frappe vers elle, à
+        /// plat. Une cible parfaitement au-dessus de l'origine part droit devant, faute de mieux.
+        /// </summary>
+        private static Vector3 PushDirection(Transform origin, Transform target)
+        {
+            Vector3 delta = target.position - origin.position;
+            delta.y = 0f;
+
+            return delta.sqrMagnitude <= 0.0001f ? origin.forward : delta.normalized;
         }
 
         private WeaponDefinition FindDefinition(WeaponType weaponType)

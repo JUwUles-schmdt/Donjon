@@ -74,6 +74,45 @@ namespace Donjon.Tests.EditMode
         }
 
         [Test]
+        public void UneParadeEnCours_NeLaissePasserQueSaPartDesDegats()
+        {
+            PlayerHealth joueur = CreerJoueur();
+            joueur.SetDamageReduction(0.7f);
+            float avant = joueur.Health.Current;
+
+            Frapper(joueur, 50f);
+
+            Assert.AreEqual(avant - 15f, joueur.Health.Current, 0.001f);
+        }
+
+        [Test]
+        public void UneParadeRelachee_LaissePasserLesDegatsEnEntier()
+        {
+            PlayerHealth joueur = CreerJoueur();
+            joueur.SetDamageReduction(0.7f);
+            joueur.SetDamageReduction(0f);
+            float avant = joueur.Health.Current;
+
+            Frapper(joueur, 50f);
+
+            Assert.AreEqual(avant - 50f, joueur.Health.Current, 0.001f);
+        }
+
+        [Test]
+        public void UneReductionAuDela_EstRameneeAUnJoueurSimplementIntouchable()
+        {
+            PlayerHealth joueur = CreerJoueur();
+            joueur.SetDamageReduction(3f);
+            float avant = joueur.Health.Current;
+
+            Frapper(joueur, 50f);
+
+            // Ramenée à 1 et non laissée à 3 : au-delà, le coup rendrait des points de vie.
+            Assert.AreEqual(1f, joueur.DamageReduction);
+            Assert.AreEqual(avant, joueur.Health.Current);
+        }
+
+        [Test]
         public void AcheterUnPalierDArmure_AugmenteLesPointsDeVieMaximum()
         {
             PlayerHealth joueur = CreerJoueur();

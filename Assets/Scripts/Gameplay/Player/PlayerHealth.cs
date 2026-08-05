@@ -26,6 +26,7 @@ namespace Donjon.Gameplay.Player
         private ProgressionState _progression;
         private bool _isDowned;
         private bool _isReady;
+        private float _damageReduction;
 
         /// <summary>
         /// Émis quand tous les joueurs présents sont à terre au même moment. Émis une seule fois
@@ -53,6 +54,24 @@ namespace Donjon.Gameplay.Player
 
         /// <summary>Vivant au sens du contrat de dégâts : un joueur à terre n'est plus une cible.</summary>
         public bool IsAlive => !_isDowned;
+
+        /// <summary>
+        /// La part des dégâts que le joueur ne subit pas, de 0 à 1. Nulle en temps normal, elle ne
+        /// monte que le temps d'une parade.
+        /// </summary>
+        public float DamageReduction => _damageReduction;
+
+        /// <summary>
+        /// Couvre le joueur, ou le découvre en revenant à zéro.
+        ///
+        /// La réduction est tenue ici plutôt que dans le tour qui la pose : c'est le porteur qui
+        /// encaisse, et rien de ce qui le frappe n'a à savoir qu'une parade existe. C'est aussi ce
+        /// qui fait qu'une parade couvre contre un boulet de canon comme contre une pièce d'échecs.
+        /// </summary>
+        public void SetDamageReduction(float ratio)
+        {
+            _damageReduction = Mathf.Clamp01(ratio);
+        }
 
         private void Awake()
         {
@@ -161,7 +180,7 @@ namespace Donjon.Gameplay.Player
             }
 
             EnsureReady();
-            _health.TakeDamage(damage.Amount);
+            _health.TakeDamage(damage.Amount * (1f - _damageReduction));
         }
 
         /// <summary>Remet le joueur debout avec une fraction de ses points de vie maximum.</summary>

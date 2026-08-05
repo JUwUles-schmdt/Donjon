@@ -69,10 +69,20 @@ namespace Donjon.Editor
             // une cible collée dans le dos serait touchée aussi bien qu'une cible visée.
             Transform attackOrigin = CreateChild(root.transform, "AttackOrigin", new Vector3(0f, 0.4f, 0.7f));
 
+            // L'arme pend au corps et non à la caméra : accrochée au pivot, elle s'éteindrait avec
+            // lui sur les avatars distants, et personne ne verrait jamais ce que porte son
+            // coéquipier. Elle suit l'inclinaison du regard par le calcul, dans WeaponAnimator.
+            Transform weaponAnchor = CreateChild(root.transform, "WeaponAnchor", new Vector3(0.3f, 0.35f, 0.5f));
+
             root.AddComponent<PlayerHealth>();
             PlayerMovement movement = root.AddComponent<PlayerMovement>();
             PlayerWeapon weapon = root.AddComponent<PlayerWeapon>();
+            PlayerSpell spell = root.AddComponent<PlayerSpell>();
             root.AddComponent<ReviveInteraction>();
+
+            WeaponAnimator animator = weaponAnchor.gameObject.AddComponent<WeaponAnimator>();
+            EditorSerialization.SetReference(animator, "_aimPivot", cameraPivot);
+            WeaponModelBuilder.BuildAll(weaponAnchor);
 
             EditorSerialization.SetReference(movement, "_moveAction", FindPlayerAction("Move"));
             EditorSerialization.SetReference(movement, "_lookAction", FindPlayerAction("Look"));
@@ -84,6 +94,8 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(weapon, "_attackAction", FindPlayerAction("Attack"));
             EditorSerialization.SetReference(weapon, "_attackOrigin", attackOrigin);
             EditorSerialization.SetArray(weapon, "_weaponDefinitions", ToObjects(weapons));
+
+            EditorSerialization.SetReference(spell, "_spellAction", FindPlayerAction("Spell"));
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             Object.DestroyImmediate(root);

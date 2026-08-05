@@ -1,0 +1,455 @@
+using Donjon.Core.Economy;
+using UnityEngine;
+
+namespace Donjon.Gameplay.Player
+{
+    /// <summary>
+    /// L'arme dans la main du joueur : le modèle qu'on y voit, et le geste qu'il joue.
+    ///
+    /// Les gestes sont calculés plutôt que joués depuis des clips d'animation, pour la même raison
+    /// que les scènes sont montées par script : un clip se règle à la souris dans une fenêtre, et
+    /// se perd à la prochaine régénération. Ici, changer l'ampleur d'un coup d'épée est une valeur
+    /// dans une table, relue à chaque compilation.
+    ///
+    /// Chaque arme a son geste, et ce geste dit ce qu'elle est avant même que les chiffres ne le
+    /// disent : l'épée taille en diagonale, la rapière se fend droit devant, la massue s'élève puis
+    /// s'abat. On reconnaît ce qu'on porte sans lire l'armurerie.
+    /// </summary>
+    public class WeaponAnimator : MonoBehaviour
+    {
+        [Header("Visée")]
+        [Tooltip("Le pivot de caméra, dont l'arme suit l'inclinaison.")]
+        [SerializeField] private Transform _aimPivot;
+
+        [Header("Repos")]
+        [SerializeField] private float _breathAmplitude = 0.012f;
+        [SerializeField] private float _breathSpeed = 1.5f;
+
+        /// <summary>Le temps que l'arme met à revenir en place après une garde relâchée.</summary>
+        private const float ReturnSeconds = 0.18f;
+
+        /// <summary>Ce qui s'ajoute à la préparation du coup lourd pour le laisser se relever.</summary>
+        private const float HeavyRecoverySeconds = 0.35f;
+
+        /// <summary>Durée du geste de ruée, indépendante de l'élan qu'elle donne au joueur.</summary>
+        private const float DashSeconds = 0.4f;
+
+        private PlayerWeapon _weapon;
+        private PlayerSpell _spell;
+        private WeaponModel[] _models;
+
+        private Vector3 _restPosition;
+        private Quaternion _restRotation;
+        private Vector3 _eyePosition;
+
+        private Motion _motion = Motion.Repos;
+        private float _motionStart;
+        private float _motionDuration;
+        private float _heavyImpactAt = 0.5f;
+
+        /// <summary>La pose d'où part le geste en cours, pour qu'un geste coupé ne saute pas.</summary>
+        private WeaponPose _motionFrom;
+
+        /// <summary>La pose de l'image précédente, dont un geste interrompu reprend le fil.</summary>
+        private WeaponPose _pose;
+
+        private Swing _swing;
+        private WeaponType _shownWeapon;
+        private bool _hasShownWeapon;
+
+        /// <summary>Le geste en cours. Un seul à la fois : l'arme n'a qu'une trajectoire.</summary>
+        private enum Motion
+        {
+            Repos,
+            Frappe,
+            Garde,
+            Retour,
+            Dash,
+            CoupLourd
+        }
+
+        private void Awake()
+        {
+            _weapon = GetComponentInParent<PlayerWeapon>();
+            _spell = GetComponentInParent<PlayerSpell>();
+            _models = GetComponentsInChildren<WeaponModel>(true);
+
+            _restPosition = transform.localPosition;
+            _restRotation = transform.localRotation;
+            _eyePosition = _aimPivot != null ? _aimPivot.localPosition : Vector3.zero;
+
+            if (_models.Length == 0)
+            {
+                Debug.LogWarning($"{nameof(WeaponAnimator)} : aucun modèle d'arme sous {name}, la main restera vide.", this);
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (_weapon != null)
+            {
+                _weapon.Attacked += OnAttacked;
+            }
+
+            if (_spell != null)
+            {
+                _spell.SpellStarted += OnSpellStarted;
+                _spell.SpellEnded += OnSpellEnded;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_weapon != null)
+            {
+                _weapon.Attacked -= OnAttacked;
+            }
+
+            if (_spell != null)
+            {
+                _spell.SpellStarted -= OnSpellStarted;
+                _spell.SpellEnded -= OnSpellEnded;
+            }
+        }
+
+        /// <summary>
+        /// Place l'arme en fin d'image, une fois la caméra tournée : calculée plus tôt, elle
+        /// suivrait le regard avec une image de retard, ce qui se voit sur un mouvement vif.
+        /// </summary>
+        private void LateUpdate()
+        {
+            RefreshShownWeapon();
+
+            _pose = Evaluate();
+            Apply(_pose);
+        }
+
+        private void RefreshShownWeapon()
+        {
+            if (_weapon == null || _models == null)
+            {
+                return;
+            }
+
+            WeaponType equipped = _weapon.EquippedWeapon;
+
+            if (_hasShownWeapon && _shownWeapon == equipped)
+            {
+                return;
+            }
+
+            _hasShownWeapon = true;
+            _shownWeapon = equipped;
+
+            foreach (WeaponModel model in _models)
+            {
+                if (model != null)
+                {
+                    model.gameObject.SetActive(model.WeaponType == equipped);
+                }
+            }
+        }
+
+        private void OnAttacked(WeaponDefinition definition)
+        {
+            if (definition == null)
+            {
+                return;
+            }
+
+            _swing = SwingFor(definition.WeaponType);
+
+            // Le geste ne dépasse jamais la cadence de l'arme : une rapière qui pique deux fois par
+            // seconde entamerait sinon son coup suivant avant d'avoir fini le précédent, et ne
+            // reviendrait jamais à sa position de départ.
+            float interval = definition.SecondsBetweenAttacks;
+            Begin(Motion.Frappe, interval > 0f ? Mathf.Min(_swing.Seconds, interval) : _swing.Seconds);
+        }
+
+        private void OnSpellStarted(WeaponSpell spell, float seconds)
+        {
+            switch (spell)
+            {
+                case WeaponSpell.Parade:
+                    Begin(Motion.Garde, ReturnSeconds);
+                    break;
+
+                case WeaponSpell.Dash:
+                    Begin(Motion.Dash, DashSeconds);
+                    break;
+
+                case WeaponSpell.CoupLourd:
+                    // Le geste dure la préparation annoncée plus de quoi se relever, et l'impact
+                    // tombe exactement à la fin de la préparation : c'est à cet instant-là que le
+                    // coup part réellement, et une massue qui frapperait le vide avant ou après
+                    // donnerait un coup qu'on ne croit pas.
+                    float total = seconds + HeavyRecoverySeconds;
+                    _heavyImpactAt = total <= 0f ? 1f : seconds / total;
+                    Begin(Motion.CoupLourd, total);
+                    break;
+            }
+        }
+
+        private void OnSpellEnded(WeaponSpell spell)
+        {
+            // Seule la garde est tenue : les autres gestes se terminent d'eux-mêmes, et les couper
+            // ici les arrêterait au milieu de leur trajectoire.
+            if (spell == WeaponSpell.Parade)
+            {
+                Begin(Motion.Retour, ReturnSeconds);
+            }
+        }
+
+        private void Begin(Motion motion, float duration)
+        {
+            _motion = motion;
+            _motionFrom = _pose;
+            _motionStart = Time.time;
+            _motionDuration = duration;
+        }
+
+        private WeaponPose Evaluate()
+        {
+            float progress = _motionDuration <= 0f ? 1f : Mathf.Clamp01((Time.time - _motionStart) / _motionDuration);
+
+            switch (_motion)
+            {
+                case Motion.Frappe:
+                    return Finish(progress, Strike(progress));
+
+                case Motion.Garde:
+                    // La garde tient une fois arrivée : sa progression plafonne à 1 et l'arme y
+                    // reste, jusqu'à ce que le tour relâché déclenche le retour.
+                    return WeaponPose.Blend(_motionFrom, s_guardPose, Smooth(progress));
+
+                case Motion.Retour:
+                    return Finish(progress, WeaponPose.Blend(_motionFrom, WeaponPose.Rest, Smooth(progress)));
+
+                case Motion.Dash:
+                    return Finish(progress, DashPose(progress));
+
+                case Motion.CoupLourd:
+                    return Finish(progress, HeavyPose(progress));
+
+                default:
+                    return Breathing();
+            }
+        }
+
+        /// <summary>Rend la pose voulue, et ramène l'arme au repos quand le geste est joué.</summary>
+        private WeaponPose Finish(float progress, WeaponPose pose)
+        {
+            if (progress >= 1f)
+            {
+                _motion = Motion.Repos;
+            }
+
+            return pose;
+        }
+
+        /// <summary>
+        /// Le coup, en trois temps : l'arme se lève, s'abat, puis revient. La frappe elle-même
+        /// s'accélère au lieu de s'adoucir — un coup qui ralentit à l'arrivée ne frappe pas.
+        /// </summary>
+        private WeaponPose Strike(float progress)
+        {
+            if (progress < _swing.WindupAt)
+            {
+                return WeaponPose.Blend(_motionFrom, _swing.Windup, Smooth(progress / _swing.WindupAt));
+            }
+
+            if (progress < _swing.StrikeAt)
+            {
+                float span = (progress - _swing.WindupAt) / (_swing.StrikeAt - _swing.WindupAt);
+                return WeaponPose.Blend(_swing.Windup, _swing.Strike, Accelerate(span));
+            }
+
+            return WeaponPose.Blend(_swing.Strike, WeaponPose.Rest, Smooth((progress - _swing.StrikeAt) / (1f - _swing.StrikeAt)));
+        }
+
+        /// <summary>
+        /// Le coup lourd : une longue montée, un abattage sec à l'instant de l'impact, puis le temps
+        /// de relever l'arme. C'est la montée qui annonce le coup, et l'annonce fait le poids.
+        /// </summary>
+        private WeaponPose HeavyPose(float progress)
+        {
+            float raiseAt = _heavyImpactAt * 0.6f;
+
+            if (progress < raiseAt)
+            {
+                return WeaponPose.Blend(_motionFrom, s_heavyRaisedPose, Smooth(progress / raiseAt));
+            }
+
+            if (progress < _heavyImpactAt)
+            {
+                float span = (progress - raiseAt) / (_heavyImpactAt - raiseAt);
+                return WeaponPose.Blend(s_heavyRaisedPose, s_heavySlamPose, Accelerate(span));
+            }
+
+            return WeaponPose.Blend(s_heavySlamPose, WeaponPose.Rest, Smooth((progress - _heavyImpactAt) / (1f - _heavyImpactAt)));
+        }
+
+        /// <summary>
+        /// La ruée : l'arme est ramenée contre le porteur pendant qu'il s'élance, puis reprend sa
+        /// place. Le geste ne porte aucun coup, il accompagne le déplacement.
+        /// </summary>
+        private WeaponPose DashPose(float progress)
+        {
+            const float lungeAt = 0.35f;
+
+            if (progress < lungeAt)
+            {
+                // Partie de la pose du moment et non du repos : une ruée déclenchée au milieu d'un
+                // coup reprendrait sinon l'arme d'un cran en arrière, ce qui se voit.
+                return WeaponPose.Blend(_motionFrom, s_dashLungePose, Accelerate(progress / lungeAt));
+            }
+
+            return WeaponPose.Blend(s_dashLungePose, WeaponPose.Rest, Smooth((progress - lungeAt) / (1f - lungeAt)));
+        }
+
+        /// <summary>
+        /// Le repos n'est pas l'immobilité : l'arme respire légèrement, sans quoi elle aurait l'air
+        /// collée à l'écran plutôt que tenue par quelqu'un.
+        /// </summary>
+        private WeaponPose Breathing()
+        {
+            float time = Time.time * _breathSpeed;
+
+            return new WeaponPose(
+                new Vector3(0f, Mathf.Sin(time) * _breathAmplitude, 0f),
+                new Vector3(Mathf.Sin(time * 0.8f) * 1.2f, Mathf.Cos(time * 0.6f) * 1.5f, 0f));
+        }
+
+        /// <summary>
+        /// Pose l'arme dans le repère de l'avatar, inclinée comme le regard.
+        ///
+        /// L'arme pend au corps et non à la caméra, tout en suivant son inclinaison : accrochée à la
+        /// caméra, elle disparaîtrait avec elle sur les avatars distants, dont le pivot est éteint —
+        /// et un coéquipier ne verrait jamais ce que l'autre porte.
+        /// </summary>
+        private void Apply(WeaponPose pose)
+        {
+            Quaternion aim = _aimPivot != null ? _aimPivot.localRotation : Quaternion.identity;
+            Vector3 fromEye = _restPosition + pose.Position - _eyePosition;
+
+            transform.localPosition = _eyePosition + aim * fromEye;
+            transform.localRotation = aim * _restRotation * Quaternion.Euler(pose.Rotation);
+        }
+
+        /// <summary>Adoucit les deux bouts d'un mouvement : un départ et une arrivée sans à-coup.</summary>
+        private static float Smooth(float t)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+        }
+
+        /// <summary>Accélère jusqu'au bout : ce qu'il faut à un coup porté, qui ne freine pas.</summary>
+        private static float Accelerate(float t)
+        {
+            t = Mathf.Clamp01(t);
+            return t * t;
+        }
+
+        // --- Poses de référence ---
+
+        /// <summary>Arme mise en travers devant soi : ce qu'on présente aux coups plutôt que le torse.</summary>
+        private static readonly WeaponPose s_guardPose = new WeaponPose(
+            new Vector3(-0.24f, 0.07f, -0.06f),
+            new Vector3(-8f, -74f, -58f));
+
+        private static readonly WeaponPose s_heavyRaisedPose = new WeaponPose(
+            new Vector3(0.06f, 0.34f, -0.34f),
+            new Vector3(-95f, 10f, -16f));
+
+        private static readonly WeaponPose s_heavySlamPose = new WeaponPose(
+            new Vector3(-0.04f, -0.28f, 0.34f),
+            new Vector3(78f, -8f, 14f));
+
+        private static readonly WeaponPose s_dashLungePose = new WeaponPose(
+            new Vector3(0.07f, -0.07f, -0.30f),
+            new Vector3(12f, 26f, 0f));
+
+        /// <summary>
+        /// Le coup de chaque arme. Trois gestes distincts et non un seul rejoué plus vite :
+        /// la façon de frapper est ce qui se voit en premier d'une arme, avant ses chiffres.
+        /// </summary>
+        private static Swing SwingFor(WeaponType weaponType)
+        {
+            switch (weaponType)
+            {
+                case WeaponType.Rapiere:
+                    // Une fente : l'arme recule à peine, puis part droit devant et revient.
+                    return new Swing(
+                        new WeaponPose(new Vector3(0.02f, 0.02f, -0.22f), new Vector3(-6f, 12f, 0f)), 0.25f,
+                        new WeaponPose(new Vector3(-0.02f, -0.02f, 0.44f), new Vector3(2f, -6f, 0f)), 0.45f,
+                        0.3f);
+
+                case WeaponType.Massue:
+                    // Un moulinet : elle monte haut, tombe lourdement, et met du temps à revenir.
+                    return new Swing(
+                        new WeaponPose(new Vector3(0.04f, 0.24f, -0.26f), new Vector3(-72f, 8f, -12f)), 0.35f,
+                        new WeaponPose(new Vector3(-0.02f, -0.22f, 0.26f), new Vector3(64f, -6f, 10f)), 0.62f,
+                        0.6f);
+
+                default:
+                    // Une taille en diagonale, du haut à droite vers le bas à gauche.
+                    return new Swing(
+                        new WeaponPose(new Vector3(0.10f, 0.16f, -0.18f), new Vector3(-30f, 22f, -35f)), 0.28f,
+                        new WeaponPose(new Vector3(-0.24f, -0.14f, 0.20f), new Vector3(28f, -40f, 55f)), 0.55f,
+                        0.45f);
+            }
+        }
+
+        /// <summary>
+        /// Une position et une orientation relatives au repos, dans le repère de l'avatar.
+        /// Distincte de <see cref="Pose"/>, fournie par Unity : celle-ci porte des angles d'Euler,
+        /// qui s'interpolent terme à terme et se lisent dans une table.
+        /// </summary>
+        private readonly struct WeaponPose
+        {
+            public WeaponPose(Vector3 position, Vector3 rotation)
+            {
+                Position = position;
+                Rotation = rotation;
+            }
+
+            public static readonly WeaponPose Rest = new WeaponPose(Vector3.zero, Vector3.zero);
+
+            public Vector3 Position { get; }
+
+            public Vector3 Rotation { get; }
+
+            public static WeaponPose Blend(WeaponPose from, WeaponPose to, float t)
+            {
+                return new WeaponPose(
+                    Vector3.Lerp(from.Position, to.Position, t),
+                    Vector3.Lerp(from.Rotation, to.Rotation, t));
+            }
+        }
+
+        /// <summary>Un coup : la pose de préparation, celle de la frappe, et quand chacune tombe.</summary>
+        private readonly struct Swing
+        {
+            public Swing(WeaponPose windup, float windupAt, WeaponPose strike, float strikeAt, float seconds)
+            {
+                Windup = windup;
+                WindupAt = windupAt;
+                Strike = strike;
+                StrikeAt = strikeAt;
+                Seconds = seconds;
+            }
+
+            public WeaponPose Windup { get; }
+
+            /// <summary>Part du geste au terme de laquelle l'arme est armée, entre 0 et 1.</summary>
+            public float WindupAt { get; }
+
+            public WeaponPose Strike { get; }
+
+            /// <summary>Part du geste à laquelle le coup touche, entre 0 et 1.</summary>
+            public float StrikeAt { get; }
+
+            /// <summary>Durée du geste entier, plafonnée par la cadence de l'arme.</summary>
+            public float Seconds { get; }
+        }
+    }
+}

@@ -95,6 +95,24 @@ namespace Donjon.Gameplay.Player
             _knockback = velocity;
         }
 
+        /// <summary>
+        /// La direction que le joueur demande, à plat et en repère du monde, ou celle de son regard
+        /// quand il ne demande rien.
+        ///
+        /// C'est de là que part une ruée : s'élancer toujours droit devant obligerait à se tourner
+        /// pour esquiver de côté, c'est-à-dire à perdre de vue ce qu'on esquive.
+        /// </summary>
+        public Vector3 IntendedDirection
+        {
+            get
+            {
+                Vector3 direction = transform.right * _moveInput.x + transform.forward * _moveInput.y;
+                direction.y = 0f;
+
+                return direction.sqrMagnitude <= 0.0001f ? transform.forward : direction.normalized;
+            }
+        }
+
         /// <summary>Le joueur de session que cet avatar incarne, une fois assigné.</summary>
         public SessionPlayer SessionPlayer => _sessionPlayer;
 
