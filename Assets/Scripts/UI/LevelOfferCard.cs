@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Donjon.Core.Levels;
 using TMPro;
 using UnityEngine;
@@ -7,12 +8,22 @@ using UnityEngine.UI;
 namespace Donjon.UI
 {
     /// <summary>
-    /// Une proposition du hub : son pool, le niveau tiré et ce qu'il rapporte.
+    /// Une proposition du hub : le niveau tiré et ce qu'il rapporte.
+    ///
+    /// Chaque carte occupe un rang dans la colonne de son pool. Elle va chercher elle-même la
+    /// proposition de ce rang plutôt que de recevoir passivement ce qu'on lui donne : c'est ce qui
+    /// évite au tableau de tenir un tableau d'index parallèle, où une carte déplacée afficherait le
+    /// niveau d'une autre sans que rien ne le signale.
+    ///
     /// La carte ne décide rien : elle relaie la demande de lancement.
     /// </summary>
     public class LevelOfferCard : MonoBehaviour
     {
         [SerializeField] private Difficulty _difficulty;
+
+        [Tooltip("Rang de cette carte dans la colonne de son pool, à partir de 0.")]
+        [SerializeField] private int _slot;
+
         [SerializeField] private TMP_Text _difficultyLabel;
         [SerializeField] private TMP_Text _nameLabel;
         [SerializeField] private TMP_Text _rewardLabel;
@@ -20,10 +31,12 @@ namespace Donjon.UI
 
         private LevelDefinition _proposal;
 
-        /// <summary>Émis quand l'utilisateur demande le lancement du pool de cette carte.</summary>
-        public event Action<Difficulty> LaunchRequested;
+        /// <summary>Émis quand l'utilisateur demande le lancement du niveau de cette carte.</summary>
+        public event Action<LevelDefinition> LaunchRequested;
 
         public Difficulty Difficulty => _difficulty;
+
+        public int Slot => _slot;
 
         private void OnEnable()
         {
@@ -42,17 +55,35 @@ namespace Donjon.UI
         }
 
         /// <summary>
-        /// Affiche la proposition du pool. Un pool sans proposition laisse une carte visible mais
-        /// inerte, plutôt qu'une carte absente : la disposition du hub ne bouge pas d'un tirage à l'autre.
+        /// Affiche la proposition de son rang. La première carte d'un pool reste visible même
+        /// vide — elle dit alors qu'il n'y a rien à y faire — mais les suivantes s'effacent : trois
+        /// cartes dont deux barrées se liraient comme un défaut plutôt que comme un pool étroit.
         /// </summary>
         public void Bind(LevelOffer offer, bool canLaunch)
         {
-            _proposal = null;
-            offer?.TryGet(_difficulty, out _proposal);
+            IReadOnlyList<LevelDefinition> pool = offer == null
+                ? System.Array.Empty<LevelDefinition>()
+                : offer.ForDifficulty(_difficulty);
+
+            _proposal = _slot < pool.Count ? pool[_slot] : null;
+
+            bool visible = _proposal != null || _slot == 0;
+
+            if (gameObject.activeSelf != visible)
+            {
+                gameObject.SetActive(visible);
+            }
+
+            if (!visible)
+            {
+                return;
+            }
 
             if (_difficultyLabel != null)
             {
-                _difficultyLabel.text = _difficulty.ToString().ToUpperInvariant();
+                // Seule la première carte porte le nom du pool : répété trois fois dans la même
+                // colonne, il prendrait la place du seul texte qui distingue les cartes entre elles.
+                _difficultyLabel.text = _slot == 0 ? _difficulty.ToString().ToUpperInvariant() : string.Empty;
             }
 
             if (_nameLabel != null)
@@ -75,7 +106,7 @@ namespace Donjon.UI
         {
             if (_proposal != null)
             {
-                LaunchRequested?.Invoke(_difficulty);
+                LaunchRequested?.Invoke(_proposal);
             }
         }
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Donjon.Core.Economy;
 using Donjon.Core.Levels;
 using Donjon.Core.Save;
@@ -166,10 +167,30 @@ namespace Donjon.Core.Flow
         }
 
         /// <summary>
+        /// Lance la première proposition d'un pool. Commodité pour qui veut « la facile » sans
+        /// choisir laquelle : le tableau de quêtes, lui, désigne toujours un niveau précis, puisque
+        /// c'est justement le choix qu'il offre.
+        /// </summary>
+        public bool TryStartLevel(Difficulty difficulty)
+        {
+            EnsureConfigured();
+
+            IReadOnlyList<LevelDefinition> pool = CurrentOffer?.ForDifficulty(difficulty);
+
+            if (pool == null || pool.Count == 0)
+            {
+                Debug.LogWarning($"GameFlowController : aucune proposition pour le pool {difficulty}.");
+                return false;
+            }
+
+            return TryStartLevel(pool[0]);
+        }
+
+        /// <summary>
         /// Lance un niveau de l'offre courante. Réservé à l'hôte : une demande d'un client est
         /// ignorée et signalée, sans qu'aucune scène ne soit chargée.
         /// </summary>
-        public bool TryStartLevel(Difficulty difficulty)
+        public bool TryStartLevel(LevelDefinition level)
         {
             EnsureConfigured();
 
@@ -185,9 +206,13 @@ namespace Donjon.Core.Flow
                 return false;
             }
 
-            if (CurrentOffer == null || !CurrentOffer.TryGet(difficulty, out LevelDefinition level))
+            // Le niveau demandé doit faire partie de l'offre du moment. Le vérifier ici plutôt que
+            // de faire confiance à l'appelant : c'est le seul endroit qui décide de ce qui se
+            // lance, et le jour où la demande viendra du réseau elle ne sera plus au-dessus de
+            // tout soupçon.
+            if (CurrentOffer == null || !CurrentOffer.Contains(level))
             {
-                Debug.LogWarning($"GameFlowController : aucune proposition pour le pool {difficulty}.");
+                Debug.LogWarning($"GameFlowController : {(level == null ? "aucun niveau" : level.DisplayName)} ne fait pas partie de l'offre.");
                 return false;
             }
 

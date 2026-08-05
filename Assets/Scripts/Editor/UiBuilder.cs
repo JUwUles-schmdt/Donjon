@@ -632,18 +632,35 @@ namespace Donjon.Editor
             MakeSelfSizing(panel);
             layout.spacing = 12f;
 
+            // Les cartes d avant portaient le nom de leur pool sans rang : renommees, elles
+            // resteraient dans la scene, muettes et par-dessus les nouvelles.
+            DestroyChild(panel.transform, "CardFacile");
+            DestroyChild(panel.transform, "CardMoyen");
+            DestroyChild(panel.transform, "CardDifficile");
+
             GameObject cardsRoot = CreateChild(panel.transform, "Cards");
             HorizontalLayoutGroup cardsLayout = EnsureComponent<HorizontalLayoutGroup>(cardsRoot);
             cardsLayout.spacing = 16f;
             cardsLayout.childForceExpandWidth = true;
             cardsLayout.childControlWidth = true;
 
-            LevelOfferCard[] cards =
+            // Une colonne par pool, plusieurs cartes empilées dedans : c'est la difficulté qui
+            // sépare les colonnes, et le choix du niveau qui se fait à l'intérieur de l'une d'elles.
+            Difficulty[] pools = { Difficulty.Facile, Difficulty.Moyen, Difficulty.Difficile };
+            LevelOfferCard[] cards = new LevelOfferCard[pools.Length * LevelOfferGenerator.DefaultProposalsPerPool];
+            int next = 0;
+
+            foreach (Difficulty pool in pools)
             {
-                BuildOfferCard(cardsRoot.transform, Difficulty.Facile),
-                BuildOfferCard(cardsRoot.transform, Difficulty.Moyen),
-                BuildOfferCard(cardsRoot.transform, Difficulty.Difficile)
-            };
+                GameObject column = CreateChild(cardsRoot.transform, $"Column{pool}");
+                EnsureVerticalLayout(column).spacing = 8f;
+
+                for (int slot = 0; slot < LevelOfferGenerator.DefaultProposalsPerPool; slot++)
+                {
+                    cards[next] = BuildOfferCard(column.transform, pool, slot);
+                    next++;
+                }
+            }
 
             TMP_Text status = CreateLabel(panel.transform, "Status", "À toi de choisir le niveau.", BodySize);
             Button close = CreateButton(panel.transform, "Close", "Fermer");
@@ -787,20 +804,22 @@ namespace Donjon.Editor
             return component;
         }
 
-        private static LevelOfferCard BuildOfferCard(Transform parent, Difficulty difficulty)
+        private static LevelOfferCard BuildOfferCard(Transform parent, Difficulty difficulty, int slot)
         {
-            GameObject card = CreateChild(parent, $"Card{difficulty}");
+            GameObject card = CreateChild(parent, $"Card{difficulty}{slot}");
             EnsureImage(card, new Color(0f, 0f, 0f, 0.25f));
             VerticalLayoutGroup layout = EnsureVerticalLayout(card);
-            layout.spacing = 6f;
+            layout.spacing = 4f;
+            layout.padding = new RectOffset(10, 10, 8, 8);
 
             TMP_Text pool = CreateLabel(card.transform, "Pool", difficulty.ToString().ToUpperInvariant(), BodySize);
             TMP_Text name = CreateLabel(card.transform, "Name", "—", BodySize);
-            TMP_Text reward = CreateLabel(card.transform, "Reward", $"Gain : {LevelReward.ForDifficulty(difficulty)}", BodySize);
+            TMP_Text reward = CreateLabel(card.transform, "Reward", $"Gain : {LevelReward.ForDifficulty(difficulty)}", 16);
             Button launch = CreateButton(card.transform, "Launch", "Lancer");
 
             LevelOfferCard component = EnsureComponent<LevelOfferCard>(card);
             EditorSerialization.SetEnum(component, "_difficulty", (int)difficulty);
+            EditorSerialization.SetInt(component, "_slot", slot);
             EditorSerialization.SetReference(component, "_difficultyLabel", pool);
             EditorSerialization.SetReference(component, "_nameLabel", name);
             EditorSerialization.SetReference(component, "_rewardLabel", reward);

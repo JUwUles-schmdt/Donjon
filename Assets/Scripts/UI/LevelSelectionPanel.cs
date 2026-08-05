@@ -13,7 +13,7 @@ namespace Donjon.UI
     /// </summary>
     public class LevelSelectionPanel : InteractablePanel
     {
-        [SerializeField] private LevelOfferCard[] _cards = new LevelOfferCard[3];
+        [SerializeField] private LevelOfferCard[] _cards = new LevelOfferCard[9];
         [SerializeField] private TMP_Text _statusLabel;
         [SerializeField] private Button _closeButton;
 
@@ -103,9 +103,9 @@ namespace Donjon.UI
                 : "L'hôte choisit le niveau, patiente.";
         }
 
-        private void OnLaunchRequested(Difficulty difficulty)
+        private void OnLaunchRequested(LevelDefinition level)
         {
-            GameFlowController.Instance?.TryStartLevel(difficulty);
+            GameFlowController.Instance?.TryStartLevel(level);
         }
     }
 }

@@ -21,17 +21,32 @@ namespace Donjon.Tests.EditMode
         }
 
         [Test]
-        public void UneOffre_PorteAuPlusUnePropositionParPool()
+        public void UneOffre_ProposeTousLesNiveauxDUnPoolQuandIlEnAMoinsQueDemande()
         {
             LevelCatalog catalog = CreerCatalogueComplet();
             LevelOfferGenerator generator = new LevelOfferGenerator(catalog, new System.Random(1));
 
             LevelOffer offre = generator.Generate();
 
-            Assert.AreEqual(3, offre.Count);
-            Assert.IsTrue(offre.Has(Difficulty.Facile));
-            Assert.IsTrue(offre.Has(Difficulty.Moyen));
-            Assert.IsTrue(offre.Has(Difficulty.Difficile));
+            // Le catalogue d'essai a un niveau par pool, sauf le difficile qui en a deux.
+            Assert.AreEqual(1, offre.ForDifficulty(Difficulty.Facile).Count);
+            Assert.AreEqual(1, offre.ForDifficulty(Difficulty.Moyen).Count);
+            Assert.AreEqual(2, offre.ForDifficulty(Difficulty.Difficile).Count);
+        }
+
+        [Test]
+        public void UnPoolFourni_ProposeLeNombreDemandeEtPasDavantage()
+        {
+            LevelCatalog catalog = CreerCatalogue(
+                CreerNiveau("a", Difficulty.Moyen),
+                CreerNiveau("b", Difficulty.Moyen),
+                CreerNiveau("c", Difficulty.Moyen),
+                CreerNiveau("d", Difficulty.Moyen),
+                CreerNiveau("e", Difficulty.Moyen));
+
+            LevelOffer offre = new LevelOfferGenerator(catalog, new System.Random(11), 3).Generate();
+
+            Assert.AreEqual(3, offre.ForDifficulty(Difficulty.Moyen).Count);
         }
 
         [Test]
@@ -106,7 +121,7 @@ namespace Donjon.Tests.EditMode
 
             Assert.AreEqual(2, offre.Count);
             Assert.IsFalse(offre.Has(Difficulty.Moyen));
-            Assert.IsFalse(offre.TryGet(Difficulty.Moyen, out _));
+            Assert.AreEqual(0, offre.ForDifficulty(Difficulty.Moyen).Count);
         }
 
         [Test]
@@ -124,15 +139,15 @@ namespace Donjon.Tests.EditMode
         {
             LevelDefinition nouveau = CreerNiveau("nouveau", Difficulty.Moyen);
             LevelCatalog catalog = CreerCatalogue(CreerNiveau("pirate", Difficulty.Moyen), nouveau);
-            LevelOfferGenerator generator = new LevelOfferGenerator(catalog, new System.Random(5));
+            LevelOfferGenerator generator = new LevelOfferGenerator(catalog, new System.Random(5), 1);
 
             bool sorti = false;
 
             for (int i = 0; i < 50 && !sorti; i++)
             {
-                if (generator.Generate().TryGet(Difficulty.Moyen, out LevelDefinition propose) && propose.Id == "nouveau")
+                foreach (LevelDefinition propose in generator.Generate().ForDifficulty(Difficulty.Moyen))
                 {
-                    sorti = true;
+                    sorti |= propose.Id == "nouveau";
                 }
             }
 
