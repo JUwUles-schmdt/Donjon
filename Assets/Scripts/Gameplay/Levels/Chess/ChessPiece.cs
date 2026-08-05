@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Donjon.Core.Combat;
+using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Player;
 using UnityEngine;
 
@@ -13,9 +14,27 @@ namespace Donjon.Gameplay.Levels.Chess
     /// Un seul composant pour six pièces plutôt qu'un par pièce, parce que la dame se définit
     /// précisément comme un emprunt : lui donner le tour d'une pièce déjà rencontrée ne doit
     /// demander aucune ligne de code, seulement une entrée de plus dans sa liste.
+    ///
+    /// Rien de ce qu'elle fait ne part sans s'annoncer. Elle arme son coup, se fige le temps de
+    /// l'annonce, frappe, puis reste ouverte : c'est la même règle que pour l'alien, et pour la
+    /// même raison — un coup qu'on voit venir se combat, un coup qui tombe sans prévenir se subit.
+    /// Une salle de six pièces qui frappaient toutes à l'instant où elles arrivaient à portée ne
+    /// laissait rien à jouer d'autre que de reculer.
     /// </summary>
     public class ChessPiece : MonoBehaviour, IDamageable
     {
+        /// <summary>Ce que la pièce est en train de faire. L'ATH s'en sert pour l'annoncer.</summary>
+        public enum Action
+        {
+            Traque,
+            AnnonceFrappe,
+            AnnonceClonage,
+            AnnonceTeleportation,
+            AnnonceCharge,
+            Charge,
+            Repos
+        }
+
         [Header("Identité")]
         [SerializeField] private string _displayName = "Pièce";
 
@@ -56,10 +75,22 @@ namespace Donjon.Gameplay.Levels.Chess
         [SerializeField] private float _chargeDamage = 16f;
         [SerializeField] private float _chargeKnockback = 12f;
 
+        [Header("Annonce")]
+        [Tooltip("Temps pendant lequel la pièce arme son coup, immobile, avant qu'il ne parte.")]
+        [SerializeField] private float _telegraphSeconds = 0.5f;
+
+        [Tooltip("Temps d'annonce d'un tour. Plus long qu'un coup ordinaire : il fait plus de dégât.")]
+        [SerializeField] private float _abilityTelegraphSeconds = 0.7f;
+
+        [Tooltip("Temps d'immobilité après un coup : l'occasion de la frapper.")]
+        [SerializeField] private float _recoverySeconds = 0.7f;
+
         private HealthPool _health;
+        private EnemyTelegraph _telegraph;
         private float _nextHitTime;
         private float _nextAbilityTime;
-        private float _chargeEndsAt;
+        private Action _action = Action.Traque;
+        private float _actionEndsAt;
         private Vector3 _chargeDirection;
         private bool _chargeHasHit;
 
@@ -80,7 +111,38 @@ namespace Donjon.Gameplay.Levels.Chess
         public bool IsAlive => Health.Current > 0f;
 
         /// <summary>Vrai pendant une charge : la pièce est lancée et ne frappe plus autrement.</summary>
-        public bool IsCharging => Time.time < _chargeEndsAt;
+        public bool IsCharging => _action == Action.Charge;
+
+        /// <summary>Ce que la pièce fait, dans le détail. C'est ce que l'ATH met en mots.</summary>
+        public Action CurrentAction => _action;
+
+        /// <summary>
+        /// Ce qu'elle fait, dit dans les termes communs à tous les ennemis : c'est ce qui donne sa
+        /// couleur au corps de la pièce, la même que prendrait l'alien dans la même situation.
+        /// </summary>
+        public EnemyStance Stance
+        {
+            get
+            {
+                switch (_action)
+                {
+                    case Action.AnnonceFrappe:
+                    case Action.AnnonceClonage:
+                    case Action.AnnonceTeleportation:
+                    case Action.AnnonceCharge:
+                        return EnemyStance.Annonce;
+
+                    case Action.Charge:
+                        return EnemyStance.Coup;
+
+                    case Action.Repos:
+                        return EnemyStance.Repos;
+
+                    default:
+                        return EnemyStance.Traque;
+                }
+            }
+        }
 
 
         public IReadOnlyList<ChessAbility> Abilities => _abilities;
@@ -134,6 +196,7 @@ namespace Donjon.Gameplay.Levels.Chess
             // Le point d'ancrage est celui où la pièce entre en jeu : c'est autour de lui qu'elle
             // manœuvre, ce qui la garde dans sa salle sans avoir à connaître les murs.
             _anchor = transform.position;
+            _telegraph = GetComponent<EnemyTelegraph>();
         }
 
         private void Update()
@@ -143,12 +206,65 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
-            if (IsCharging)
+            switch (_action)
             {
-                Charger();
-                return;
+                case Action.Traque:
+                    Traquer();
+                    break;
+
+                case Action.AnnonceFrappe:
+                    if (Annonce())
+                    {
+                        Frapper();
+                    }
+
+                    break;
+
+                case Action.AnnonceClonage:
+                    if (Annonce())
+                    {
+                        TryClone();
+                        Begin(Action.Repos, _recoverySeconds);
+                    }
+
+                    break;
+
+                case Action.AnnonceTeleportation:
+                    if (Annonce())
+                    {
+                        TeleportBehindNearest();
+                        Begin(Action.Repos, _recoverySeconds);
+                    }
+
+                    break;
+
+                case Action.AnnonceCharge:
+                    if (Annonce())
+                    {
+                        _chargeHasHit = false;
+                        Begin(Action.Charge, _chargeSeconds);
+                    }
+
+                    break;
+
+                case Action.Charge:
+                    Charger();
+                    break;
+
+                case Action.Repos:
+                    Recuperer();
+                    break;
             }
 
+            _telegraph?.SetStance(Stance);
+        }
+
+        /// <summary>
+        /// Se rapproche, ou arme ce qu'elle s'apprête à faire. Rien ne part d'ici : cette méthode ne
+        /// fait qu'annoncer, et le coup tombe une fois l'annonce écoulée.
+        /// </summary>
+        private void Traquer()
+        {
             PlayerHealth cible = FindNearestPlayer();
 
             if (cible == null)
@@ -158,21 +274,18 @@ namespace Donjon.Gameplay.Levels.Chess
 
             // La capacité passe avant la frappe et à sa propre cadence : sans quoi une pièce
             // collée à sa cible se contenterait de marteler et n'emploierait jamais son tour.
-            if (TryUseAbility(cible))
+            if (TryAnnounceAbility(cible))
             {
                 return;
             }
 
-            bool aPortee = FlatDistanceTo(cible.transform.position) <= _range;
-
-            if (aPortee)
+            if (FlatDistanceTo(cible.transform.position) <= _range)
             {
                 Regarder(cible.transform.position);
 
                 if (Time.time >= _nextHitTime)
                 {
-                    _nextHitTime = Time.time + _secondsBetweenHits;
-                    cible.TakeDamage(new DamageInfo(_damagePerHit, gameObject, false));
+                    Begin(Action.AnnonceFrappe, _telegraphSeconds);
                 }
 
                 // Elle s'arrête une fois à portée : continuer d'avancer la ferait dépasser sa
@@ -181,6 +294,45 @@ namespace Donjon.Gameplay.Levels.Chess
             }
 
             Avancer(cible.transform.position);
+        }
+
+        /// <summary>
+        /// Tient l'annonce en cours et dit si elle est terminée. La pièce s'y fige : c'est ce temps
+        /// mort qui donne de quoi s'écarter, et qui fait la différence entre un coup et une taxe.
+        /// </summary>
+        private bool Annonce()
+        {
+            return Time.time >= _actionEndsAt;
+        }
+
+        private void Frapper()
+        {
+            _nextHitTime = Time.time + _secondsBetweenHits;
+
+            // Qui s'est écarté pendant l'annonce n'est plus là : la portée est réévaluée au moment
+            // du coup, jamais à celui où il a été décidé.
+            PlayerHealth touche = FindPlayerWithin(_range);
+            touche?.TakeDamage(new DamageInfo(_damagePerHit, gameObject, false));
+
+            Begin(Action.Repos, _recoverySeconds);
+        }
+
+        /// <summary>
+        /// L'immobilité qui suit chaque coup. Ce n'est pas un temps perdu : c'est l'ouverture que
+        /// l'équipe attendait, et ce qui fait qu'esquiver rapporte quelque chose.
+        /// </summary>
+        private void Recuperer()
+        {
+            if (Time.time >= _actionEndsAt)
+            {
+                Begin(Action.Traque, 0f);
+            }
+        }
+
+        private void Begin(Action action, float duration)
+        {
+            _action = action;
+            _actionEndsAt = Time.time + duration;
         }
 
         /// <summary>
@@ -219,7 +371,13 @@ namespace Donjon.Gameplay.Levels.Chess
             }
         }
 
-        private bool TryUseAbility(PlayerHealth cible)
+        /// <summary>
+        /// Choisit le tour que la pièce va jouer et l'annonce. Le tour lui-même ne part pas d'ici :
+        /// seule l'annonce commence, et ce qui n'est pas jouable est écarté avant elle — annoncer un
+        /// dédoublement qu'on n'a plus le budget de faire serait une annonce mensongère, et une
+        /// annonce mensongère apprend à ne plus regarder les annonces.
+        /// </summary>
+        private bool TryAnnounceAbility(PlayerHealth cible)
         {
             if (_abilities.Count == 0 || Time.time < _nextAbilityTime)
             {
@@ -240,11 +398,21 @@ namespace Donjon.Gameplay.Levels.Chess
             switch (ability)
             {
                 case ChessAbility.Clonage:
-                    return TryClone();
+                    if (_cloneBudget <= 0)
+                    {
+                        return false;
+                    }
+
+                    Begin(Action.AnnonceClonage, _abilityTelegraphSeconds);
+                    return true;
+
                 case ChessAbility.Teleportation:
-                    return TryTeleportBehind(cible);
+                    Begin(Action.AnnonceTeleportation, _abilityTelegraphSeconds);
+                    return true;
+
                 case ChessAbility.Charge:
-                    return TryStartCharge(cible);
+                    return TryAnnounceCharge(cible);
+
                 default:
                     return false;
             }
@@ -280,20 +448,35 @@ namespace Donjon.Gameplay.Levels.Chess
         }
 
         /// <summary>
-        /// Réapparaît dans le dos de la cible. Dans son dos et non à côté : c'est ce qui oblige
-        /// l'équipe à se retourner, et donc à perdre de vue le reste de la salle.
+        /// Réapparaît dans le dos du joueur le plus proche. Dans son dos et non à côté : c'est ce
+        /// qui oblige l'équipe à se retourner, et donc à perdre de vue le reste de la salle.
+        ///
+        /// La cible est cherchée maintenant et non à l'annonce : la disparition doit tomber sur qui
+        /// est le plus proche quand elle a lieu, sinon s'écarter pendant l'annonce ne servirait
+        /// qu'à se faire suivre.
         /// </summary>
-        private bool TryTeleportBehind(PlayerHealth cible)
+        private void TeleportBehindNearest()
         {
+            PlayerHealth cible = FindNearestPlayer();
+
+            if (cible == null)
+            {
+                return;
+            }
+
             Transform target = cible.transform;
             Vector3 behind = target.position - target.forward * _teleportDistance;
 
             transform.position = new Vector3(behind.x, transform.position.y, behind.z);
             transform.rotation = Quaternion.LookRotation(target.position - transform.position);
-            return true;
         }
 
-        private bool TryStartCharge(PlayerHealth cible)
+        /// <summary>
+        /// Annonce une charge et fixe son sens dès maintenant. Fixé à l'annonce et non poursuivi :
+        /// une charge qui suivrait sa cible serait inévitable, donc sans intérêt — c'est se déplacer
+        /// pendant l'annonce qui la fait manquer.
+        /// </summary>
+        private bool TryAnnounceCharge(PlayerHealth cible)
         {
             float distance = FlatDistanceTo(cible.transform.position);
 
@@ -304,8 +487,8 @@ namespace Donjon.Gameplay.Levels.Chess
             }
 
             _chargeDirection = FlatDirectionTo(cible.transform.position);
-            _chargeHasHit = false;
-            _chargeEndsAt = Time.time + _chargeSeconds;
+            Regarder(cible.transform.position);
+            Begin(Action.AnnonceCharge, _abilityTelegraphSeconds);
             return true;
         }
 
@@ -313,26 +496,27 @@ namespace Donjon.Gameplay.Levels.Chess
         {
             transform.position += _chargeDirection * (_chargeSpeed * Time.deltaTime);
 
-            if (_chargeHasHit)
+            // Une charge ne touche qu'une fois : sans ce garde, elle infligerait ses dégâts à
+            // chaque image passée au contact.
+            if (!_chargeHasHit)
             {
-                return;
+                PlayerHealth heurte = FindPlayerWithin(_range);
+
+                if (heurte != null)
+                {
+                    _chargeHasHit = true;
+                    heurte.TakeDamage(new DamageInfo(_chargeDamage, gameObject, false));
+
+                    // La projection compte autant que les dégâts : c'est elle qui casse la position
+                    // de l'équipe et l'oblige à se replacer.
+                    PlayerMovement movement = heurte.GetComponent<PlayerMovement>();
+                    movement?.ApplyKnockback(_chargeDirection * _chargeKnockback);
+                }
             }
 
-            foreach (PlayerHealth player in PlayerHealth.ActivePlayers)
+            if (Time.time >= _actionEndsAt)
             {
-                if (player == null || player.IsDowned || FlatDistanceTo(player.transform.position) > _range)
-                {
-                    continue;
-                }
-
-                _chargeHasHit = true;
-                player.TakeDamage(new DamageInfo(_chargeDamage, gameObject, false));
-
-                // La projection compte autant que les dégâts : c'est elle qui casse la position
-                // de l'équipe et l'oblige à se replacer.
-                PlayerMovement movement = player.GetComponent<PlayerMovement>();
-                movement?.ApplyKnockback(_chargeDirection * _chargeKnockback);
-                return;
+                Begin(Action.Repos, _recoverySeconds);
             }
         }
 
@@ -378,6 +562,20 @@ namespace Donjon.Gameplay.Levels.Chess
             }
 
             return nearest;
+        }
+
+        /// <summary>Le premier joueur debout à portée, ou aucun s'ils se sont tous écartés.</summary>
+        private PlayerHealth FindPlayerWithin(float radius)
+        {
+            foreach (PlayerHealth player in PlayerHealth.ActivePlayers)
+            {
+                if (player != null && !player.IsDowned && FlatDistanceTo(player.transform.position) <= radius)
+                {
+                    return player;
+                }
+            }
+
+            return null;
         }
     }
 }

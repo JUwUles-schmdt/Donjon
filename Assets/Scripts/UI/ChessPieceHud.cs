@@ -18,6 +18,9 @@ namespace Donjon.UI
         [SerializeField] private Image _fill;
         [SerializeField] private TMP_Text _label;
 
+        [Tooltip("Ce que la pièce s'apprête à faire. La couleur de son corps le dit déjà dans la salle ; ce texte le dit à qui regardait ailleurs.")]
+        [SerializeField] private TMP_Text _actionLabel;
+
         [Tooltip("Fait pivoter la barre vers la caméra. Pour les barres suspendues en jeu, pas pour celle du boss.")]
         [SerializeField] private bool _faceCamera;
 
@@ -46,6 +49,13 @@ namespace Donjon.UI
 
             if (!visible)
             {
+                // L'annonce est posée hors du cadre masqué : sans ce nettoyage, « à découvert »
+                // resterait affiché au-dessus d'une pièce qui n'est plus là.
+                if (_actionLabel != null)
+                {
+                    _actionLabel.text = string.Empty;
+                }
+
                 return;
             }
 
@@ -59,11 +69,42 @@ namespace Donjon.UI
                 _label.text = _piece.DisplayName;
             }
 
+            if (_actionLabel != null)
+            {
+                _actionLabel.text = ActionLabel();
+            }
+
             // En LateUpdate et non en Update : la caméra bouge avec le joueur, et s'orienter avant
             // elle laisserait la barre en retard d'une image, ce qui se voit comme un tremblement.
             if (_faceCamera && Camera.main != null)
             {
                 transform.rotation = Camera.main.transform.rotation;
+            }
+        }
+
+        /// <summary>
+        /// Met en mots ce que la pièce prépare. Chaque annonce dit aussi quoi en faire : lire
+        /// « il charge » sans savoir qu'il faut quitter sa ligne ne sert à rien la première fois,
+        /// et c'est la première fois qui compte.
+        /// </summary>
+        private string ActionLabel()
+        {
+            switch (_piece.CurrentAction)
+            {
+                case ChessPiece.Action.AnnonceFrappe:
+                    return "ELLE ARME SON COUP";
+                case ChessPiece.Action.AnnonceClonage:
+                    return "ELLE SE DÉDOUBLE";
+                case ChessPiece.Action.AnnonceTeleportation:
+                    return "ELLE DISPARAÎT — regardez derrière vous";
+                case ChessPiece.Action.AnnonceCharge:
+                    return "ELLE S'ÉLANCE — dégagez sa ligne";
+                case ChessPiece.Action.Charge:
+                    return "CHARGE";
+                case ChessPiece.Action.Repos:
+                    return "À DÉCOUVERT — frappez";
+                default:
+                    return string.Empty;
             }
         }
     }

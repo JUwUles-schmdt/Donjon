@@ -1,3 +1,4 @@
+using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
 using Donjon.Gameplay.Levels.Cleaning;
@@ -208,6 +209,13 @@ namespace Donjon.Editor
                 EditorSerialization.SetFloat(skiff, "_damagePerShot", 8f);
                 EditorSerialization.SetFloat(skiff, "_secondsBetweenShots", 3f);
                 EditorSerialization.SetFloat(skiff, "_range", 30f);
+
+                // Elle vise huit dixièmes de seconde avant de tirer, en se tournant vers le bateau.
+                // C'est peu, mais c'est ce qui distingue un tir qu'on a vu venir d'une taxe.
+                EditorSerialization.SetFloat(skiff, "_aimSeconds", 0.8f);
+                EditorSerialization.SetFloat(skiff, "_turnSpeed", 120f);
+
+                EnsureComponent<EnemyTelegraph>(go);
             }
         }
 
@@ -445,6 +453,8 @@ namespace Donjon.Editor
             go.transform.localScale = new Vector3(1.5f, 1.5f, 1.5f);
             MaterialBuilder.Paint(go, "Alien", Palette.Alien);
 
+            EnsureComponent<EnemyTelegraph>(go);
+
             AdaptiveAlien alien = EnsureComponent<AdaptiveAlien>(go);
             EditorSerialization.SetFloat(alien, "_maxHealth", 400f);
 
@@ -501,6 +511,10 @@ namespace Donjon.Editor
         {
             GameObject go = EnsurePrimitive(name, PrimitiveType.Capsule, position);
 
+            // La couleur qu'elle prend en armant son coup est la même que celle de l'alien : une
+            // annonce ne vaut que si elle se lit pareil d'un niveau à l'autre.
+            EnsureComponent<EnemyTelegraph>(go);
+
             ChessPiece piece = EnsureComponent<ChessPiece>(go);
             EditorSerialization.SetString(piece, "_displayName", name);
             EditorSerialization.SetFloat(piece, "_maxHealth", health);
@@ -525,6 +539,13 @@ namespace Donjon.Editor
             // Deux dédoublements, transmis en décroissant : un pion en fait deux, qui en font
             // chacun un. Au-delà, la première salle deviendrait la plus dure du niveau.
             EditorSerialization.SetInt(piece, "_cloneBudget", 2);
+
+            // Chaque coup s'annonce avant de partir, et laisse une ouverture après lui : ces trois
+            // délais sont ce qui rend une salle jouable autrement qu'en reculant. Les raccourcir ne
+            // rend pas les pièces plus dures, seulement plus injustes.
+            EditorSerialization.SetFloat(piece, "_telegraphSeconds", 0.5f);
+            EditorSerialization.SetFloat(piece, "_abilityTelegraphSeconds", 0.7f);
+            EditorSerialization.SetFloat(piece, "_recoverySeconds", 0.7f);
 
             EditorSerialization.SetFloat(piece, "_teleportDistance", 2.5f);
             EditorSerialization.SetFloat(piece, "_chargeRange", 14f);

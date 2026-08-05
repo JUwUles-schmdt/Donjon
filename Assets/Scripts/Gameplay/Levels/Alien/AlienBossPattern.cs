@@ -1,4 +1,5 @@
 using Donjon.Core.Combat;
+using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Player;
 using UnityEngine;
 
@@ -72,15 +73,8 @@ namespace Donjon.Gameplay.Levels.Alien
         [Tooltip("Temps d'immobilité après une capacité : l'occasion de le frapper.")]
         [SerializeField] private float _recoverySeconds = 1.2f;
 
-        [Header("Couleurs d'annonce")]
-        [SerializeField] private Color _telegraphColor = new Color(1f, 0.45f, 0.1f);
-
-        private static readonly int s_baseColor = Shader.PropertyToID("_BaseColor");
-
         private AdaptiveAlien _alien;
-        private Renderer _renderer;
-        private MaterialPropertyBlock _block;
-        private Color _restingColor;
+        private EnemyTelegraph _telegraph;
 
         private Action _action = Action.Traque;
         private float _actionEndsAt;
@@ -98,16 +92,42 @@ namespace Donjon.Gameplay.Levels.Alien
 
         public Action CurrentAction => _action;
 
+        /// <summary>
+        /// Ce que fait l'alien, dit dans les termes communs à tous les ennemis. Son détail à lui
+        /// reste dans <see cref="CurrentAction"/> : l'ATH annonce un bond ou une ruée, mais la
+        /// couleur qu'il prend doit vouloir dire la même chose que celle d'une pièce d'échecs.
+        /// </summary>
+        public EnemyStance Stance
+        {
+            get
+            {
+                switch (_action)
+                {
+                    case Action.AnnonceFrappe:
+                    case Action.AnnonceBond:
+                    case Action.AnnonceRuee:
+                    case Action.Recul:
+                    case Action.Suspens:
+                        return EnemyStance.Annonce;
+
+                    case Action.Frappe:
+                    case Action.Bond:
+                    case Action.Ruee:
+                        return EnemyStance.Coup;
+
+                    case Action.Repos:
+                        return EnemyStance.Repos;
+
+                    default:
+                        return EnemyStance.Traque;
+                }
+            }
+        }
+
         private void Awake()
         {
             _alien = GetComponent<AdaptiveAlien>();
-            _renderer = GetComponent<Renderer>();
-            _block = new MaterialPropertyBlock();
-
-            if (_renderer != null && _renderer.sharedMaterial != null)
-            {
-                _restingColor = _renderer.sharedMaterial.GetColor(s_baseColor);
-            }
+            _telegraph = GetComponent<EnemyTelegraph>();
 
             // Les capacités sont armées avec un délai : sans lui, la première ruée partirait
             // avant que l'équipe ait eu le temps d'entrer dans la salle.
@@ -172,6 +192,11 @@ namespace Donjon.Gameplay.Levels.Alien
                     Recuperer();
                     break;
             }
+
+            // L'annonce se fait ici, une fois, plutôt qu'à chaque changement d'état : c'était
+            // autrefois cinq teintes posées au fil des méthodes, et une capacité ajoutée oubliait
+            // toujours la sienne — l'alien restait alors de sa couleur de repos en plein coup.
+            _telegraph?.SetStance(Stance);
         }
 
         /// <summary>
@@ -181,7 +206,6 @@ namespace Donjon.Gameplay.Levels.Alien
         /// </summary>
         private void Traquer()
         {
-            Paint(_restingColor);
             PlayerHealth cible = FindNearestPlayer();
 
             if (cible == null)
@@ -221,7 +245,6 @@ namespace Donjon.Gameplay.Levels.Alien
         /// </summary>
         private bool Annonce()
         {
-            Paint(_telegraphColor);
             return Time.time >= _actionEndsAt;
         }
 
@@ -285,7 +308,6 @@ namespace Donjon.Gameplay.Levels.Alien
 
         private void Reculer()
         {
-            Paint(_telegraphColor);
 
             // Il recule sans se retourner, face à sa cible : c'est ce qui annonce la ruée, et non
             // une fuite. Le sens de la ruée est déjà fixé.
@@ -299,7 +321,6 @@ namespace Donjon.Gameplay.Levels.Alien
 
         private void Viser()
         {
-            Paint(_telegraphColor);
 
             if (Time.time < _actionEndsAt)
             {
@@ -342,8 +363,6 @@ namespace Donjon.Gameplay.Levels.Alien
         /// </summary>
         private void Recuperer()
         {
-            Paint(_restingColor);
-
             if (Time.time >= _actionEndsAt)
             {
                 Begin(Action.Traque, 0f);
@@ -366,22 +385,6 @@ namespace Donjon.Gameplay.Levels.Alien
             {
                 transform.rotation = Quaternion.LookRotation(direction);
             }
-        }
-
-        /// <summary>
-        /// Teinte l'alien sans toucher à son matériau : celui-ci est partagé, et l'écrire ici
-        /// repeindrait tout ce qui le porte — jusque dans les autres scènes, l'asset étant commun.
-        /// </summary>
-        private void Paint(Color color)
-        {
-            if (_renderer == null)
-            {
-                return;
-            }
-
-            _renderer.GetPropertyBlock(_block);
-            _block.SetColor(s_baseColor, color);
-            _renderer.SetPropertyBlock(_block);
         }
 
         private Vector3 FlatDirectionTo(Vector3 destination)

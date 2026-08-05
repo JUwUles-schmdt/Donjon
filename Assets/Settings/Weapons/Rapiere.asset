@@ -18,3 +18,8 @@ MonoBehaviour:
   _baseDamage: 8
   _attacksPerSecond: 2.2
   _range: 2.6
+  _spell: 1
+  _spellCooldownSeconds: 3.5
+  _spellSeconds: 0.25
+  _spellPower: 22
+  _spellKnockback: 0

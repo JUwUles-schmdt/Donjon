@@ -283,10 +283,15 @@ namespace Donjon.Editor
 
             TMP_Text label = CreateAnchoredLabel(root.transform, "Name", piece.DisplayName, 20, new Vector2(0f, 0f), new Vector2(180f, 26f));
 
+            // L'annonce se pose au-dessus du nom, hors de la barre : c'est le seul élément qui doit
+            // accrocher l'œil de quelqu'un qui regardait ailleurs dans la salle.
+            TMP_Text action = CreateAnchoredLabel(root.transform, "Action", string.Empty, 16, new Vector2(0f, 26f), new Vector2(320f, 22f));
+
             ChessPieceHud hud = EnsureComponent<ChessPieceHud>(root);
             EditorSerialization.SetReference(hud, "_piece", piece);
             EditorSerialization.SetReference(hud, "_fill", fillImage);
             EditorSerialization.SetReference(hud, "_label", label);
+            EditorSerialization.SetReference(hud, "_actionLabel", action);
             EditorSerialization.SetBool(hud, "_faceCamera", true);
         }
 
@@ -314,10 +319,15 @@ namespace Donjon.Editor
             TMP_Text label = CreateAnchoredLabel(frame.transform, "Name", king.DisplayName, BodySize, new Vector2(0f, -6f), new Vector2(720f, 28f));
             Image health = CreateBar(frame.transform, "HealthTrack", new Vector2(0f, -38f), new Vector2(680f, 22f), new Color(0.8f, 0.7f, 0.25f, 0.95f));
 
+            // Sous le cadre et non dedans, comme pour l'alien : l'annonce d'un boss doit se lire
+            // sans quitter des yeux le boss lui-même.
+            TMP_Text action = CreateAnchoredLabel(root.transform, "Action", string.Empty, 28, new Vector2(0f, -80f), new Vector2(720f, 34f));
+
             ChessPieceHud hud = EnsureComponent<ChessPieceHud>(root);
             EditorSerialization.SetReference(hud, "_piece", king);
             EditorSerialization.SetReference(hud, "_fill", health);
             EditorSerialization.SetReference(hud, "_label", label);
+            EditorSerialization.SetReference(hud, "_actionLabel", action);
             EditorSerialization.SetReference(hud, "_visuals", frame);
             EditorSerialization.SetBool(hud, "_faceCamera", false);
         }
