@@ -66,7 +66,13 @@ namespace Donjon.Editor
                 Spell = WeaponSpell.Parade,
                 SpellCooldown = 6f,
                 SpellSeconds = 2.5f,
-                SpellPower = 0.7f
+                SpellPower = 0.7f,
+
+                // Elle suit sa piste en dégâts et reprend à ce qu'elle blesse : 3 % de vol de vie
+                // au premier palier, 9 % au second. Une arme qui tient sa position doit pouvoir la
+                // tenir longtemps, et c'est la seule qui se soigne en frappant.
+                DamagePerTierPoint = 1f,
+                LifeStealPerTierPoint = 0.005f
             },
 
             // Quatre coups par seconde, et un seul touché à la fois : c'est une pointe. Elle rend
@@ -86,7 +92,13 @@ namespace Donjon.Editor
                 Spell = WeaponSpell.Dash,
                 SpellCooldown = 3.5f,
                 SpellSeconds = 0.25f,
-                SpellPower = 22f
+                SpellPower = 22f,
+
+                // Elle convertit ses paliers en cadence plutôt qu'en force : 4 coups par seconde
+                // à neuf, 4,3 puis 5 une fois travaillée. Ses dégâts montent peu — piquer plus
+                // vite est déjà ce qu'elle sait faire de mieux.
+                DamagePerTierPoint = 0.35f,
+                AttacksPerSecondPerTierPoint = 0.055f
             },
 
             // Le coup lourd se prépare un tiers de seconde, puis frappe au double et repousse.
@@ -102,7 +114,13 @@ namespace Donjon.Editor
                 SpellCooldown = 7f,
                 SpellSeconds = 0.35f,
                 SpellPower = 2f,
-                SpellKnockback = 14f
+                SpellKnockback = 14f,
+
+                // Elle s'alourdit en gagnant en force : 22 dégâts à 0,7 coup par seconde à neuf,
+                // 56 à 0,5 une fois au dernier palier. On la travaille en sachant qu'on frappera
+                // moins souvent, et ce choix-là est tout ce qui la distingue des deux autres.
+                DamagePerTierPoint = 1.9f,
+                AttacksPerSecondPerTierPoint = -0.011f
             }
         };
 
@@ -125,6 +143,9 @@ namespace Donjon.Editor
             public float SpellSeconds;
             public float SpellPower;
             public float SpellKnockback;
+            public float DamagePerTierPoint;
+            public float AttacksPerSecondPerTierPoint;
+            public float LifeStealPerTierPoint;
         }
 
         public static UpgradeCatalog BuildUpgradeCatalog()
@@ -186,6 +207,7 @@ namespace Donjon.Editor
                     weapon.Range,
                     weapon.SingleTarget);
                 definition.ConfigureSpell(weapon.Spell, weapon.SpellCooldown, weapon.SpellSeconds, weapon.SpellPower, weapon.SpellKnockback);
+                definition.ConfigureUpgrades(weapon.DamagePerTierPoint, weapon.AttacksPerSecondPerTierPoint, weapon.LifeStealPerTierPoint);
                 EditorUtility.SetDirty(definition);
                 definitions.Add(definition);
             }

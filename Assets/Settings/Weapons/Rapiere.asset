@@ -16,8 +16,9 @@ MonoBehaviour:
   _damageType: 1
   _displayName: "Rapi\xE8re"
   _baseDamage: 8
-  _attacksPerSecond: 2.2
+  _attacksPerSecond: 4
   _range: 2.6
+  _singleTarget: 1
   _spell: 1
   _spellCooldownSeconds: 3.5
   _spellSeconds: 0.25

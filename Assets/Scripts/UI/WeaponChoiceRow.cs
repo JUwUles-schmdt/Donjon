@@ -66,8 +66,14 @@ namespace Donjon.UI
 
             if (_statsLabel != null)
             {
+                // Dégâts et cadence sont ceux du palier atteint, pas ceux de l'arme neuve : une
+                // armurerie qui annoncerait les seconds ferait croire qu'améliorer ne change rien.
                 float damage = progression != null ? progression.GetWeaponDamage(_weapon) : _weapon.BaseDamage;
-                _statsLabel.text = $"{damage:0} dégâts · {_weapon.AttacksPerSecond:0.0}/s · portée {_weapon.Range:0.0}";
+                float rate = progression != null ? progression.GetWeaponAttacksPerSecond(_weapon) : _weapon.AttacksPerSecond;
+                float lifeSteal = progression != null ? progression.GetWeaponLifeSteal(_weapon) : 0f;
+
+                string vol = lifeSteal > 0f ? $" · {lifeSteal * 100f:0} % volés" : string.Empty;
+                _statsLabel.text = $"{damage:0} dégâts · {rate:0.0}/s · portée {_weapon.Range:0.0}{vol}";
             }
 
             if (_stateLabel != null)

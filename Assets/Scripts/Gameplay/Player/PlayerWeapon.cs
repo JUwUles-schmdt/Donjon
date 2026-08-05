@@ -138,6 +138,55 @@ namespace Donjon.Gameplay.Player
             }
         }
 
+        /// <summary>Cadence au palier courant : c'est elle qui règle le délai entre deux coups.</summary>
+        public float CurrentAttacksPerSecond
+        {
+            get
+            {
+                WeaponDefinition definition = EquippedDefinition;
+
+                if (definition == null)
+                {
+                    return 0f;
+                }
+
+                AutoBind();
+                return _progression == null
+                    ? definition.AttacksPerSecond
+                    : _progression.GetWeaponAttacksPerSecond(definition);
+            }
+        }
+
+        /// <summary>Part des dégâts portés que l'arme rend en points de vie au palier courant.</summary>
+        public float CurrentLifeSteal
+        {
+            get
+            {
+                WeaponDefinition definition = EquippedDefinition;
+
+                if (definition == null)
+                {
+                    return 0f;
+                }
+
+                AutoBind();
+                return _progression == null ? 0f : _progression.GetWeaponLifeSteal(definition);
+            }
+        }
+
+        /// <summary>
+        /// Le délai entre deux coups, déduit de la cadence courante et non de celle de l'arme
+        /// neuve : sans cela, les paliers de la rapière n'auraient aucun effet.
+        /// </summary>
+        private float CurrentSecondsBetweenAttacks
+        {
+            get
+            {
+                float rate = CurrentAttacksPerSecond;
+                return rate <= 0f ? 0f : 1f / rate;
+            }
+        }
+
         /// <summary>
         /// Rattache l'arme au joueur local et à la progression de l'équipe quand la boucle tourne,
         /// pour qu'aucune scène n'ait à recâbler ses avatars à la main.
@@ -218,7 +267,7 @@ namespace Donjon.Gameplay.Player
                 return false;
             }
 
-            _attackInterval = definition.SecondsBetweenAttacks;
+            _attackInterval = CurrentSecondsBetweenAttacks;
             _nextAttackTime = Time.time + _attackInterval;
             ApplyDamageInRange(definition, 1f, 1f, 0f);
             Attacked?.Invoke(definition);
@@ -245,7 +294,7 @@ namespace Donjon.Gameplay.Player
                 return 0;
             }
 
-            _attackInterval = definition.SecondsBetweenAttacks;
+            _attackInterval = CurrentSecondsBetweenAttacks;
             _nextAttackTime = Time.time + _attackInterval;
             return ApplyDamageInRange(definition, damageMultiplier, rangeMultiplier, knockback);
         }
@@ -306,6 +355,16 @@ namespace Donjon.Gameplay.Player
             {
                 Strike(definition, nearestTarget, nearestHit.transform, origin, damage, knockback);
                 touched++;
+            }
+
+            // Le vol de vie porte sur ce qui a été touché, et non sur le coup porté : une arme qui
+            // rendrait de la vie en fauchant le vide guérirait son porteur en frappant un mur.
+            // Une taille qui emporte trois ennemis rend donc trois fois.
+            float lifeSteal = CurrentLifeSteal;
+
+            if (touched > 0 && lifeSteal > 0f && _health != null && !_health.IsDowned)
+            {
+                _health.Heal(damage * lifeSteal * touched);
             }
 
             return touched;

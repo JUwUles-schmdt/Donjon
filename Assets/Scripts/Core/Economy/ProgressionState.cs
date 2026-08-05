@@ -120,7 +120,42 @@ namespace Donjon.Core.Economy
                 return 0f;
             }
 
-            return weapon.BaseDamage + Upgrades.GetCurrentValue(UpgradeKey.ForWeapon(weapon.WeaponType));
+            return weapon.BaseDamage + TierPoints(weapon) * weapon.DamagePerTierPoint;
+        }
+
+        /// <summary>
+        /// La cadence courante d'un type d'arme. Bornée par le bas : une arme qui s'alourdit à
+        /// chaque palier finirait par ne plus frapper du tout, et un achat ne doit jamais rendre
+        /// une arme inutilisable.
+        /// </summary>
+        public float GetWeaponAttacksPerSecond(WeaponDefinition weapon)
+        {
+            if (weapon == null)
+            {
+                return 0f;
+            }
+
+            return Mathf.Max(0.1f, weapon.AttacksPerSecond + TierPoints(weapon) * weapon.AttacksPerSecondPerTierPoint);
+        }
+
+        /// <summary>
+        /// La part des dégâts qu'un type d'arme rend en points de vie, de 0 à 1. Nulle pour qui
+        /// n'a pas cette propriété, quel que soit le palier atteint.
+        /// </summary>
+        public float GetWeaponLifeSteal(WeaponDefinition weapon)
+        {
+            if (weapon == null)
+            {
+                return 0f;
+            }
+
+            return Mathf.Clamp01(TierPoints(weapon) * weapon.LifeStealPerTierPoint);
+        }
+
+        /// <summary>La force du palier atteint sur la piste de ce type d'arme.</summary>
+        private float TierPoints(WeaponDefinition weapon)
+        {
+            return Upgrades.GetCurrentValue(UpgradeKey.ForWeapon(weapon.WeaponType));
         }
 
         /// <summary>Les points de vie maximum courants : la base du joueur, majorée du palier d'armure.</summary>

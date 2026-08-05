@@ -183,6 +183,22 @@ namespace Donjon.Gameplay.Player
             _health.TakeDamage(damage.Amount * (1f - _damageReduction));
         }
 
+        /// <summary>
+        /// Rend des points de vie, sans jamais dépasser le maximum. Un joueur à terre n'en reçoit
+        /// pas : il attend qu'un coéquipier vienne le relever, et rien d'autre ne doit le remettre
+        /// debout — surtout pas une arme qui continuerait de frapper.
+        /// </summary>
+        public void Heal(float amount)
+        {
+            if (_isDowned || amount <= 0f)
+            {
+                return;
+            }
+
+            EnsureReady();
+            _health.Heal(amount);
+        }
+
         /// <summary>Remet le joueur debout avec une fraction de ses points de vie maximum.</summary>
         public void Revive()
         {
