@@ -445,7 +445,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 805080744}
   _muzzle: {fileID: 1742495586}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -716,6 +716,50 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!1 &56535974
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 56535976}
+  - component: {fileID: 56535975}
+  m_Layer: 0
+  m_Name: PlayerSpawnPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &56535975
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 56535974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da24f77e254c4e04799e04e5351dcd0b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Player.PlayerSpawnPoint
+--- !u!4 &56535976
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 56535974}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.1, z: -6}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &57878263
 GameObject:
   m_ObjectHideFlags: 0
@@ -2718,7 +2762,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 610540627}
   _muzzle: {fileID: 12182722}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -3391,7 +3435,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1283788235}
   _muzzle: {fileID: 1858977201}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -3754,7 +3798,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4a43c81444eb2947ad281c064a3d8f0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.GhostShipBoss
-  _boarderTemplate: {fileID: 1812291428}
+  _boarderTemplate: {fileID: 1583997771}
   _standoff: 9
   _speed: 16
   _secondsBetweenWaves: 4
@@ -4052,7 +4096,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 161013086}
   _muzzle: {fileID: 1806986228}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -4498,7 +4542,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 415962383}
   _muzzle: {fileID: 1327897048}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -5272,10 +5316,8 @@ Transform:
   - {fileID: 905616184}
   - {fileID: 976642956}
   - {fileID: 1243063000}
-  - {fileID: 895253811}
   - {fileID: 1420856253}
   - {fileID: 196531730}
-  - {fileID: 1045167783}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &816247005
@@ -5327,7 +5369,7 @@ MonoBehaviour:
   _fireAction: {fileID: 1120369429361536294, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   _barrel: {fileID: 1029607254}
   _muzzle: {fileID: 57878264}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _damage: 34
   _secondsBetweenShots: 1.6
   _promptUI: {fileID: 0}
@@ -6013,7 +6055,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 2000193103}
   _muzzle: {fileID: 1102828655}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -6277,7 +6319,7 @@ Transform:
   m_LocalScale: {x: 1.1, y: 3, z: 1.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 809013288}
+  m_Father: {fileID: 1186982466}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &905616177
 GameObject:
@@ -7547,7 +7589,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1754285116}
   _muzzle: {fileID: 1118129285}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -7811,7 +7853,7 @@ Transform:
   m_LocalScale: {x: 1.1, y: 3, z: 1.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 809013288}
+  m_Father: {fileID: 1186982466}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1047613653
 GameObject:
@@ -8301,7 +8343,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 128322082}
   _muzzle: {fileID: 1757361252}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -8671,7 +8713,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1348966312}
   _muzzle: {fileID: 719256431}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -8968,9 +9010,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.KrakenBoss
   _tentacles:
   - {fileID: 438080942}
-  - {fileID: 487993688}
+  - {fileID: 895253805}
   - {fileID: 1045167777}
-  - {fileID: 1420856247}
+  - {fileID: 944629943}
   _secondsBetweenStrikes: 3.5
   _openingDelaySeconds: 2
 --- !u!4 &1186982466
@@ -8990,6 +9032,8 @@ Transform:
   - {fileID: 944629949}
   - {fileID: 438080948}
   - {fileID: 487993694}
+  - {fileID: 895253811}
+  - {fileID: 1045167783}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1194943375
@@ -10612,6 +10656,8 @@ GameObject:
   - component: {fileID: 1422116023}
   - component: {fileID: 1422116022}
   - component: {fileID: 1422116025}
+  - component: {fileID: 1422116027}
+  - component: {fileID: 1422116026}
   m_Layer: 0
   m_Name: Bootstrap
   m_TagString: Untagged
@@ -10676,6 +10722,41 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 81f0de5fc94f3194db95eeb03866b50e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.NetworkLauncher
+  _inputSource: {fileID: 0}
+  _spawner: {fileID: 0}
+--- !u!114 &1422116026
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1422116021}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c69fccf60672a21449648694f767f726, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.PlayerSpawner
+  _playerPrefab: {fileID: 6129260663814360933, guid: 62c18e94f0f6cc148b28d04f343e297f, type: 3}
+  _spawnHeight: 1.1
+  _spawnSpacing: 1.6
+--- !u!114 &1422116027
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1422116021}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e9379e3d9ade9a47868414bf825bc96, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.LocalInputSource
+  _moveAction: {fileID: -1680190386980627800, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  _lookAction: {fileID: -5630151704836100654, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  _jumpAction: {fileID: -2099379676528639254, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  _attackAction: {fileID: 1120369429361536294, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  _spellAction: {fileID: -6309153873529321670, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  _interactAction: {fileID: 1781555164194001046, guid: 052faaac586de48259a63d0c4782560b, type: 3}
 --- !u!1 &1435838312
 GameObject:
   m_ObjectHideFlags: 0
@@ -11039,7 +11120,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 678420593}
   _muzzle: {fileID: 845875569}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -11587,6 +11668,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 6129260663814360933, guid: 62c18e94f0f6cc148b28d04f343e297f, type: 3}
+      propertyPath: SortKey
+      value: 2101783402
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -11662,7 +11747,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 570277104}
   _muzzle: {fileID: 380316315}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -12853,9 +12938,9 @@ MonoBehaviour:
   _finishZone: {fileID: 1213515574}
   _finishRadius: 12
   _bosses:
-  - {fileID: 809013287}
-  - {fileID: 1194943376}
-  - {fileID: 1047613654}
+  - {fileID: 1186982465}
+  - {fileID: 1124228828}
+  - {fileID: 556129503}
 --- !u!4 &1736765913
 Transform:
   m_ObjectHideFlags: 0
@@ -13359,7 +13444,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1551994593}
   _muzzle: {fileID: 230626127}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 468050416}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -14984,3 +15069,4 @@ SceneRoots:
   - {fileID: 1943872885}
   - {fileID: 1124228834}
   - {fileID: 1047613660}
+  - {fileID: 56535976}

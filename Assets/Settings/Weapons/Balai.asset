@@ -19,6 +19,9 @@ MonoBehaviour:
   _attacksPerSecond: 2
   _range: 2.6
   _singleTarget: 0
+  _damagePerTierPoint: 1
+  _attacksPerSecondPerTierPoint: 0
+  _lifeStealPerTierPoint: 0
   _spell: 3
   _spellCooldownSeconds: 0
   _spellSeconds: 0

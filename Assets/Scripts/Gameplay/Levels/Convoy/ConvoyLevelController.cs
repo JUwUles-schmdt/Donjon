@@ -14,14 +14,18 @@ namespace Donjon.Gameplay.Levels.Convoy
     /// le sujet ; ici l'allure est imposée, et le sujet est ce qui monte à bord en chemin. Personne
     /// n'a de poste à tenir — il n'y a que le plateau, et ce qui essaie d'y grimper.
     ///
-    /// La charrette est increvable, et c'est délibéré. Une charrette à points de structure aurait
-    /// demandé à l'équipe de la défendre elle plutôt que de se défendre soi, et le niveau se serait
-    /// joué en cercle autour d'un objet immobile. Ce qu'on peut perdre ici, c'est l'équipe.
+    /// C'est la charrette qu'on peut perdre, et non l'équipe seule. Les brigands s'en prennent à
+    /// elle : une mêlée ordinaire se gagne en reculant, alors qu'un chargement à couvrir oblige à
+    /// revenir vers lui, à le tenir des deux côtés, et à choisir qui l'on abandonne quand ils
+    /// arrivent en nombre.
     /// </summary>
     public class ConvoyLevelController : LevelController
     {
         [Header("Charrette")]
         [SerializeField] private ShipController _cart;
+
+        [Tooltip("Les points de structure de la charrette. Sa chute perd le niveau.")]
+        [SerializeField] private ConvoyCart _cartStructure;
 
         [Tooltip("Le bout de la route. L'atteindre achève le niveau.")]
         [SerializeField] private Transform _finish;
@@ -41,10 +45,34 @@ namespace Donjon.Gameplay.Levels.Convoy
         [SerializeField] private int _waveGrowth = 1;
 
         private Vector3 _lastWavePosition;
+        private Vector3 _startPosition;
+        private float _routeLength;
         private int _waveNumber;
 
         /// <summary>Numéro de la dernière vague lâchée, à partir de 1.</summary>
         public int WaveNumber => _waveNumber;
+
+        /// <summary>
+        /// Ce qui reste de la charrette, de 1 à 0. C'est la jauge que l'équipe surveille.
+        /// </summary>
+        public float StructureRatio => _cartStructure == null ? 1f : _cartStructure.Structure.Ratio;
+
+        /// <summary>
+        /// La part de route parcourue, de 0 à 1. Mesurée sur ce qui a été fait et non sur ce qui
+        /// reste : la charrette n'a pas de marche arrière, et une jauge qui reculerait mentirait.
+        /// </summary>
+        public float Progress
+        {
+            get
+            {
+                if (_cart == null || _routeLength <= 0f)
+                {
+                    return 0f;
+                }
+
+                return Mathf.Clamp01(Vector3.Distance(_startPosition, _cart.transform.position) / _routeLength);
+            }
+        }
 
         protected override void OnLevelStarted()
         {
@@ -56,7 +84,14 @@ namespace Donjon.Gameplay.Levels.Convoy
             }
 
             _waveNumber = 0;
-            _lastWavePosition = _cart.transform.position;
+            _startPosition = _cart.transform.position;
+            _routeLength = Vector3.Distance(_startPosition, _finish.position);
+            _lastWavePosition = _startPosition;
+
+            if (_cartStructure != null)
+            {
+                _cartStructure.Broken += OnCartBroken;
+            }
         }
 
         protected override void OnLevelFinished(LevelOutcome outcome)
@@ -65,6 +100,16 @@ namespace Donjon.Gameplay.Levels.Convoy
             // regarde pendant cinq secondes avant le retour au hub, et pas au milieu d'une mêlée.
             _spawner?.Clear();
             _cart?.ReleaseHelm();
+
+            if (_cartStructure != null)
+            {
+                _cartStructure.Broken -= OnCartBroken;
+            }
+        }
+
+        private void OnCartBroken(ConvoyCart cart)
+        {
+            ReportFailure();
         }
 
         private void Update()

@@ -30,6 +30,9 @@ namespace Donjon.Gameplay.Levels.Pirate
         [Tooltip("Le bateau dont il suit le déplacement, pour ne pas être laissé en poupe.")]
         [SerializeField] private ShipController _ship;
 
+        [Tooltip("Ce qu'il vient casser, s'il vient casser quelque chose plutôt que quelqu'un.")]
+        [SerializeField] private GameObject _objective;
+
         [Header("Marche")]
         [SerializeField] private float _moveSpeed = 3f;
 
@@ -43,6 +46,7 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private EnemyHealth _health;
         private EnemyTelegraph _telegraph;
+        private IDamageable _objectiveHealth;
         private Action _action = Action.Traque;
         private float _actionEndsAt;
         private float _nextHitTime;
@@ -62,10 +66,24 @@ namespace Donjon.Gameplay.Levels.Pirate
             _ship = ship;
         }
 
+        /// <summary>
+        /// Lui donne un objectif à casser plutôt que des joueurs à poursuivre. Appelée par ce qui
+        /// le débarque, quand ce qu'il vient attaquer n'est pas l'équipe.
+        /// </summary>
+        public void SetObjective(GameObject objective)
+        {
+            _objective = objective;
+            _objectiveHealth = objective == null ? null : objective.GetComponentInParent<IDamageable>();
+        }
+
+        /// <summary>Vrai quand il a un objectif encore debout, qu'il préfère à n'importe quel joueur.</summary>
+        private bool HasObjective => _objectiveHealth != null && _objectiveHealth.IsAlive;
+
         private void Awake()
         {
             _health = GetComponent<EnemyHealth>();
             _telegraph = GetComponent<EnemyTelegraph>();
+            SetObjective(_objective);
         }
 
         private void Update()
@@ -102,14 +120,17 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private void Traquer()
         {
-            PlayerHealth cible = FindNearestPlayer();
+            // L'objectif passe avant tout le monde : un brigand qui s'arrêterait au premier joueur
+            // croisé ne menacerait plus ce qu'on lui a demandé de casser, et il suffirait de se
+            // mettre en travers de son chemin pour le neutraliser.
+            Transform cible = HasObjective ? _objective.transform : FindNearestPlayer()?.transform;
 
             if (cible == null)
             {
                 return;
             }
 
-            Vector3 delta = cible.transform.position - transform.position;
+            Vector3 delta = cible.position - transform.position;
             delta.y = 0f;
 
             if (delta.magnitude <= _range)
@@ -140,6 +161,13 @@ namespace Donjon.Gameplay.Levels.Pirate
         {
             _action = Action.Traque;
             _nextHitTime = Time.time + _secondsBetweenHits;
+
+            // Un objectif ne s'écarte pas : s'il est encore à portée, le coup porte sur lui.
+            if (HasObjective && FlatDistanceTo(_objective.transform.position) <= _range)
+            {
+                _objectiveHealth.TakeDamage(new DamageInfo(_damagePerHit, gameObject, false));
+                return;
+            }
 
             // Qui s'est écarté pendant l'annonce n'est plus là : la portée est réévaluée au moment
             // du coup, jamais à celui où il a été décidé.

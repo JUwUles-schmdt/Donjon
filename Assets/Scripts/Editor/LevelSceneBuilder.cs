@@ -476,8 +476,15 @@ namespace Donjon.Editor
             ShipController cartController = EnsureComponent<ShipController>(cart);
 
             // Lente : c'est une charrette, et l'équipe doit avoir le temps de se battre dessus.
-            EditorSerialization.SetFloat(cartController, "_maxSpeed", 6f);
-            EditorSerialization.SetFloat(cartController, "_acceleration", 2f);
+            // Trois unites par seconde : au pas d un attelage, et surtout assez lent pour qu on
+            // ait le temps de faire le tour du plateau entre deux assauts. A six, la charrette
+            // distancait ce qui la defendait.
+            EditorSerialization.SetFloat(cartController, "_maxSpeed", 3f);
+            EditorSerialization.SetFloat(cartController, "_acceleration", 1.5f);
+
+            ConvoyCart structure = EnsureComponent<ConvoyCart>(cart);
+            EditorSerialization.SetFloat(structure, "_maxStructure", 160f);
+            UiBuilder.BuildConvoyCartBar(structure);
 
             GameObject deck = FindOrCreateChild(cart.transform, "Bed");
             deck.transform.localPosition = Vector3.zero;
@@ -512,14 +519,17 @@ namespace Donjon.Editor
             };
 
             EditorSerialization.SetArray(spawner, "_spawnPoints", posts);
-            EditorSerialization.SetArray(spawner, "_templates", new Object[] { BuildBrigandTemplate(cartController) });
+            EditorSerialization.SetArray(spawner, "_templates", new Object[] { BuildBrigandTemplate(cartController, cart) });
 
             EditorSerialization.SetReference(controller, "_cart", cartController);
+            EditorSerialization.SetReference(controller, "_cartStructure", structure);
             EditorSerialization.SetReference(controller, "_finish", finish.transform);
             EditorSerialization.SetReference(controller, "_spawner", spawner);
             EditorSerialization.SetFloat(controller, "_metersBetweenWaves", 45f);
             EditorSerialization.SetInt(controller, "_firstWaveSize", 2);
             EditorSerialization.SetInt(controller, "_waveGrowth", 1);
+
+            UiBuilder.BuildConvoyHud(controller);
         }
 
         /// <summary>
@@ -538,7 +548,7 @@ namespace Donjon.Editor
         /// attend ici — marcher vers l'équipe sur un plateau qui bouge, annoncer son coup, frapper —
         /// et lui écrire un jumeau n'aurait produit qu'un second fichier à corriger deux fois.
         /// </summary>
-        private static GameObject BuildBrigandTemplate(ShipController cart)
+        private static GameObject BuildBrigandTemplate(ShipController cart, GameObject objective)
         {
             GameObject brigand = EnsurePrimitive("BrigandTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
             brigand.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
@@ -549,6 +559,10 @@ namespace Donjon.Editor
 
             PirateBoarder component = EnsureComponent<PirateBoarder>(brigand);
             EditorSerialization.SetReference(component, "_ship", cart);
+
+            // Il vient casser la charrette, pas courir apres l equipe : c est ce qui oblige
+            // celle-ci a revenir vers elle au lieu de reculer devant lui.
+            EditorSerialization.SetReference(component, "_objective", objective);
             EditorSerialization.SetFloat(component, "_moveSpeed", 3.6f);
             EditorSerialization.SetFloat(component, "_damagePerHit", 9f);
             EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.8f);

@@ -4,6 +4,7 @@ using Donjon.Core.Save;
 using Donjon.Core.Session;
 using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
+using Donjon.Gameplay.Levels.Convoy;
 using Donjon.Gameplay.Player;
 using Donjon.UI;
 using TMPro;
@@ -407,6 +408,96 @@ namespace Donjon.Editor
             ArmoryPanel armory = BuildArmory(canvas.transform);
 
             return new HubStation(armory, prompt);
+        }
+
+        /// <summary>
+        /// Monte le bandeau de route du convoi : une piste en haut de l'écran, un repère qui la
+        /// remonte, et le numéro de la vague en cours.
+        ///
+        /// En haut et sur toute la largeur : c'est une carte du trajet, et elle doit se lire à
+        /// l'endroit où le regard passe déjà en cherchant ce qui arrive de face.
+        /// </summary>
+        public static void BuildConvoyHud(ConvoyLevelController level)
+        {
+            GameObject canvas = EnsureCanvas("ConvoyHudCanvas");
+
+            GameObject root = CreateChild(canvas.transform, "ConvoyRoute");
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -28f);
+            rect.sizeDelta = new Vector2(1000f, 60f);
+
+            GameObject track = CreateChild(root.transform, "Track");
+            EnsureImage(track, new Color(0f, 0f, 0f, 0.55f));
+
+            RectTransform trackRect = track.GetComponent<RectTransform>();
+            trackRect.anchorMin = new Vector2(0.5f, 1f);
+            trackRect.anchorMax = new Vector2(0.5f, 1f);
+            trackRect.pivot = new Vector2(0f, 1f);
+            trackRect.anchoredPosition = new Vector2(-500f, 0f);
+            trackRect.sizeDelta = new Vector2(1000f, 16f);
+
+            GameObject travelled = CreateChild(track.transform, "Travelled");
+            Image travelledImage = EnsureImage(travelled, new Color(0.85f, 0.72f, 0.35f, 0.9f));
+            Stretch(travelled.GetComponent<RectTransform>());
+            MakeHorizontalFill(travelledImage);
+
+            // Le repère est fils de la piste et ancré à sa gauche : sa position se lit alors en
+            // points depuis le départ, ce qui est exactement ce que la part parcourue donne.
+            GameObject marker = CreateChild(track.transform, "Cart");
+            EnsureImage(marker, new Color(1f, 0.95f, 0.8f, 1f));
+
+            RectTransform markerRect = marker.GetComponent<RectTransform>();
+            markerRect.anchorMin = new Vector2(0f, 0.5f);
+            markerRect.anchorMax = new Vector2(0f, 0.5f);
+            markerRect.pivot = new Vector2(0.5f, 0.5f);
+            markerRect.anchoredPosition = Vector2.zero;
+            markerRect.sizeDelta = new Vector2(18f, 26f);
+
+            TMP_Text wave = CreateAnchoredLabel(root.transform, "Wave", string.Empty, 20, new Vector2(0f, -22f), new Vector2(1000f, 26f));
+
+            ConvoyHud hud = EnsureComponent<ConvoyHud>(root);
+            EditorSerialization.SetReference(hud, "_level", level);
+            EditorSerialization.SetReference(hud, "_track", trackRect);
+            EditorSerialization.SetReference(hud, "_marker", markerRect);
+            EditorSerialization.SetReference(hud, "_travelled", travelledImage);
+            EditorSerialization.SetReference(hud, "_waveLabel", wave);
+        }
+
+        /// <summary>
+        /// Suspend la jauge de structure au-dessus de la charrette, comme la barre d'une pièce
+        /// d'échecs au-dessus d'elle : on la lit en regardant ce qu'on défend.
+        /// </summary>
+        public static void BuildConvoyCartBar(ConvoyCart cart)
+        {
+            GameObject root = CreateChild(cart.transform, "StructureBar");
+
+            Canvas canvas = EnsureComponent<Canvas>(root);
+            canvas.renderMode = RenderMode.WorldSpace;
+
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(260f, 30f);
+
+            // La charrette est un cube étiré : la hauteur est donnée en repère local, sans quoi la
+            // jauge s'enfoncerait dedans ou flotterait trois mètres au-dessus.
+            rect.localPosition = new Vector3(0f, 1.6f, 0f);
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = new Vector3(0.01f / cart.transform.localScale.x, 0.01f / cart.transform.localScale.y, 0.01f);
+
+            GameObject track = CreateChild(root.transform, "Track");
+            EnsureImage(track, new Color(0f, 0f, 0f, 0.65f));
+            Stretch(track.GetComponent<RectTransform>());
+
+            GameObject fill = CreateChild(track.transform, "Fill");
+            Image fillImage = EnsureImage(fill, new Color(0.55f, 0.75f, 0.45f, 0.95f));
+            Stretch(fill.GetComponent<RectTransform>());
+            MakeHorizontalFill(fillImage);
+
+            ConvoyCartHud hud = EnsureComponent<ConvoyCartHud>(root);
+            EditorSerialization.SetReference(hud, "_cart", cart);
+            EditorSerialization.SetReference(hud, "_fill", fillImage);
         }
 
         /// <summary>
