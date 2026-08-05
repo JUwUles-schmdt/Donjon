@@ -16,6 +16,11 @@ namespace Donjon.Gameplay.Levels.Alien
     /// terrain, retire à l'équipe le droit de riposter, et lui rend un adversaire qu'elle croyait
     /// connaître dans un décor où rien de ce qu'elle avait appris ne sert.
     ///
+    /// Les trois temps ont chacun leur lieu, et ces lieux se suivent : l'équipe part d'une
+    /// antichambre où elle choisit son arme, entre dans la première salle où l'alien l'attend, le
+    /// poursuit dans le dédale quand il s'y réfugie, et le retrouve dans la salle du fond. Rien
+    /// n'est téléporté : le niveau se traverse.
+    ///
     /// Les points de vie ne sont pas rendus entre les temps : c'est un seul combat en trois lieux,
     /// et non trois combats à la suite.
     /// </summary>
@@ -39,7 +44,10 @@ namespace Donjon.Gameplay.Levels.Alien
         [Tooltip("Part de vie restante en dessous de laquelle la chasse s'ouvre.")]
         [SerializeField, Range(0.1f, 0.95f)] private float _huntStartsAtRatio = 0.6f;
 
-        [Tooltip("Le centre de l'arène, où l'équipe se bat aux premier et dernier temps.")]
+        [Tooltip("La cloison qui ferme le dédale, retirée quand l'alien s'y réfugie.")]
+        [SerializeField] private GameObject _mazeDoor;
+
+        [Tooltip("Le centre de la salle du fond, où se joue le dernier temps.")]
         [SerializeField] private Transform _arena;
 
         private Phase _phase = Phase.Combat;
@@ -100,11 +108,16 @@ namespace Donjon.Gameplay.Levels.Alien
         }
 
         /// <summary>
-        /// Ouvre la chasse : un dédale neuf, l'équipe à son entrée, l'alien au fond et intouchable.
+        /// Ouvre la chasse : l'alien se réfugie dans un dédale qui vient d'être creusé, et la
+        /// cloison qui le fermait s'ouvre derrière lui.
         ///
-        /// Intouchable pour la durée de la phase seulement. C'est ce qui fait la différence entre
-        /// fuir et combattre en reculant — sans quoi le premier couloir un peu large redeviendrait
-        /// une arène, et la chasse n'aurait servi qu'à déplacer le combat.
+        /// L'équipe n'est pas transportée : elle le suit à pied, par où il est passé. Un niveau qui
+        /// téléporte ses joueurs d'une salle à l'autre leur retire ce qu'ils viennent de faire —
+        /// ici, la décision de le poursuivre reste la leur, et le seuil du dédale se franchit.
+        ///
+        /// Il y est intouchable, et pour la durée de cette phase seulement. C'est ce qui fait la
+        /// différence entre fuir et combattre en reculant : sans cela, le premier couloir un peu
+        /// large redeviendrait une arène, et la chasse n'aurait servi qu'à déplacer le combat.
         /// </summary>
         private void BeginHunt()
         {
@@ -120,27 +133,31 @@ namespace Donjon.Gameplay.Levels.Alien
             _phase = Phase.Chasse;
             _maze.Generate(Random.Range(int.MinValue, int.MaxValue));
 
-            MovePlayersTo(_maze.EntrancePosition);
             _alien.transform.position = _maze.HunterStart;
             _alien.SetInvulnerable(true);
             _pattern?.SetHunting(true);
+
+            // La cloison s'efface : c'est le seul signe qui dise où il est parti.
+            _mazeDoor?.SetActive(false);
         }
 
-        /// <summary>Referme la chasse et ramène tout le monde dans l'arène pour le dernier temps.</summary>
+        /// <summary>
+        /// Referme la chasse : l'alien gagne la salle du fond et s'y retourne, de nouveau atteignable.
+        ///
+        /// Le dédale reste debout. L'effacer maintenant laisserait sans sol ceux qui y sont encore,
+        /// et il n'est pas dit que toute l'équipe soit sortie en même temps que le premier.
+        /// </summary>
         private void BeginFinal()
         {
             _phase = Phase.Final;
 
             Vector3 arena = _arena != null ? _arena.position : Vector3.zero;
-            MovePlayersTo(arena);
 
-            // L'alien revient à distance et non au milieu de l'équipe : réapparaître au contact
-            // lui offrirait une frappe que personne n'a eu l'occasion d'éviter.
-            _alien.transform.position = arena + Vector3.forward * 10f;
+            // Il attend au fond de la salle et non sur son seuil : réapparaître au contact de qui
+            // en sort lui offrirait une frappe que personne n'a eu l'occasion d'éviter.
+            _alien.transform.position = arena + Vector3.forward * 12f + Vector3.up * 1.5f;
             _alien.SetInvulnerable(false);
             _pattern?.SetHunting(false);
-
-            _maze.Clear();
         }
 
         private bool AnyPlayerAtExit()
@@ -159,29 +176,6 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             return false;
-        }
-
-        /// <summary>
-        /// Déplace l'équipe d'un lieu à l'autre, en éventail : posés au même point, les avatars
-        /// naîtraient l'un dans l'autre et la physique les enverrait au loin.
-        /// </summary>
-        private static void MovePlayersTo(Vector3 destination)
-        {
-            int index = 0;
-
-            foreach (PlayerHealth player in PlayerHealth.ActivePlayers)
-            {
-                if (player == null)
-                {
-                    continue;
-                }
-
-                float angle = index * 90f * Mathf.Deg2Rad;
-                Vector3 spread = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (index == 0 ? 0f : 1.4f);
-
-                player.transform.position = destination + spread + Vector3.up * 1.2f;
-                index++;
-            }
         }
 
         private void OnAlienDefeated(AdaptiveAlien alien)

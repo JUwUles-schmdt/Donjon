@@ -91,8 +91,6 @@ namespace Donjon.UI
                     return "IL RECULE — dégagez sa ligne";
                 case AlienBossPattern.Action.Ruee:
                     return "RUÉE";
-                case AlienBossPattern.Action.Repos:
-                    return "À DÉCOUVERT — frappez";
                 default:
                     return string.Empty;
             }

@@ -139,15 +139,27 @@ namespace Donjon.UI
             bool libre = launcher == null || launcher.Status == NetworkStatus.Hors
                 || launcher.Status == NetworkStatus.Echec;
 
+            // Et jamais sans pseudo : en ligne, c'est le seul moyen qu'ont les autres de savoir
+            // qui vient d'arriver et qui est en train de se faire encercler. Le solo, lui, reste
+            // ouvert — personne n'a besoin d'un nom pour jouer seul.
+            bool nomme = PlayerIdentity.HasName;
+
             if (_hostButton != null)
             {
-                _hostButton.interactable = libre;
+                _hostButton.interactable = libre && nomme;
             }
 
             if (_joinButton != null)
             {
-                _joinButton.interactable = libre && _codeField != null
+                _joinButton.interactable = libre && nomme && _codeField != null
                     && !string.IsNullOrWhiteSpace(_codeField.text);
+            }
+
+            // Dit pourquoi les deux boutons sont éteints : sans cela, l'écran se contenterait de
+            // refuser, et l'on chercherait la panne du côté du réseau.
+            if (!nomme && _statusLabel != null && string.IsNullOrEmpty(_statusLabel.text))
+            {
+                _statusLabel.text = "Choisis un pseudo au menu principal pour jouer en ligne.";
             }
 
             if (_codeField != null)

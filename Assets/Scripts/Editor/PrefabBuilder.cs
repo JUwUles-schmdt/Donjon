@@ -74,6 +74,10 @@ namespace Donjon.Editor
             // coéquipier. Elle suit l'inclinaison du regard par le calcul, dans WeaponAnimator.
             Transform weaponAnchor = CreateChild(root.transform, "WeaponAnchor", new Vector3(0.3f, 0.35f, 0.5f));
 
+            // Au-dessus de la tête : la capsule mesure deux unités, son sommet est donc à une du
+            // centre, et l'étiquette se pose un peu plus haut encore pour ne pas s'y encastrer.
+            UiBuilder.BuildPlayerNameplate(root.transform, 1.35f);
+
             root.AddComponent<PlayerHealth>();
             PlayerMovement movement = root.AddComponent<PlayerMovement>();
             PlayerWeapon weapon = root.AddComponent<PlayerWeapon>();

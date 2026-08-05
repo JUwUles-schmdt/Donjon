@@ -162,6 +162,18 @@ namespace Donjon.Editor
 
         private static void BuildCaveBlock(Transform parent, string name, Vector3 position, Vector3 scale)
         {
+            BuildBlock(parent, name, position, scale, "CaveWall", Palette.CaveWall);
+        }
+
+        /// <summary>
+        /// Pose un bloc de décor : un cube peint, réemployé s'il existe déjà.
+        ///
+        /// Laissé hors de la couche du sol, comme les murs des salles d'échecs : la sphère sous les
+        /// pieds les rencontrerait dès qu'on se colle à eux, et l'on sauterait indéfiniment le long
+        /// d'un mur.
+        /// </summary>
+        private static GameObject BuildBlock(Transform parent, string name, Vector3 position, Vector3 scale, string role, Color color)
+        {
             Transform existing = parent.Find(name);
             GameObject block;
 
@@ -178,11 +190,12 @@ namespace Donjon.Editor
 
             block.transform.position = position;
             block.transform.localScale = scale;
-            MaterialBuilder.Paint(block, "CaveWall", Palette.CaveWall);
+            MaterialBuilder.Paint(block, role, color);
 
-            // Laissés hors de la couche du sol, comme les murs des salles d'échecs : la sphère
-            // sous les pieds les rencontrerait dès qu'on se colle à eux, et l'on sauterait
-            // indéfiniment le long d'un mur.
+            // Une cloison retirée par un montage antérieur doit revenir : c'est la fuite de l'alien
+            // qui l'ouvre, en jeu, et la scène part toujours close.
+            block.SetActive(true);
+            return block;
         }
 
         /// <summary>Une torche : une source de lumière chaude, sans support à modéliser.</summary>
@@ -856,12 +869,61 @@ namespace Donjon.Editor
         }
 
         /// <summary>Chasse à l'alien : une seule cible, qui s'endurcit contre l'arme qui la frappe.</summary>
+        // --- Le parcours du niveau alien, d'une salle à l'autre le long de l'axe z ---
+
+        /// <summary>Demi-côté de l'antichambre, où l'équipe apparaît et s'arme.</summary>
+        private const float AlienLobbyHalf = 9f;
+
+        /// <summary>Demi-côté des deux grandes salles.</summary>
+        private const float AlienArenaHalf = 22f;
+
+        /// <summary>
+        /// Hauteur sous plafond. Au-dessus du bond de l'alien, qui s'élève de six unités depuis un
+        /// corps déjà haut d'une et demie : un plafond plus bas le ferait passer au travers.
+        /// </summary>
+        private const float AlienWallHeight = 9f;
+
+        /// <summary>Largeur des ouvertures entre deux lieux. Assez large pour passer à quatre.</summary>
+        private const float AlienDoorWidth = 5f;
+
+        /// <summary>Z du mur qui sépare l'antichambre de la première salle.</summary>
+        private const float AlienLobbyFront = AlienLobbyHalf;
+
+        /// <summary>Z du mur d'entrée de la première salle.</summary>
+        private const float AlienArenaBack = 14f;
+
+        /// <summary>Z du mur du fond de la première salle, celui que la fuite ouvre.</summary>
+        private const float AlienArenaFront = AlienArenaBack + AlienArenaHalf * 2f;
+
+        /// <summary>Z du bord sud du dédale.</summary>
+        private const float AlienMazeBack = AlienArenaFront + 4f;
+
+        /// <summary>Côté d'une case du dédale, et nombre de cases par côté.</summary>
+        private const float AlienMazeCell = 6f;
+
+        private const int AlienMazeSide = 7;
+
+        private const float AlienMazeFront = AlienMazeBack + AlienMazeCell * AlienMazeSide;
+
+        /// <summary>X de l'entrée du dédale : le centre de sa première case.</summary>
+        private const float AlienMazeEntranceX = -AlienMazeCell * AlienMazeSide * 0.5f + AlienMazeCell * 0.5f;
+
+        /// <summary>X de la sortie du dédale : le centre de sa dernière case, à l'opposé.</summary>
+        private const float AlienMazeExitX = -AlienMazeEntranceX;
+
+        /// <summary>Z du mur d'entrée de la salle du fond.</summary>
+        private const float AlienFinalBack = AlienMazeFront + 4f;
+
+        private const float AlienFinalCenter = AlienFinalBack + AlienArenaHalf;
+
         private static void BuildAlien()
         {
             GameObject root = EnsureRoot();
             AlienLevelController controller = EnsureComponent<AlienLevelController>(root);
 
-            GameObject go = EnsurePrimitive("Alien", PrimitiveType.Capsule, new Vector3(0f, 1.5f, 8f));
+            BuildAlienRooms(controller);
+
+            GameObject go = EnsurePrimitive("Alien", PrimitiveType.Capsule, new Vector3(0f, 1.5f, AlienArenaBack + AlienArenaHalf + 8f));
             go.transform.localScale = new Vector3(1.5f, 1.5f, 1.5f);
             MaterialBuilder.Paint(go, "Alien", Palette.Alien);
 
@@ -918,17 +980,150 @@ namespace Donjon.Editor
                 "_shockwave",
                 VfxBuilder.BuildShockwave(go.transform, -0.95f, 5.5f));
 
-            // La salle doit laisser de quoi reculer devant une ruée de vingt-six unités par
-            // seconde : dans l'arène par défaut, on la prend contre un bord.
-            StretchGround(Vector3.zero, new Vector3(6f, 1f, 6f));
-
             EditorSerialization.SetReference(controller, "_alien", alien);
             EditorSerialization.SetReference(controller, "_pattern", pattern);
-            EditorSerialization.SetReference(controller, "_arena", root.transform);
-            EditorSerialization.SetReference(controller, "_maze", BuildAlienMaze());
             EditorSerialization.SetFloat(controller, "_huntStartsAtRatio", 0.6f);
 
             UiBuilder.BuildAlienHud(alien, pattern);
+        }
+
+        /// <summary>
+        /// Le parcours : une antichambre, une première salle, le dédale, une salle du fond.
+        ///
+        /// Les quatre lieux se suivent en ligne et communiquent par des ouvertures percées dans
+        /// leurs murs. C'est ce qui permet au niveau de se traverser à pied : l'équipe entre où elle
+        /// veut bien entrer, et la seule chose que le contrôleur ait à faire au changement de temps
+        /// est de retirer la cloison du dédale.
+        ///
+        /// L'antichambre porte l'armurerie. Elle est là et pas ailleurs parce que c'est le seul
+        /// niveau où le choix de l'arme se paie : l'alien s'endurcit contre ce qui le frappe, et
+        /// s'être trompé d'arme se découvre trop tard pour retourner au hub.
+        /// </summary>
+        private static void BuildAlienRooms(AlienLevelController controller)
+        {
+            GameObject rooms = FindOrCreate("Rooms");
+            rooms.transform.position = Vector3.zero;
+
+            // Un sol unique sous les quatre lieux, débordant de trois mètres pour qu'aucune
+            // jointure ne laisse voir le vide. Le dédale n'en pose donc pas : deux planchers à la
+            // même hauteur se disputeraient chaque pixel.
+            float floorFrom = -AlienLobbyHalf - 3f;
+            float floorTo = AlienFinalBack + AlienArenaHalf * 2f + 3f;
+
+            // Le plan primitif mesure dix unités : son échelle vaut le dixième de la longueur voulue.
+            StretchGround(
+                new Vector3(0f, 0f, (floorFrom + floorTo) * 0.5f),
+                new Vector3(5.5f, 1f, (floorTo - floorFrom) * 0.1f));
+
+            BuildAlienLobby(rooms.transform);
+
+            // Première salle : ouverte sur l'antichambre, fermée au fond jusqu'à la fuite.
+            BuildAlienRoomWalls(rooms.transform, "Arena", AlienArenaBack, AlienArenaFront, AlienArenaHalf, 0f, AlienMazeEntranceX);
+
+            GameObject door = BuildBlock(
+                rooms.transform,
+                "MazeDoor",
+                new Vector3(AlienMazeEntranceX, AlienWallHeight * 0.5f, AlienArenaFront),
+                new Vector3(AlienDoorWidth, AlienWallHeight, 1f),
+                "AlienDoor",
+                Palette.AlienDoor);
+
+            // Couloirs : les quelques mètres entre deux lieux, murés de part et d'autre.
+            BuildAlienCorridor(rooms.transform, "CorridorLobby", 0f, AlienLobbyFront, AlienArenaBack);
+            BuildAlienCorridor(rooms.transform, "CorridorMaze", AlienMazeEntranceX, AlienArenaFront, AlienMazeBack);
+            BuildAlienCorridor(rooms.transform, "CorridorFinal", AlienMazeExitX, AlienMazeFront, AlienFinalBack);
+
+            // Salle du fond : ouverte sur la sortie du dédale, close au-delà.
+            BuildAlienRoomWalls(rooms.transform, "Final", AlienFinalBack, AlienFinalBack + AlienArenaHalf * 2f, AlienArenaHalf, AlienMazeExitX, float.NaN);
+
+            GameObject arena = FindOrCreate("FinalAnchor");
+            arena.transform.SetParent(rooms.transform, true);
+            arena.transform.position = new Vector3(0f, 0f, AlienFinalCenter);
+
+            EditorSerialization.SetReference(controller, "_arena", arena.transform);
+            EditorSerialization.SetReference(controller, "_mazeDoor", door);
+            EditorSerialization.SetReference(controller, "_maze", BuildAlienMaze(rooms.transform));
+        }
+
+        /// <summary>
+        /// L'antichambre : une petite salle close, un râtelier d'armes, et une ouverture au fond.
+        /// Petite à dessein — on doit y voir tout de suite qu'il n'y a qu'une chose à y faire.
+        /// </summary>
+        private static void BuildAlienLobby(Transform parent)
+        {
+            BuildAlienRoomWalls(parent, "Lobby", -AlienLobbyHalf, AlienLobbyFront, AlienLobbyHalf, float.NaN, 0f);
+
+            // Le râtelier contre le mur de gauche, à l'écart du point d'apparition : posé dessus,
+            // il ouvrirait son panneau à l'instant où l'équipe arrive.
+            SceneBuilder.BuildStation(
+                "AlienArmoryRack",
+                new Vector3(-5f, 1f, -2f),
+                new Vector3(0.5f, 2f, 4f),
+                UiBuilder.BuildLevelArmory(),
+                Palette.ArmoryRack);
+        }
+
+        /// <summary>
+        /// Monte les quatre murs d'une salle rectangulaire, avec au plus une ouverture dans le mur
+        /// d'entrée et une dans celui du fond. Une ouverture demandée à <c>NaN</c> n'en perce
+        /// aucune : c'est ainsi que se ferment les deux bouts du parcours.
+        /// </summary>
+        private static void BuildAlienRoomWalls(Transform parent, string name, float backZ, float frontZ, float half, float backGapX, float frontGapX)
+        {
+            float centerZ = (backZ + frontZ) * 0.5f;
+            float length = frontZ - backZ;
+            float wallY = AlienWallHeight * 0.5f;
+
+            BuildBlock(parent, $"{name}WallLeft", new Vector3(-half, wallY, centerZ), new Vector3(1f, AlienWallHeight, length), "AlienWall", Palette.AlienWall);
+            BuildBlock(parent, $"{name}WallRight", new Vector3(half, wallY, centerZ), new Vector3(1f, AlienWallHeight, length), "AlienWall", Palette.AlienWall);
+            BuildBlock(parent, $"{name}Ceiling", new Vector3(0f, AlienWallHeight, centerZ), new Vector3(half * 2f, 0.6f, length), "AlienWall", Palette.AlienWall);
+
+            BuildAlienPiercedWall(parent, $"{name}WallBack", backZ, half, backGapX);
+            BuildAlienPiercedWall(parent, $"{name}WallFront", frontZ, half, frontGapX);
+        }
+
+        /// <summary>
+        /// Un mur percé d'une ouverture, monté en deux jambages. En deux morceaux plutôt qu'en un
+        /// mur troué : le montage n'a que des cubes, et un cube ne se perce pas.
+        /// </summary>
+        private static void BuildAlienPiercedWall(Transform parent, string name, float z, float half, float gapX)
+        {
+            float wallY = AlienWallHeight * 0.5f;
+
+            if (float.IsNaN(gapX))
+            {
+                BuildBlock(parent, name, new Vector3(0f, wallY, z), new Vector3(half * 2f, AlienWallHeight, 1f), "AlienWall", Palette.AlienWall);
+                return;
+            }
+
+            float leftEdge = gapX - AlienDoorWidth * 0.5f;
+            float rightEdge = gapX + AlienDoorWidth * 0.5f;
+
+            float leftWidth = leftEdge + half;
+            float rightWidth = half - rightEdge;
+
+            if (leftWidth > 0.1f)
+            {
+                BuildBlock(parent, $"{name}Left", new Vector3(-half + leftWidth * 0.5f, wallY, z), new Vector3(leftWidth, AlienWallHeight, 1f), "AlienWall", Palette.AlienWall);
+            }
+
+            if (rightWidth > 0.1f)
+            {
+                BuildBlock(parent, $"{name}Right", new Vector3(rightEdge + rightWidth * 0.5f, wallY, z), new Vector3(rightWidth, AlienWallHeight, 1f), "AlienWall", Palette.AlienWall);
+            }
+        }
+
+        /// <summary>Le boyau entre deux lieux : deux parois et un plafond, sur quelques mètres.</summary>
+        private static void BuildAlienCorridor(Transform parent, string name, float x, float fromZ, float toZ)
+        {
+            float centerZ = (fromZ + toZ) * 0.5f;
+            float length = toZ - fromZ;
+            float wallY = AlienWallHeight * 0.5f;
+            float side = AlienDoorWidth * 0.5f + 0.5f;
+
+            BuildBlock(parent, $"{name}Left", new Vector3(x - side, wallY, centerZ), new Vector3(1f, AlienWallHeight, length), "AlienWall", Palette.AlienWall);
+            BuildBlock(parent, $"{name}Right", new Vector3(x + side, wallY, centerZ), new Vector3(1f, AlienWallHeight, length), "AlienWall", Palette.AlienWall);
+            BuildBlock(parent, $"{name}Ceiling", new Vector3(x, AlienWallHeight, centerZ), new Vector3(AlienDoorWidth + 2f, 0.6f, length), "AlienWall", Palette.AlienWall);
         }
 
         /// <summary>
@@ -942,17 +1137,25 @@ namespace Donjon.Editor
         /// d'une bascule, et un dédale creusé autour du point de combat enfermerait les joueurs qui
         /// s'y trouvent encore.
         /// </summary>
-        private static AlienMaze BuildAlienMaze()
+        private static AlienMaze BuildAlienMaze(Transform parent)
         {
             GameObject maze = FindOrCreate("AlienMaze");
-            maze.transform.position = new Vector3(120f, 0f, -20f);
+            maze.transform.SetParent(parent, true);
+
+            // Posé par son coin, entre la première salle et celle du fond : son entrée tombe alors
+            // en face du couloir qui l'y amène, et sa sortie en face de celui qui en repart.
+            maze.transform.position = new Vector3(-AlienMazeCell * AlienMazeSide * 0.5f, 0f, AlienMazeBack);
             maze.transform.rotation = Quaternion.identity;
 
             AlienMaze component = EnsureComponent<AlienMaze>(maze);
-            EditorSerialization.SetInt(component, "_columns", 7);
-            EditorSerialization.SetInt(component, "_rows", 7);
-            EditorSerialization.SetFloat(component, "_cellSize", 6f);
-            EditorSerialization.SetFloat(component, "_wallHeight", 5f);
+            EditorSerialization.SetInt(component, "_columns", AlienMazeSide);
+            EditorSerialization.SetInt(component, "_rows", AlienMazeSide);
+            EditorSerialization.SetFloat(component, "_cellSize", AlienMazeCell);
+            EditorSerialization.SetFloat(component, "_wallHeight", AlienWallHeight);
+
+            // Le sol du niveau passe déjà sous le dédale : un second plancher à la même hauteur
+            // ferait scintiller chaque pas.
+            EditorSerialization.SetBool(component, "_buildFloor", false);
             EditorSerialization.SetFloat(component, "_wallThickness", 0.6f);
             EditorSerialization.SetFloat(component, "_exitReach", 3f);
 

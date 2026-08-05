@@ -17,8 +17,10 @@ namespace Donjon.Gameplay.Levels.Alien
     /// fait la différence entre un boss qu'on affronte et un obstacle qu'on contourne — sans cela,
     /// la meilleure façon de jouer serait de rester loin et d'attendre.
     ///
-    /// Chaque capacité laisse une ouverture après coup, pendant laquelle il reste immobile et à
-    /// découvert : c'est là qu'on frappe, et c'est ce qui fait qu'esquiver rapporte quelque chose.
+    /// Il ne s'arrête pas entre deux coups : sa capacité passée, il reprend sa traque sur-le-champ.
+    /// L'ouverture qu'il laissait autrefois désignait le moment de frapper ; ce moment se trouve
+    /// désormais dans le délai de réemploi de ses capacités, qu'on apprend en le combattant plutôt
+    /// qu'en lisant qu'il est à découvert.
     /// </summary>
     [RequireComponent(typeof(AdaptiveAlien))]
     public class AlienBossPattern : MonoBehaviour
@@ -35,8 +37,7 @@ namespace Donjon.Gameplay.Levels.Alien
             AnnonceRuee,
             Recul,
             Suspens,
-            Ruee,
-            Repos
+            Ruee
         }
 
         [Header("Déplacement")]
@@ -82,10 +83,6 @@ namespace Donjon.Gameplay.Levels.Alien
         [SerializeField] private float _rushDamage = 34f;
         [SerializeField] private float _rushContactRadius = 2.5f;
         [SerializeField] private float _secondsBetweenRushes = 11f;
-
-        [Header("Ouverture")]
-        [Tooltip("Temps d'immobilité après une capacité : l'occasion de le frapper.")]
-        [SerializeField] private float _recoverySeconds = 1.2f;
 
         [Header("Chasse")]
         [Tooltip("Allure dans le dédale, où il ne fait que poursuivre.")]
@@ -134,9 +131,6 @@ namespace Donjon.Gameplay.Levels.Alien
                     case Action.Piquee:
                     case Action.Ruee:
                         return EnemyStance.Coup;
-
-                    case Action.Repos:
-                        return EnemyStance.Repos;
 
                     default:
                         return EnemyStance.Traque;
@@ -232,9 +226,6 @@ namespace Donjon.Gameplay.Levels.Alien
                     Ruer();
                     break;
 
-                case Action.Repos:
-                    Recuperer();
-                    break;
             }
 
             // L'annonce se fait ici, une fois, plutôt qu'à chaque changement d'état : c'était
@@ -314,7 +305,7 @@ namespace Donjon.Gameplay.Levels.Alien
             PlayerHealth touche = FindPlayerWithin(_meleeRange);
             touche?.TakeDamage(new DamageInfo(_meleeDamage, gameObject, false));
 
-            Begin(Action.Repos, _recoverySeconds);
+            Begin(Action.Traque, 0f);
         }
 
         private void StartLeap()
@@ -371,7 +362,7 @@ namespace Donjon.Gameplay.Levels.Alien
 
             Ecraser();
             _nextLeapTime = Time.time + _secondsBetweenLeaps;
-            Begin(Action.Repos, _recoverySeconds);
+            Begin(Action.Traque, 0f);
         }
 
         /// <summary>
@@ -459,19 +450,7 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             _nextRushTime = Time.time + _secondsBetweenRushes;
-            Begin(Action.Repos, _recoverySeconds);
-        }
-
-        /// <summary>
-        /// L'immobilité qui suit chaque capacité. Elle n'est pas un temps perdu : c'est l'ouverture
-        /// que l'équipe attendait, et ce qui fait qu'esquiver un coup rapporte quelque chose.
-        /// </summary>
-        private void Recuperer()
-        {
-            if (Time.time >= _actionEndsAt)
-            {
-                Begin(Action.Traque, 0f);
-            }
+            Begin(Action.Traque, 0f);
         }
 
         private void Begin(Action action, float duration)

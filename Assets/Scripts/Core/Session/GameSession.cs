@@ -134,7 +134,13 @@ namespace Donjon.Core.Session
 
             int number = _nextPlayerNumber;
 
-            if (!TryAddPlayer($"p{number}", $"Joueur {number}", out player))
+            // Le premier joueur posé est celui de cette machine : il porte le pseudo saisi au menu,
+            // et « Joueur 1 » ne lui sert que s'il n'en a pas choisi.
+            string displayName = _players.Count == 0
+                ? PlayerIdentity.NameOr($"Joueur {number}")
+                : $"Joueur {number}";
+
+            if (!TryAddPlayer($"p{number}", displayName, out player))
             {
                 return false;
             }
@@ -371,7 +377,13 @@ namespace Donjon.Core.Session
             for (int i = 0; i < _players.Count; i++)
             {
                 _players[i].IsHost = i == _players.Count - 1;
-                _players[i].DisplayName = $"Joueur {i + 1}";
+
+                // TODO(Fusion) : le pseudo des autres machines devra voyager sur le réseau, comme
+                // une propriété de joueur. En attendant, chacun voit son propre nom et des numéros
+                // pour les autres — ce qui est déjà mieux que des numéros pour tout le monde.
+                _players[i].DisplayName = _players[i] == _localPlayer
+                    ? PlayerIdentity.NameOr($"Joueur {i + 1}")
+                    : $"Joueur {i + 1}";
             }
         }
 

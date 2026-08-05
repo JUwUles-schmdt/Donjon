@@ -7,9 +7,9 @@ namespace Donjon.Gameplay.Combat
     ///
     /// Un seul composant pour toute la ménagerie, parce qu'une annonce ne vaut que si elle se lit
     /// partout pareil. L'orange qui bat veut dire « il prépare » chez la pièce d'échecs comme chez
-    /// l'alien ; le bleu pâle veut dire « il est à découvert » dans les quatre niveaux. Trois
-    /// implémentations séparées auraient dérivé au premier réglage, et l'équipe aurait dû
-    /// réapprendre à lire chaque ennemi.
+    /// l'alien, et le rouge « le coup part » dans les quatre niveaux. Trois implémentations
+    /// séparées auraient dérivé au premier réglage, et l'équipe aurait dû réapprendre à lire chaque
+    /// ennemi.
     ///
     /// L'annonce bat au lieu de rester fixe : une teinte immobile se confond avec la couleur propre
     /// de l'ennemi pour qui le voit du coin de l'œil, et c'est précisément à celui-là qu'elle est
@@ -23,9 +23,6 @@ namespace Donjon.Gameplay.Combat
 
         [Tooltip("Le coup part.")]
         [SerializeField] private Color _strikeColor = new Color(1f, 0.16f, 0.12f);
-
-        [Tooltip("Il est à découvert : c'est là qu'on frappe.")]
-        [SerializeField] private Color _openingColor = new Color(0.5f, 0.85f, 1f);
 
         [Tooltip("Battements par seconde de l'annonce.")]
         [SerializeField] private float _pulsesPerSecond = 4f;
@@ -92,9 +89,6 @@ namespace Donjon.Gameplay.Combat
 
                 case EnemyStance.Coup:
                     return _strikeColor;
-
-                case EnemyStance.Repos:
-                    return _openingColor;
 
                 default:
                     return _restingColor;

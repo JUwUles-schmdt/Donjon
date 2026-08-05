@@ -102,5 +102,11 @@ namespace Donjon.Editor
 
         // --- Alien ---
         public static readonly Color Alien = new Color(0.35f, 0.8f, 0.35f);
+
+        /// <summary>La paroi du vaisseau : froide et sourde, pour que l'alien s'y détache.</summary>
+        public static readonly Color AlienWall = new Color(0.19f, 0.21f, 0.24f);
+
+        /// <summary>La cloison du dédale, qui tranche sur le mur : c'est par là qu'il fuira.</summary>
+        public static readonly Color AlienDoor = new Color(0.55f, 0.42f, 0.18f);
     }
 }

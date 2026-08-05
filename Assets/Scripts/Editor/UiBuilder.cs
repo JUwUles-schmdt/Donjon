@@ -3,6 +3,7 @@ using Donjon.Core.Net;
 using Donjon.Core.Session;
 using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
+using Donjon.Gameplay.Player;
 using Donjon.UI;
 using TMPro;
 using UnityEngine;
@@ -41,6 +42,14 @@ namespace Donjon.Editor
             CreateLabel(panel.transform, "Title", "DONJON", 64);
             CreateLabel(panel.transform, "Subtitle", "Coopération à quatre", BodySize);
 
+            // Le pseudo se saisit ici, avant tout le reste : c'est la première chose qu'on voit en
+            // ouvrant le jeu, et la seule qui doive être faite avant de pouvoir jouer à plusieurs.
+            CreateLabel(panel.transform, "NameCaption", "Pseudo", BodySize);
+            TMP_InputField nameField = CreateInputField(panel.transform, "NameField", "ton pseudo");
+            nameField.characterLimit = PlayerIdentity.MaxLength;
+
+            TMP_Text nameHint = CreateLabel(panel.transform, "NameHint", string.Empty, 16);
+
             Button play = CreateButton(panel.transform, "Play", "Jouer");
             Button quit = CreateButton(panel.transform, "Quit", "Quitter");
             TMP_Text version = CreateLabel(panel.transform, "Version", string.Empty, 16);
@@ -49,6 +58,8 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(screen, "_playButton", play);
             EditorSerialization.SetReference(screen, "_quitButton", quit);
             EditorSerialization.SetReference(screen, "_versionLabel", version);
+            EditorSerialization.SetReference(screen, "_nameField", nameField);
+            EditorSerialization.SetReference(screen, "_nameHint", nameHint);
             EditorSerialization.SetString(screen, "_sessionSceneName", sessionSceneName);
         }
 
@@ -275,6 +286,52 @@ namespace Donjon.Editor
             rect.anchoredPosition = position;
             rect.sizeDelta = bounds;
             return label;
+        }
+
+        /// <summary>
+        /// Monte une armurerie hors du hub, pour un niveau qui laisse choisir son arme à l'entrée.
+        ///
+        /// Le même panneau que celui du hub, sur son propre canevas : deux armureries dans deux
+        /// scènes différentes ne se voient jamais, et les monter séparément évite au hub d'exporter
+        /// la sienne à qui n'en veut qu'une copie.
+        /// </summary>
+        public static HubStation BuildLevelArmory()
+        {
+            GameObject canvas = EnsureCanvas("LevelArmoryCanvas");
+            EnsureEventSystem();
+
+            GameObject prompt = BuildPrompt(canvas.transform, "ArmoryPrompt", "E — Armurerie");
+            ArmoryPanel armory = BuildArmory(canvas.transform);
+
+            return new HubStation(armory, prompt);
+        }
+
+        /// <summary>
+        /// Suspend le pseudo au-dessus d'un avatar.
+        ///
+        /// Fils de l'avatar et en espace monde : l'étiquette voyage avec celui qu'elle nomme, et
+        /// posée sur le canevas d'écran elle aurait été la même pour les quatre.
+        /// </summary>
+        public static void BuildPlayerNameplate(Transform player, float height)
+        {
+            GameObject root = CreateChild(player, "Nameplate");
+
+            Canvas canvas = EnsureComponent<Canvas>(root);
+            canvas.renderMode = RenderMode.WorldSpace;
+
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(300f, 40f);
+            rect.localPosition = new Vector3(0f, height, 0f);
+            rect.localRotation = Quaternion.identity;
+
+            // Une unité d'interface pour cent d'échelle : l'étiquette fait ainsi trois unités de
+            // large, à la mesure d'un personnage et non de l'écran.
+            rect.localScale = Vector3.one * 0.01f;
+
+            TMP_Text label = CreateAnchoredLabel(root.transform, "Name", string.Empty, 28, Vector2.zero, new Vector2(300f, 40f));
+
+            PlayerNameplate nameplate = EnsureComponent<PlayerNameplate>(root);
+            EditorSerialization.SetReference(nameplate, "_label", label);
         }
 
         /// <summary>

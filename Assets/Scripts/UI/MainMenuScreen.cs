@@ -1,4 +1,5 @@
 using Donjon.Core.Net;
+using Donjon.Core.Session;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -18,6 +19,12 @@ namespace Donjon.UI
         [SerializeField] private Button _quitButton;
         [SerializeField] private TMP_Text _versionLabel;
         [SerializeField] private string _sessionSceneName = "Session";
+
+        [Header("Pseudo")]
+        [SerializeField] private TMP_InputField _nameField;
+
+        [Tooltip("Ce qui est dit quand le pseudo manque, sous le champ.")]
+        [SerializeField] private TMP_Text _nameHint;
 
         private void OnEnable()
         {
@@ -40,6 +47,17 @@ namespace Donjon.UI
             {
                 _versionLabel.text = $"v{Application.version}";
             }
+
+            if (_nameField != null)
+            {
+                // Le champ s'ouvre sur ce qui a été saisi la dernière fois : un pseudo se choisit
+                // une fois, pas à chaque lancement.
+                _nameField.characterLimit = PlayerIdentity.MaxLength;
+                _nameField.SetTextWithoutNotify(PlayerIdentity.Name);
+                _nameField.onValueChanged.AddListener(OnNameChanged);
+            }
+
+            RefreshNameHint();
         }
 
         private void OnDisable()
@@ -52,6 +70,32 @@ namespace Donjon.UI
             if (_quitButton != null)
             {
                 _quitButton.onClick.RemoveListener(OnQuitClicked);
+            }
+
+            if (_nameField != null)
+            {
+                _nameField.onValueChanged.RemoveListener(OnNameChanged);
+            }
+        }
+
+        /// <summary>
+        /// Retient le pseudo à mesure qu'il se tape. Enregistré à chaque frappe plutôt qu'à la
+        /// validation : il n'y a pas de bouton pour valider, et un pseudo saisi puis perdu parce
+        /// qu'on a cliqué ailleurs serait à retaper à chaque partie.
+        /// </summary>
+        private void OnNameChanged(string value)
+        {
+            PlayerIdentity.SetName(value);
+            RefreshNameHint();
+        }
+
+        private void RefreshNameHint()
+        {
+            if (_nameHint != null)
+            {
+                _nameHint.text = PlayerIdentity.HasName
+                    ? string.Empty
+                    : "Un pseudo est nécessaire pour jouer en ligne.";
             }
         }
 

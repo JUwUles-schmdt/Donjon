@@ -6,7 +6,11 @@ namespace Donjon.Gameplay.Combat
     ///
     /// Un vocabulaire commun aux quatre niveaux, et volontairement grossier. Chaque ennemi garde le
     /// détail de sa conduite pour lui — l'alien sait s'il bondit ou s'il rue, la pièce sait si elle
-    /// se dédouble ou si elle disparaît — mais tous ramènent leur état à ces cinq-là pour l'annoncer.
+    /// se dédouble ou si elle disparaît — mais tous ramènent leur état à ces quatre-là pour l'annoncer.
+    ///
+    /// Aucun n'annonce plus d'ouverture après son coup. Un ennemi qui se déclare à découvert dit à
+    /// l'équipe quand frapper, et lui retire du même coup la seule chose qu'elle avait à apprendre
+    /// de lui : quand il ne peut pas riposter. Cela se déduit de ses délais, cela ne s'affiche pas.
     /// C'est ce qui fait qu'une couleur veut dire la même chose d'un niveau à l'autre : sans ce
     /// palier commun, l'équipe devrait réapprendre à lire chaque ennemi qu'elle rencontre.
     /// </summary>
@@ -22,9 +26,6 @@ namespace Donjon.Gameplay.Combat
         Annonce = 2,
 
         /// <summary>Le coup part. Il est trop tard pour l'éviter, sauf à ne plus être là.</summary>
-        Coup = 3,
-
-        /// <summary>Le coup est passé et il reste ouvert. C'est là qu'on frappe.</summary>
-        Repos = 4
+        Coup = 3
     }
 }

@@ -215,7 +215,12 @@ namespace Donjon.Editor
         /// à la fois solide et déclencheur, et parce qu'un volume enfant hériterait de l'échelle du
         /// bloc, qui n'est pas uniforme.
         /// </summary>
-        private static void BuildStation(string name, Vector3 position, Vector3 scale, HubStation ui, Color color)
+        /// <summary>
+        /// Pose un point d'intérêt : un corps visible, une zone d'approche et le panneau qu'elle
+        /// ouvre. Publique parce qu'un niveau peut en vouloir un — l'antichambre de l'alien y pose
+        /// son armurerie, et rien ne justifierait d'en écrire une seconde version.
+        /// </summary>
+        public static void BuildStation(string name, Vector3 position, Vector3 scale, HubStation ui, Color color)
         {
             GameObject body = GameObject.Find(name);
 

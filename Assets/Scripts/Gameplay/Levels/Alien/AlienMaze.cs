@@ -31,6 +31,9 @@ namespace Donjon.Gameplay.Levels.Alien
         [SerializeField] private Material _wallMaterial;
         [SerializeField] private Material _floorMaterial;
 
+        [Tooltip("Pose un plancher sous le dédale. À décocher là où la scène en fournit déjà un.")]
+        [SerializeField] private bool _buildFloor = true;
+
         [Header("Sortie")]
         [Tooltip("Distance à laquelle la sortie est considérée atteinte.")]
         [SerializeField] private float _exitReach = 3f;
@@ -172,8 +175,19 @@ namespace Donjon.Gameplay.Levels.Alien
             _wallNorth[a.x, Mathf.Min(a.y, b.y)] = false;
         }
 
+        /// <summary>
+        /// Pose un plancher sous le dédale, quand la scène n'en a pas déjà un.
+        ///
+        /// Deux planchers exactement à la même hauteur se disputeraient chaque pixel de sol, et le
+        /// dédale scintillerait à chaque pas — mieux vaut n'en poser qu'un.
+        /// </summary>
         private void BuildFloor()
         {
+            if (!_buildFloor)
+            {
+                return;
+            }
+
             float width = _columns * _cellSize;
             float depth = _rows * _cellSize;
 
