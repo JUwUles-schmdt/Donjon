@@ -1,4 +1,5 @@
 using System;
+using Donjon.Gameplay.Combat;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Pirate
@@ -48,6 +49,15 @@ namespace Donjon.Gameplay.Levels.Pirate
             _ship = ship;
             _isFighting = true;
             gameObject.SetActive(true);
+
+            // Les points de vie suivent l'effectif, et ils le suivent ici : le gardien s'éveille
+            // une fois l'équipe arrivée, c'est-à-dire au seul moment où l'on sait combien elle est.
+            // Tout ce qui porte des points de vie sous lui compte — un kraken n'est que ses bras.
+            foreach (EnemyHealth health in GetComponentsInChildren<EnemyHealth>(true))
+            {
+                health.ApplyTeamScaling();
+            }
+
             OnFightBegan();
         }
 

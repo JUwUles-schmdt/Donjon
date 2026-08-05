@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Donjon.Core.Combat;
+using Donjon.Gameplay.Combat;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Alien
@@ -30,6 +31,7 @@ namespace Donjon.Gameplay.Levels.Alien
         private readonly Dictionary<DamageType, float> _resistances = new Dictionary<DamageType, float>();
         private HealthPool _health;
         private bool _isInvulnerable;
+        private bool _isScaled;
 
         /// <summary>Émis quand l'alien tombe.</summary>
         public event Action<AdaptiveAlien> Defeated;
@@ -63,6 +65,25 @@ namespace Donjon.Gameplay.Levels.Alien
         public float GetResistance(DamageType damageType)
         {
             return _resistances.TryGetValue(damageType, out float resistance) ? resistance : 0f;
+        }
+
+        /// <summary>
+        /// Majore ses points de vie selon l'effectif de l'équipe, une seule fois.
+        ///
+        /// Appelée au démarrage du niveau et non au réveil du composant : l'équipe n'est au complet
+        /// qu'une fois tout le monde chargé, et compter avant reviendrait à tailler le boss pour le
+        /// premier arrivé.
+        /// </summary>
+        public void ApplyTeamScaling()
+        {
+            if (_isScaled)
+            {
+                return;
+            }
+
+            _isScaled = true;
+            _maxHealth *= TeamScaling.HealthMultiplier;
+            _health = new HealthPool(_maxHealth);
         }
 
         /// <summary>

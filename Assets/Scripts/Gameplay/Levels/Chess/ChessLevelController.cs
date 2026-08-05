@@ -46,6 +46,11 @@ namespace Donjon.Gameplay.Levels.Chess
                 room.Seal();
             }
 
+            // Seul le garde de la dernière salle voit ses points de vie suivre l'effectif : c'est
+            // le boss du niveau, et le seul qu'on affronte sans que le nombre soit déjà sa défense.
+            // Fixé ici, au démarrage, parce que c'est le moment où l'équipe est au complet.
+            _rooms[_rooms.Count - 1]?.Piece?.ApplyTeamScaling();
+
             EnterNextRoom();
         }
 

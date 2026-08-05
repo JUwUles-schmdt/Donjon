@@ -25,6 +25,7 @@ namespace Donjon.Gameplay.Combat
 
         private HealthPool _health;
         private bool _isDefeated;
+        private bool _isScaled;
 
         /// <summary>Émis quand l'ennemi tombe, une seule fois.</summary>
         public event Action<EnemyHealth> Defeated;
@@ -49,6 +50,24 @@ namespace Donjon.Gameplay.Combat
         {
             _maxHealth = maxHealth;
             _health = new HealthPool(maxHealth);
+        }
+
+        /// <summary>
+        /// Majore les points de vie selon l'effectif de l'équipe. Réservée aux boss, et appelée au
+        /// moment où le combat s'ouvre : l'effectif n'est sûr qu'une fois tout le monde arrivé.
+        ///
+        /// Sans effet au deuxième appel : un boss dont le combat reprendrait après une interruption
+        /// verrait sinon ses points de vie majorés une fois de plus à chaque reprise.
+        /// </summary>
+        public void ApplyTeamScaling()
+        {
+            if (_isScaled)
+            {
+                return;
+            }
+
+            _isScaled = true;
+            SetMaxHealth(_maxHealth * TeamScaling.HealthMultiplier);
         }
 
         public void TakeDamage(DamageInfo damage)

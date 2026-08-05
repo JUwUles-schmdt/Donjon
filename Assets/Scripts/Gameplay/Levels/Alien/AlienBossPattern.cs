@@ -84,13 +84,9 @@ namespace Donjon.Gameplay.Levels.Alien
         [SerializeField] private float _rushContactRadius = 2.5f;
         [SerializeField] private float _secondsBetweenRushes = 11f;
 
-        [Header("Chasse")]
-        [Tooltip("Allure dans le dédale, où il ne fait que poursuivre.")]
-        [SerializeField] private float _huntSpeed = 4.6f;
-
         private AdaptiveAlien _alien;
         private EnemyTelegraph _telegraph;
-        private bool _isHunting;
+        private bool _isHiding;
 
         private Action _action = Action.Traque;
         private float _actionEndsAt;
@@ -139,20 +135,24 @@ namespace Donjon.Gameplay.Levels.Alien
         }
 
         /// <summary>
-        /// Bascule entre le combat et la chasse. Dans le dédale il ne garde que ses jambes et sa
-        /// frappe : un bond de six mètres de haut dans un couloir de six de large retomberait dans
-        /// un mur, et une ruée à vingt-six mètres par seconde traverserait la moitié du plan avant
-        /// qu'on ait pu s'écarter — deux capacités taillées pour une arène, pas pour un couloir.
+        /// Met l'alien en fuite, ou le remet au combat.
+        ///
+        /// En fuite, il ne fait plus rien : il ne poursuit pas, ne frappe pas, et attend là où il
+        /// s'est réfugié. Le dédale n'est pas une salle de combat — un adversaire qui y traquerait
+        /// l'équipe dans des couloirs de six mètres la prendrait de face sans qu'elle puisse
+        /// l'éviter ni le voir venir, et traverser deviendrait affaire de chance plutôt que
+        /// d'orientation. Ce qui est demandé là est de trouver la sortie, rien d'autre.
         /// </summary>
-        public void SetHunting(bool hunting)
+        public void SetHiding(bool hiding)
         {
-            _isHunting = hunting;
+            _isHiding = hiding;
             Begin(Action.Traque, 0f);
 
-            if (!hunting)
+            if (!hiding)
             {
                 // Les capacités reviennent armées : elles repartiraient sinon toutes ensemble à
                 // l'instant où le combat final s'ouvre.
+                _nextMeleeTime = Time.time + _secondsBetweenMelee;
                 _nextLeapTime = Time.time + _secondsBetweenLeaps;
                 _nextRushTime = Time.time + _secondsBetweenRushes;
             }
@@ -173,6 +173,13 @@ namespace Donjon.Gameplay.Levels.Alien
         {
             if (_alien == null || !_alien.IsAlive)
             {
+                return;
+            }
+
+            // Terré, il ne joue rien : ni traque, ni capacité en cours. Il attend d'être retrouvé.
+            if (_isHiding)
+            {
+                _telegraph?.SetStance(EnemyStance.Veille);
                 return;
             }
 
@@ -249,19 +256,6 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             float distance = FlatDistanceTo(cible.transform.position);
-
-            // Dans le dédale, il ne lui reste que la poursuite et la frappe.
-            if (_isHunting)
-            {
-                if (distance <= _meleeRange && Time.time >= _nextMeleeTime)
-                {
-                    Begin(Action.AnnonceFrappe, _meleeTelegraphSeconds);
-                    return;
-                }
-
-                Avancer(cible.transform.position, _huntSpeed);
-                return;
-            }
 
             if (Time.time >= _nextRushTime)
             {

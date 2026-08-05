@@ -253,6 +253,11 @@ namespace Donjon.Editor
             ShipController shipController = ship.GetComponent<ShipController>();
             GameObject boarderTemplate = BuildBoarderTemplate();
 
+            // La coque dit son état par sa couleur : c'est la seule jauge du niveau, et elle est
+            // sur ce qu'on regarde déjà.
+            ShipHullTint tint = EnsureComponent<ShipHullTint>(ship);
+            EditorSerialization.SetReference(tint, "_level", controller);
+
             BuildSkiffs(controller, ship.transform);
             BuildBoardingSkiffs(controller, shipController, boarderTemplate);
             BuildBosses(controller, boarderTemplate, finish.transform.position);
@@ -441,16 +446,29 @@ namespace Donjon.Editor
             return boarder;
         }
 
-        /// <summary>Les chaloupes, échelonnées le long de la route plutôt que massées au départ.</summary>
+        /// <summary>
+        /// Les chaloupes canonnières, échelonnées le long de la route plutôt que massées au départ.
+        ///
+        /// Elles arrivent d'abord seules, puis par deux et des deux bords à la fois : une équipe
+        /// qui n'a qu'un canon doit alors choisir laquelle traiter, et accepter d'encaisser l'autre.
+        /// C'est ce qui fait monter la traversée sans avoir à durcir une seule chaloupe.
+        /// </summary>
         private static void BuildSkiffs(PirateLevelController controller, Transform target)
         {
             Vector3[] posts =
             {
-                new Vector3(-22f, 1f, 55f),
-                new Vector3(24f, 1f, 100f),
-                new Vector3(-26f, 1f, 150f),
-                new Vector3(20f, 1f, 200f),
-                new Vector3(-18f, 1f, 240f)
+                new Vector3(-22f, 1f, 45f),
+                new Vector3(24f, 1f, 72f),
+                new Vector3(-26f, 1f, 96f),
+                new Vector3(26f, 1f, 118f),
+                new Vector3(-24f, 1f, 140f),
+                new Vector3(22f, 1f, 152f),
+                new Vector3(-20f, 1f, 176f),
+                new Vector3(25f, 1f, 190f),
+                new Vector3(-27f, 1f, 212f),
+                new Vector3(21f, 1f, 226f),
+                new Vector3(-18f, 1f, 244f),
+                new Vector3(23f, 1f, 250f)
             };
 
             for (int i = 0; i < posts.Length; i++)
@@ -971,7 +989,6 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(pattern, "_leapRiseSeconds", 0.75f);
             EditorSerialization.SetFloat(pattern, "_leapDiveSeconds", 0.45f);
             EditorSerialization.SetFloat(pattern, "_leapKnockback", 14f);
-            EditorSerialization.SetFloat(pattern, "_huntSpeed", 4.6f);
 
             // L'onde part du sol et non du milieu du corps : l'alien mesure une capsule et demie,
             // et son centre est à un mètre et demi au-dessus de ses pieds.

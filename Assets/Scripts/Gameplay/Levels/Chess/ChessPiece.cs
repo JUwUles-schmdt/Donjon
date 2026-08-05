@@ -86,6 +86,7 @@ namespace Donjon.Gameplay.Levels.Chess
 
         private HealthPool _health;
         private EnemyTelegraph _telegraph;
+        private bool _isScaled;
         private float _nextHitTime;
         private float _nextAbilityTime;
         private Action _action = Action.Traque;
@@ -154,6 +155,25 @@ namespace Donjon.Gameplay.Levels.Chess
 
                 return _health;
             }
+        }
+
+        /// <summary>
+        /// Majore ses points de vie selon l'effectif de l'équipe, une seule fois.
+        ///
+        /// Réservée au roi. Les cinq gardes qui le précèdent gardent leurs chiffres : elles se
+        /// dédoublent, se téléportent et chargent, et leur nombre est déjà ce qu'elles opposent à
+        /// une équipe fournie. Le roi, lui, est seul.
+        /// </summary>
+        public void ApplyTeamScaling()
+        {
+            if (_isScaled)
+            {
+                return;
+            }
+
+            _isScaled = true;
+            _maxHealth *= TeamScaling.HealthMultiplier;
+            _health = new HealthPool(_maxHealth);
         }
 
         /// <summary>

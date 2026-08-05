@@ -12,9 +12,9 @@ namespace Donjon.Gameplay.Levels.Alien
     ///
     /// Il se joue en trois temps, et non d'une traite. Un boss qu'on affronte dans une seule arène
     /// jusqu'à ce qu'il tombe se résume à la même minute rejouée jusqu'à ce que les chiffres
-    /// s'épuisent — long sans être plus dur. La chasse coupe ce combat en deux : elle change de
-    /// terrain, retire à l'équipe le droit de riposter, et lui rend un adversaire qu'elle croyait
-    /// connaître dans un décor où rien de ce qu'elle avait appris ne sert.
+    /// s'épuisent — long sans être plus dur. Le temps du milieu coupe ce combat en deux : l'alien
+    /// s'y dérobe, l'équipe doit le retrouver, et ce qu'elle a appris à esquiver ne lui sert plus
+    /// à rien pendant qu'elle cherche son chemin.
     ///
     /// Les trois temps ont chacun leur lieu, et ces lieux se suivent : l'équipe part d'une
     /// antichambre où elle choisit son arme, entre dans la première salle où l'alien l'attend, le
@@ -65,6 +65,11 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             _phase = Phase.Combat;
+
+            // Ses points de vie suivent l'effectif, et se fixent ici : le contrat commun ne démarre
+            // le niveau qu'une fois toute l'équipe arrivée, c'est donc le seul moment où l'on sait
+            // combien de lames l'attendent.
+            _alien.ApplyTeamScaling();
             _alien.Defeated += OnAlienDefeated;
         }
 
@@ -133,9 +138,11 @@ namespace Donjon.Gameplay.Levels.Alien
             _phase = Phase.Chasse;
             _maze.Generate(Random.Range(int.MinValue, int.MaxValue));
 
+            // Il se terre au fond du dédale, sans rien tenter. Ce n'est pas lui que cette phase
+            // oppose à l'équipe, c'est le plan : le croiser dans un couloir ne doit rien coûter.
             _alien.transform.position = _maze.HunterStart;
             _alien.SetInvulnerable(true);
-            _pattern?.SetHunting(true);
+            _pattern?.SetHiding(true);
 
             // La cloison s'efface : c'est le seul signe qui dise où il est parti.
             _mazeDoor?.SetActive(false);
@@ -157,7 +164,7 @@ namespace Donjon.Gameplay.Levels.Alien
             // en sort lui offrirait une frappe que personne n'a eu l'occasion d'éviter.
             _alien.transform.position = arena + Vector3.forward * 12f + Vector3.up * 1.5f;
             _alien.SetInvulnerable(false);
-            _pattern?.SetHunting(false);
+            _pattern?.SetHiding(false);
         }
 
         private bool AnyPlayerAtExit()
