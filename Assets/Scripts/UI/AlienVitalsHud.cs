@@ -7,20 +7,37 @@ using UnityEngine.UI;
 namespace Donjon.UI
 {
     /// <summary>
-    /// L'état de l'alien, en haut de l'écran : sa vie, et sous elle son adaptation.
+    /// L'état de l'alien, en haut de l'écran : sa vie, et sous elle ses trois adaptations.
     ///
-    /// Les deux jauges sont superposées parce qu'elles se lisent ensemble : voir la vie descendre
-    /// de moins en moins vite pendant que l'adaptation monte est ce qui fait comprendre, sans
-    /// aucun texte d'explication, qu'il faut changer de manière de frapper.
+    /// Les jauges sont superposées parce qu'elles se lisent ensemble : voir la vie descendre de
+    /// moins en moins vite pendant qu'une adaptation monte est ce qui fait comprendre, sans aucun
+    /// texte d'explication, qu'il faut changer de manière de frapper.
+    ///
+    /// Les trois natures sont montrées en permanence, et non la seule dont il vient d'encaisser un
+    /// coup. Une jauge unique qui change de sujet à chaque changement d'arme retombait à zéro dès
+    /// qu'on alternait, et donnait à croire que l'alien oubliait ce qu'il avait appris — alors
+    /// qu'il ne l'oublie jamais. Ce qu'on doit lire, c'est laquelle des trois est encore neuve.
     /// </summary>
     public class AlienVitalsHud : MonoBehaviour
     {
         [SerializeField] private AdaptiveAlien _alien;
         [SerializeField] private AlienBossPattern _pattern;
         [SerializeField] private Image _healthFill;
-        [SerializeField] private Image _adaptationFill;
-        [SerializeField] private TMP_Text _adaptationLabel;
         [SerializeField] private TMP_Text _actionLabel;
+
+        [Header("Adaptations")]
+        [SerializeField] private Image _slashFill;
+        [SerializeField] private TMP_Text _slashLabel;
+        [SerializeField] private Image _pierceFill;
+        [SerializeField] private TMP_Text _pierceLabel;
+        [SerializeField] private Image _bluntFill;
+        [SerializeField] private TMP_Text _bluntLabel;
+
+        [Header("Couleurs")]
+        [Tooltip("La nature dont il vient d'encaisser un coup, mise en avant.")]
+        [SerializeField] private Color _activeColor = new Color(1f, 0.85f, 0.4f);
+
+        [SerializeField] private Color _restingColor = new Color(0.75f, 0.78f, 0.82f);
 
         private void Update()
         {
@@ -43,23 +60,38 @@ namespace Donjon.UI
                 _healthFill.fillAmount = _alien.Health.Ratio;
             }
 
-            float resistance = _alien.GetResistance(_alien.LastDamageType);
-
-            if (_adaptationFill != null)
-            {
-                // Rapportée au plafond et non à 1 : une jauge qui s'arrêterait au tiers de sa
-                // course une fois l'adaptation maximale se lirait comme une jauge en panne.
-                _adaptationFill.fillAmount = _alien.MaxResistance <= 0f ? 0f : resistance / _alien.MaxResistance;
-            }
-
-            if (_adaptationLabel != null)
-            {
-                _adaptationLabel.text = $"Adaptation {Label(_alien.LastDamageType)} : {Mathf.RoundToInt(resistance * 100f)} %";
-            }
+            Show(DamageType.Tranchant, _slashFill, _slashLabel, "Tranchant");
+            Show(DamageType.Percant, _pierceFill, _pierceLabel, "Perçant");
+            Show(DamageType.Contondant, _bluntFill, _bluntLabel, "Contondant");
 
             if (_actionLabel != null)
             {
                 _actionLabel.text = ActionLabel();
+            }
+        }
+
+        /// <summary>
+        /// Remplit la jauge d'une nature de coup. Celle qui vient d'encaisser est mise en avant :
+        /// les trois se lisent d'un coup d'œil, mais on doit savoir laquelle on est en train de
+        /// faire monter.
+        /// </summary>
+        private void Show(DamageType type, Image fill, TMP_Text label, string caption)
+        {
+            float resistance = _alien.GetResistance(type);
+            bool isActive = _alien.LastDamageType == type;
+
+            if (fill != null)
+            {
+                // Rapportée au plafond et non à 1 : une jauge qui s'arrêterait aux trois cinquièmes
+                // de sa course une fois l'adaptation maximale se lirait comme une jauge en panne.
+                fill.fillAmount = _alien.MaxResistance <= 0f ? 0f : resistance / _alien.MaxResistance;
+                fill.color = isActive ? _activeColor : _restingColor;
+            }
+
+            if (label != null)
+            {
+                label.text = $"{caption} {Mathf.RoundToInt(resistance * 100f)} %";
+                label.color = isActive ? _activeColor : _restingColor;
             }
         }
 
@@ -93,19 +125,6 @@ namespace Donjon.UI
                     return "RUÉE";
                 default:
                     return string.Empty;
-            }
-        }
-
-        private static string Label(DamageType type)
-        {
-            switch (type)
-            {
-                case DamageType.Tranchant:
-                    return "au tranchant";
-                case DamageType.Percant:
-                    return "au perçant";
-                default:
-                    return "au contondant";
             }
         }
     }

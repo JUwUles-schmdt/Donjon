@@ -831,7 +831,6 @@ MonoBehaviour:
   _rushDamage: 34
   _rushContactRadius: 2.5
   _secondsBetweenRushes: 11
-  _huntSpeed: 4.6
 --- !u!114 &268164553
 MonoBehaviour:
   m_ObjectHideFlags: 0

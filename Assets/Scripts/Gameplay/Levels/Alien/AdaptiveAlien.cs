@@ -23,10 +23,10 @@ namespace Donjon.Gameplay.Levels.Alien
         [SerializeField] private float _maxHealth = 400f;
 
         [Tooltip("Résistance gagnée à chaque coup encaissé de la même nature.")]
-        [SerializeField, Range(0.001f, 0.5f)] private float _adaptationPerHit = 0.01f;
+        [SerializeField, Range(0.001f, 0.5f)] private float _adaptationPerHit = 0.03f;
 
         [Tooltip("Résistance maximale à une nature de coup donnée.")]
-        [SerializeField, Range(0.05f, 0.95f)] private float _maxResistance = 0.33f;
+        [SerializeField, Range(0.05f, 0.95f)] private float _maxResistance = 0.6f;
 
         private readonly Dictionary<DamageType, float> _resistances = new Dictionary<DamageType, float>();
         private HealthPool _health;

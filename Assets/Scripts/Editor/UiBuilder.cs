@@ -138,6 +138,46 @@ namespace Donjon.Editor
             BuildVitals(canvas.transform);
             BuildCrosshair(canvas.transform);
             BuildOutcomeBanner(canvas.transform);
+            BuildPauseMenu(canvas.transform);
+        }
+
+        /// <summary>
+        /// Monte le menu d'échappement. Posé sur l'ATH parce qu'il est monté partout où l'on joue —
+        /// le hub comme les quatre niveaux — et qu'il n'y a pas de raison d'en avoir un par thème.
+        ///
+        /// Il lui faut un système d'événements : c'est un menu qui se clique, et une scène de
+        /// niveau n'en pose pas pour elle-même.
+        /// </summary>
+        private static void BuildPauseMenu(Transform parent)
+        {
+            EnsureEventSystem();
+
+            GameObject panel = EnsurePanel(parent, "PausePanel", new Vector2(460f, 320f));
+            VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            layout.spacing = 16f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+
+            CreateLabel(panel.transform, "Title", "PAUSE", TitleSize);
+
+            Button resume = CreateButton(panel.transform, "Resume", "Reprendre");
+            Button menu = CreateButton(panel.transform, "Menu", "Menu principal");
+            Button quit = CreateButton(panel.transform, "Quit", "Quitter le jeu");
+
+            PausePanel pause = EnsureComponent<PausePanel>(panel);
+            EditorSerialization.SetReference(pause, "_resumeButton", resume);
+            EditorSerialization.SetReference(pause, "_menuButton", menu);
+            EditorSerialization.SetReference(pause, "_quitButton", quit);
+            EditorSerialization.SetString(pause, "_mainMenuSceneName", SceneBuilder.MainMenuSceneName);
+
+            // La touche vit sur le canevas et non sur le panneau : un panneau fermé est éteint, et
+            // ne pourrait pas guetter la touche qui le rallume.
+            PauseMenuToggle toggle = EnsureComponent<PauseMenuToggle>(parent.gameObject);
+            EditorSerialization.SetReference(toggle, "_panel", pause);
+            EditorSerialization.SetReference(toggle, "_cancelAction", PrefabBuilder.FindUiAction("Cancel"));
+
+            // Éteint au montage : c'est la touche d'échappement qui l'ouvre, et une scène ouverte
+            // dans l'éditeur ne doit pas s'ouvrir sur un menu de pause.
+            panel.SetActive(false);
         }
 
         /// <summary>
@@ -226,7 +266,7 @@ namespace Donjon.Editor
             rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0f, -24f);
-            rect.sizeDelta = new Vector2(720f, 96f);
+            rect.sizeDelta = new Vector2(720f, 152f);
 
             GameObject frame = CreateChild(root.transform, "Frame");
             EnsureImage(frame, new Color(0f, 0f, 0f, 0.5f));
@@ -236,23 +276,39 @@ namespace Donjon.Editor
 
             Image health = CreateBar(frame.transform, "HealthTrack", new Vector2(0f, -38f), new Vector2(680f, 22f), new Color(0.85f, 0.25f, 0.3f, 0.95f));
 
-            // L'adaptation juste sous la vie, plus fine : elle informe sur la seconde, pas sur
-            // la première, et une jauge de même taille laisserait croire à deux barres de vie.
-            Image adaptation = CreateBar(frame.transform, "AdaptationTrack", new Vector2(0f, -64f), new Vector2(680f, 12f), new Color(0.45f, 0.7f, 1f, 0.95f));
-
-            TMP_Text label = CreateAnchoredLabel(frame.transform, "AdaptationLabel", "Adaptation", 16, new Vector2(0f, -78f), new Vector2(680f, 20f));
+            // Les trois adaptations sous la vie, plus fines : elles informent sur la seconde, pas
+            // sur la première, et des jauges de même taille laisseraient croire à quatre barres de vie.
+            Image slash = BuildAdaptationRow(frame.transform, "Slash", -70f, out TMP_Text slashLabel);
+            Image pierce = BuildAdaptationRow(frame.transform, "Pierce", -94f, out TMP_Text pierceLabel);
+            Image blunt = BuildAdaptationRow(frame.transform, "Blunt", -118f, out TMP_Text bluntLabel);
 
             // L'annonce des coups spéciaux se pose sous le cadre, hors de son fond sombre : c'est
             // le seul élément qui doit accrocher l'œil de quelqu'un qui regardait le combat.
-            TMP_Text action = CreateAnchoredLabel(root.transform, "Action", string.Empty, 28, new Vector2(0f, -104f), new Vector2(720f, 34f));
+            TMP_Text action = CreateAnchoredLabel(root.transform, "Action", string.Empty, 28, new Vector2(0f, -160f), new Vector2(720f, 34f));
 
             AlienVitalsHud hud = EnsureComponent<AlienVitalsHud>(root);
             EditorSerialization.SetReference(hud, "_alien", alien);
             EditorSerialization.SetReference(hud, "_pattern", pattern);
             EditorSerialization.SetReference(hud, "_healthFill", health);
-            EditorSerialization.SetReference(hud, "_adaptationFill", adaptation);
-            EditorSerialization.SetReference(hud, "_adaptationLabel", label);
+            EditorSerialization.SetReference(hud, "_slashFill", slash);
+            EditorSerialization.SetReference(hud, "_slashLabel", slashLabel);
+            EditorSerialization.SetReference(hud, "_pierceFill", pierce);
+            EditorSerialization.SetReference(hud, "_pierceLabel", pierceLabel);
+            EditorSerialization.SetReference(hud, "_bluntFill", blunt);
+            EditorSerialization.SetReference(hud, "_bluntLabel", bluntLabel);
             EditorSerialization.SetReference(hud, "_actionLabel", action);
+        }
+
+        /// <summary>
+        /// Une ligne d'adaptation : son intitulé à gauche, sa jauge à droite. Les trois lignes sont
+        /// bâties par le même code, sans quoi elles finiraient par ne plus s'aligner entre elles.
+        /// </summary>
+        private static Image BuildAdaptationRow(Transform parent, string name, float y, out TMP_Text label)
+        {
+            label = CreateAnchoredLabel(parent, $"{name}Label", name, 16, new Vector2(-230f, y + 3f), new Vector2(220f, 20f));
+            label.alignment = TextAlignmentOptions.Left;
+
+            return CreateBar(parent, $"{name}Track", new Vector2(115f, y), new Vector2(450f, 12f), new Color(0.45f, 0.7f, 1f, 0.95f));
         }
 
         /// <summary>Une jauge : un fond sombre, et par-dessus un remplissage qui se vide par la gauche.</summary>

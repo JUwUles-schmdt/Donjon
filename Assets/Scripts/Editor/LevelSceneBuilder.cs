@@ -950,10 +950,13 @@ namespace Donjon.Editor
             AdaptiveAlien alien = EnsureComponent<AdaptiveAlien>(go);
             EditorSerialization.SetFloat(alien, "_maxHealth", 400f);
 
-            // Un point de résistance par coup, plafonné au tiers : assez lent pour qu'on voie
-            // l'adaptation monter, assez plafonné pour qu'aucune arme ne devienne inutile.
-            EditorSerialization.SetFloat(alien, "_adaptationPerHit", 0.01f);
-            EditorSerialization.SetFloat(alien, "_maxResistance", 0.33f);
+            // Trois points de résistance par coup, plafonnés à soixante pour cent : une vingtaine
+            // de coups de la même arme suffisent à plafonner, et les dégâts fondent alors assez
+            // pour qu'on le voie sans lire l'ATH. Un point par coup et un tiers de plafond — ce
+            // qu'il portait — demandaient une trentaine de coups d'affilée pour retirer un dégât
+            // sur trois : l'adaptation existait, mais aucun combat ne durait assez pour la sentir.
+            EditorSerialization.SetFloat(alien, "_adaptationPerHit", 0.03f);
+            EditorSerialization.SetFloat(alien, "_maxResistance", 0.6f);
 
             AlienBossPattern pattern = EnsureComponent<AlienBossPattern>(go);
             EditorSerialization.SetFloat(pattern, "_moveSpeed", 3.5f);

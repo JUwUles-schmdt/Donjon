@@ -24,6 +24,7 @@ namespace Donjon.Editor
 
         private const string InputActionsPath = "Assets/InputSystem_Actions.inputactions";
         private const string PlayerActionMap = "Player";
+        private const string UiActionMap = "UI";
 
         /// <summary>Hauteur des yeux, mesurée depuis le centre de la capsule.</summary>
         private const float EyeHeight = 0.6f;
@@ -120,19 +121,33 @@ namespace Donjon.Editor
         /// </summary>
         public static InputActionReference FindPlayerAction(string actionName)
         {
+            return FindAction(PlayerActionMap, actionName);
+        }
+
+        /// <summary>
+        /// Rend la référence d'une action du plan « UI », celui des touches qui pilotent une
+        /// interface plutôt qu'un avatar. C'est de là que vient la touche d'échappement.
+        /// </summary>
+        public static InputActionReference FindUiAction(string actionName)
+        {
+            return FindAction(UiActionMap, actionName);
+        }
+
+        private static InputActionReference FindAction(string mapName, string actionName)
+        {
             foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(InputActionsPath))
             {
                 if (asset is InputActionReference reference
                     && reference.action != null
                     && reference.action.name == actionName
                     && reference.action.actionMap != null
-                    && reference.action.actionMap.name == PlayerActionMap)
+                    && reference.action.actionMap.name == mapName)
                 {
                     return reference;
                 }
             }
 
-            Debug.LogError($"PrefabBuilder : action {PlayerActionMap}/{actionName} introuvable dans {InputActionsPath}.");
+            Debug.LogError($"PrefabBuilder : action {mapName}/{actionName} introuvable dans {InputActionsPath}.");
             return null;
         }
 
