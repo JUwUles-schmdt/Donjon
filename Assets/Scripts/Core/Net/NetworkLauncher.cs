@@ -26,8 +26,17 @@ namespace Donjon.Core.Net
         // et ces quatre caractères se confondent deux à deux dans la plupart des polices.
         private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
+        [Tooltip("Ce qui relève les intentions de cette machine. Posé sur la même amorce.")]
+        [SerializeField] private LocalInputSource _inputSource;
+
+        [Tooltip("Ce qui fait naître les avatars. Posé sur la même amorce.")]
+        [SerializeField] private PlayerSpawner _spawner;
+
         private NetworkRunner _runner;
         private bool _isStarting;
+
+        /// <summary>Vrai une fois qu'une scène de jeu a été chargée pour toute la partie.</summary>
+        private bool _hasEnteredPlay;
 
         /// <summary>Émis à chaque changement d'état de la connexion, avec un message affichable.</summary>
         public event Action<NetworkStatus, string> StatusChanged;
@@ -42,6 +51,13 @@ namespace Donjon.Core.Net
         /// <summary>Vrai quand cette machine héberge la partie, et donc fait autorité.</summary>
         public bool IsHost => _runner != null && _runner.IsServer;
 
+        /// <summary>
+        /// Le simulateur en cours, ou null hors ligne. Exposé pour que le chargement de scène
+        /// puisse passer par lui : en partie, c'est l'hôte qui emmène tout le monde, et Unity ne
+        /// sait pas faire cela tout seul.
+        /// </summary>
+        public NetworkRunner Runner => _runner;
+
         public bool IsConnected => Status == NetworkStatus.Connecte;
 
         private void Awake()
@@ -53,6 +69,11 @@ namespace Donjon.Core.Net
             }
 
             Instance = this;
+
+            // Les deux vivent sur la même amorce : les retrouver ici évite de les câbler à la main
+            // et de laisser la partie muette si le montage en oublie un.
+            _inputSource ??= GetComponent<LocalInputSource>();
+            _spawner ??= GetComponent<PlayerSpawner>();
         }
 
         private void OnDestroy()
@@ -243,11 +264,19 @@ namespace Donjon.Core.Net
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
         {
             GameSession.Instance?.OnNetworkPlayerJoined(player.PlayerId, player == runner.LocalPlayer);
+
+            // Un avatar n'est posé qu'une fois la partie entrée dans une scène jouable. Avant, il
+            // naîtrait sur l'écran de session, et serait emporté par le premier chargement.
+            if (_hasEnteredPlay)
+            {
+                _spawner?.SpawnFor(runner, player);
+            }
         }
 
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
         {
             GameSession.Instance?.OnNetworkPlayerLeft(player.PlayerId);
+            _spawner?.DespawnFor(runner, player);
         }
 
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
@@ -274,8 +303,17 @@ namespace Donjon.Core.Net
         {
         }
 
+        /// <summary>
+        /// Le simulateur réclame les intentions de cette machine. Il les réclame à sa cadence et
+        /// non à celle de l'affichage : c'est pour cela que la source les cumule au lieu de les
+        /// lire à l'instant.
+        /// </summary>
         public void OnInput(NetworkRunner runner, NetworkInput input)
         {
+            if (_inputSource != null)
+            {
+                input.Set(_inputSource.Read());
+            }
         }
 
         public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input)
@@ -310,8 +348,15 @@ namespace Donjon.Core.Net
         {
         }
 
+        /// <summary>
+        /// La scène est chargée sur toutes les machines. C'est le seul moment sûr pour poser les
+        /// avatars : plus tôt, une machine encore en chargement les recevrait dans la scène
+        /// qu'elle est en train de quitter.
+        /// </summary>
         public void OnSceneLoadDone(NetworkRunner runner)
         {
+            _hasEnteredPlay = true;
+            _spawner?.RespawnAll(runner);
         }
 
         public void OnSceneLoadStart(NetworkRunner runner)

@@ -79,6 +79,16 @@ namespace Donjon.Editor
             // centre, et l'étiquette se pose un peu plus haut encore pour ne pas s'y encastrer.
             UiBuilder.BuildPlayerNameplate(root.transform, 1.35f);
 
+            // L'avatar devient un objet du réseau : sans cela, l'hôte n'a rien à créer pour ses
+            // coéquipiers. NetworkTransform réplique sa position et son cap — le reste de ce qu'il
+            // fait est encore simulé chez chacun, et devra suivre.
+            root.AddComponent<Fusion.NetworkObject>();
+            root.AddComponent<Fusion.NetworkTransform>();
+
+            // Ce qui distingue l'exemplaire posé dans une scène de ceux que l'hôte crée : il
+            // s'efface de lui-même quand une partie en ligne commence.
+            root.AddComponent<SceneAvatar>();
+
             root.AddComponent<PlayerHealth>();
             PlayerMovement movement = root.AddComponent<PlayerMovement>();
             PlayerWeapon weapon = root.AddComponent<PlayerWeapon>();

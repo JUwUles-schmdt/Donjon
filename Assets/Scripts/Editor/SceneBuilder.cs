@@ -4,6 +4,7 @@ using Donjon.Core.Economy;
 using Donjon.Core.Flow;
 using Donjon.Core.Levels;
 using Donjon.Core.Net;
+using Donjon.Gameplay.Player;
 using Donjon.Core.Session;
 using Donjon.UI;
 using UnityEditor;
@@ -33,6 +34,7 @@ namespace Donjon.Editor
         /// <summary>Le sol commun à toutes les scènes, que les niveaux étendus redimensionnent.</summary>
         public const string GroundObjectName = "Ground";
         private const string PlayerObjectName = "Player";
+        private const string PlayerSpawnPointName = "PlayerSpawnPoint";
         private const string BootstrapName = "Bootstrap";
         private const string ShopCounterName = "ShopCounter";
         private const string ArmoryRackName = "ArmoryRack";
@@ -162,6 +164,25 @@ namespace Donjon.Editor
             // à l'entrée dans le hub.
             EnsureComponent<NetworkLauncher>(bootstrap);
 
+            // Les intentions du joueur et la création des avatars vivent sur la même amorce, et
+            // pour la même raison qu'elle : elles doivent survivre au changement de scène. Le
+            // relevé des touches est réclamé par le simulateur à des instants où l'avatar peut
+            // très bien ne pas exister — au premier pas de chaque niveau, notamment.
+            LocalInputSource inputSource = EnsureComponent<LocalInputSource>(bootstrap);
+            EditorSerialization.SetReference(inputSource, "_moveAction", PrefabBuilder.FindPlayerAction("Move"));
+            EditorSerialization.SetReference(inputSource, "_lookAction", PrefabBuilder.FindPlayerAction("Look"));
+            EditorSerialization.SetReference(inputSource, "_jumpAction", PrefabBuilder.FindPlayerAction("Jump"));
+            EditorSerialization.SetReference(inputSource, "_attackAction", PrefabBuilder.FindPlayerAction("Attack"));
+            EditorSerialization.SetReference(inputSource, "_spellAction", PrefabBuilder.FindPlayerAction("Spell"));
+            EditorSerialization.SetReference(inputSource, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
+
+            PlayerSpawner spawner = EnsureComponent<PlayerSpawner>(bootstrap);
+            EditorSerialization.SetReference(
+                spawner,
+                "_playerPrefab",
+                AssetDatabase.LoadAssetAtPath<GameObject>(PrefabBuilder.PlayerPrefabPath)?.GetComponent<Fusion.NetworkObject>());
+            EditorSerialization.SetFloat(spawner, "_spawnHeight", PrefabBuilder.SpawnHeight);
+
             GameFlowController flow = EnsureComponent<GameFlowController>(bootstrap);
 
             EditorSerialization.SetReference(
@@ -202,6 +223,14 @@ namespace Donjon.Editor
             }
 
             player.transform.SetPositionAndRotation(s_playerSpawn, Quaternion.identity);
+
+            // Le repère d'apparition reste dans la scène quand l'avatar la quitte : en partie, il
+            // n'y a plus d'avatar posé, et c'est lui qui dit à l'hôte où poser les siens. Il est
+            // posé là où le niveau a placé le sien, si bien que les deux façons de jouer partent
+            // du même endroit sans tenir deux listes de coordonnées.
+            GameObject spawnPoint = FindOrCreate(PlayerSpawnPointName);
+            spawnPoint.transform.SetPositionAndRotation(player.transform.position, player.transform.rotation);
+            EnsureComponent<PlayerSpawnPoint>(spawnPoint);
 
             // L'avatar porte sa propre caméra : celle laissée par un montage antérieur ferait
             // doublon, avec deux AudioListener actifs et un avertissement à chaque lancement.

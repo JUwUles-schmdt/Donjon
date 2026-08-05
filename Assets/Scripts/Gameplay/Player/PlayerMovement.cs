@@ -1,11 +1,28 @@
+using Donjon.Core.Net;
 using Donjon.Core.Session;
+using Fusion;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Donjon.Gameplay.Player
 {
+    /// <summary>
+    /// Le déplacement de l'avatar, sous deux régimes selon que la partie est en réseau ou non.
+    ///
+    /// Hors ligne, il lit les périphériques et bouge dans <see cref="Update"/> et
+    /// <see cref="FixedUpdate"/> : c'est le jeu tel qu'il a toujours fonctionné, et rien n'y change.
+    ///
+    /// En ligne, il ne lit plus rien : il reçoit les intentions du joueur par le simulateur et les
+    /// applique dans <see cref="FixedUpdateNetwork"/>. La différence n'est pas cosmétique — le pas
+    /// de simulation est le même sur toutes les machines, ce qui n'est vrai d'aucune image
+    /// d'affichage, et c'est la seule façon que deux joueurs voient la même chose se produire.
+    ///
+    /// Les deux régimes cohabitent dans le même composant plutôt que dans deux, parce que tout ce
+    /// qui suit la lecture des touches — l'orientation, la projection, l'élan d'un pont — est
+    /// identique. En écrire deux versions les aurait fait diverger au premier réglage.
+    /// </summary>
     [RequireComponent(typeof(Rigidbody))]
-    public class PlayerMovement : MonoBehaviour
+    public class PlayerMovement : NetworkBehaviour
     {
         [Header("Input Actions")]
         [SerializeField] private InputActionReference _moveAction;
@@ -45,6 +62,12 @@ namespace Donjon.Gameplay.Player
 
         /// <summary>Un joueur à terre est immobilisé jusqu'à ce qu'un coéquipier le relève.</summary>
         private bool IsDowned => _health != null && _health.IsDowned;
+
+        /// <summary>
+        /// Vrai quand cet avatar est né du réseau et y est vivant. C'est ce qui départage les deux
+        /// régimes : un avatar posé par le montage n'a pas d'objet réseau, et se pilote seul.
+        /// </summary>
+        private bool IsNetworked => Object != null && Object.IsValid;
 
         public bool IsLocalPlayer => _isLocalPlayer;
 
@@ -136,8 +159,22 @@ namespace Donjon.Gameplay.Player
             RefreshLocalAuthority();
         }
 
+        /// <summary>
+        /// Prend note de ce qui est piloté sur cette machine. C'est cette réponse qui allume la
+        /// caméra — et l'écouteur audio qu'elle porte — sur un seul avatar : allumés sur les
+        /// quatre, ils donneraient quatre points de vue et quatre fois le son.
+        /// </summary>
         private void RefreshLocalAuthority()
         {
+            if (IsNetworked)
+            {
+                // En réseau, la question est tranchée par le simulateur : est local celui dont
+                // cette machine fournit les intentions, et lui seul.
+                _isLocalPlayer = Object.HasInputAuthority;
+                _cameraPivot.gameObject.SetActive(_isLocalPlayer);
+                return;
+            }
+
             GameSession session = GameSession.Instance;
 
             if (session == null)
@@ -149,16 +186,59 @@ namespace Donjon.Gameplay.Player
             }
             else
             {
-                // TODO(Fusion) : une fois Photon Fusion 2 intégré, remplacer cette comparaison par
-                // _isLocalPlayer = _networkObject.HasInputAuthority;
-                // pour n'activer la caméra (et l'AudioListener qu'elle porte) que sur le
-                // joueur local — sinon chaque client instancie une caméra/AudioListener
-                // actifs par joueur distant. Voir CLAUDE.md, section "Multijoueur".
                 _sessionPlayer ??= session.LocalPlayer;
                 _isLocalPlayer = _sessionPlayer == null || _sessionPlayer == session.LocalPlayer;
             }
 
             _cameraPivot.gameObject.SetActive(_isLocalPlayer);
+        }
+
+        /// <summary>
+        /// L'avatar vient de naître du réseau. Son corps physique est rendu cinématique partout où
+        /// il n'est qu'une copie : le simulateur y écrit la position venue de l'hôte, et une
+        /// physique locale qui continuerait de le pousser se disputerait chaque image avec elle.
+        /// </summary>
+        public override void Spawned()
+        {
+            RefreshLocalAuthority();
+
+            if (_rigidbody != null)
+            {
+                _rigidbody.isKinematic = !HasStateAuthority;
+            }
+        }
+
+        /// <summary>
+        /// Le pas de simulation, joué à la même cadence sur toutes les machines. Les intentions
+        /// viennent du joueur qui tient cet avatar, où qu'il soit assis.
+        /// </summary>
+        public override void FixedUpdateNetwork()
+        {
+            if (!GetInput(out PlayerNetworkInput input))
+            {
+                // Pas d'intentions pour ce pas : celles du pas précédent ne sont pas rejouées, ce
+                // qui ferait avancer tout seul un joueur dont la connexion hoquette.
+                _moveInput = Vector2.zero;
+                return;
+            }
+
+            _moveInput = IsDowned || _isControlLocked ? Vector2.zero : input.Move;
+
+            Transform checkPoint = _groundCheck != null ? _groundCheck : transform;
+            _isGrounded = Physics.CheckSphere(checkPoint.position, _groundCheckRadius, _groundLayer);
+
+            _yaw += input.Look.x * _mouseSensitivity;
+            _pitch = Mathf.Clamp(_pitch - input.Look.y * _mouseSensitivity, _minPitch, _maxPitch);
+
+            if (input.IsPressed(PlayerNetworkInput.JumpBit) && _isGrounded && !IsDowned)
+            {
+                _rigidbody.AddForce(Vector3.up * _jumpForce, ForceMode.Impulse);
+            }
+
+            _knockback *= Mathf.Exp(-_knockbackDamping * Runner.DeltaTime);
+
+            _rigidbody.MoveRotation(Quaternion.Euler(0f, _yaw, 0f));
+            Move();
         }
 
         private void OnEnable()
@@ -193,6 +273,15 @@ namespace Donjon.Gameplay.Player
 
         private void Update()
         {
+            // En réseau, les intentions sont relevées par l'amorce et appliquées au pas de
+            // simulation : il ne reste ici que ce qui appartient à cette machine seule — son
+            // curseur et l'inclinaison de sa propre caméra.
+            if (IsNetworked)
+            {
+                UpdateLocalView();
+                return;
+            }
+
             // À terre, le joueur ne pilote plus rien : ni déplacement, ni caméra. Il reste visible
             // et attend qu'un coéquipier vienne le relever.
             _moveInput = IsDowned || _isControlLocked ? Vector2.zero : _moveAction.action.ReadValue<Vector2>();
@@ -212,17 +301,9 @@ namespace Donjon.Gameplay.Player
             // jamais s'arrêter net, ce qu'une soustraction linéaire donnerait.
             _knockback *= Mathf.Exp(-_knockbackDamping * Time.deltaTime);
 
-            // Un panneau ouvert prend la main : ni pivot de caméra, ni reverrouillage du curseur,
-            // sinon cliquer dans le shop ferait tourner le joueur sur lui-même.
-            if (!_isLocalPlayer || IsDowned || UI.InteractablePanel.IsAnyOpen)
+            if (!UpdateLocalView())
             {
                 return;
-            }
-
-            if (Cursor.lockState != CursorLockMode.Locked && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-            {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
             }
 
             Vector2 lookInput = _lookAction.action.ReadValue<Vector2>();
@@ -231,8 +312,41 @@ namespace Donjon.Gameplay.Player
             _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
         }
 
+        /// <summary>
+        /// Ce qui ne regarde que cette machine : son curseur et l'inclinaison de sa caméra. Rend
+        /// vrai quand le joueur a la main, c'est-à-dire quand il reste quelque chose à lire.
+        ///
+        /// Un panneau ouvert la lui retire : ni pivot de caméra, ni reverrouillage du curseur,
+        /// sinon cliquer dans le shop ferait tourner le joueur sur lui-même.
+        /// </summary>
+        private bool UpdateLocalView()
+        {
+            if (!_isLocalPlayer || IsDowned || UI.InteractablePanel.IsAnyOpen)
+            {
+                return false;
+            }
+
+            if (Cursor.lockState != CursorLockMode.Locked && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+
+            // L'inclinaison est appliquée à chaque image et non au pas de simulation : la vue doit
+            // suivre la souris sans attendre, y compris entre deux pas.
+            _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            return true;
+        }
+
         private void FixedUpdate()
         {
+            // En réseau, le déplacement se joue au pas de simulation et nulle part ailleurs :
+            // le rejouer ici le ferait avancer deux fois sur la machine qui le pilote.
+            if (IsNetworked)
+            {
+                return;
+            }
+
             _rigidbody.MoveRotation(Quaternion.Euler(0f, _yaw, 0f));
             Move();
         }
@@ -248,7 +362,9 @@ namespace Donjon.Gameplay.Player
 
         private void OnJumpPerformed(InputAction.CallbackContext context)
         {
-            if (!_isGrounded || IsDowned)
+            // En réseau, le saut voyage dans les intentions : le prendre aussi ici le ferait partir
+            // deux fois sur la machine qui pilote cet avatar.
+            if (IsNetworked || !_isGrounded || IsDowned)
             {
                 return;
             }

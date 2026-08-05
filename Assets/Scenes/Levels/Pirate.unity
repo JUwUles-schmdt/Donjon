@@ -445,7 +445,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 805080744}
   _muzzle: {fileID: 1742495586}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -1467,7 +1467,7 @@ Transform:
   m_LocalScale: {x: 1.1, y: 3, z: 1.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1186982466}
+  m_Father: {fileID: 809013288}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &219858464
 GameObject:
@@ -2718,7 +2718,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 610540627}
   _muzzle: {fileID: 12182722}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -3391,7 +3391,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1283788235}
   _muzzle: {fileID: 1858977201}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -4052,7 +4052,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 161013086}
   _muzzle: {fileID: 1806986228}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -4498,7 +4498,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 415962383}
   _muzzle: {fileID: 1327897048}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -5248,9 +5248,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.KrakenBoss
   _tentacles:
-  - {fileID: 1243062994}
-  - {fileID: 895253805}
-  - {fileID: 905616178}
+  - {fileID: 196531724}
+  - {fileID: 292239782}
+  - {fileID: 1045167777}
   - {fileID: 1420856247}
   _secondsBetweenStrikes: 3.5
   _openingDelaySeconds: 2
@@ -5274,6 +5274,8 @@ Transform:
   - {fileID: 1243063000}
   - {fileID: 895253811}
   - {fileID: 1420856253}
+  - {fileID: 196531730}
+  - {fileID: 1045167783}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &816247005
@@ -5325,7 +5327,7 @@ MonoBehaviour:
   _fireAction: {fileID: 1120369429361536294, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   _barrel: {fileID: 1029607254}
   _muzzle: {fileID: 57878264}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _damage: 34
   _secondsBetweenShots: 1.6
   _promptUI: {fileID: 0}
@@ -6011,7 +6013,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 2000193103}
   _muzzle: {fileID: 1102828655}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -7545,7 +7547,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1754285116}
   _muzzle: {fileID: 1118129285}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -7809,7 +7811,7 @@ Transform:
   m_LocalScale: {x: 1.1, y: 3, z: 1.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1186982466}
+  m_Father: {fileID: 809013288}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1047613653
 GameObject:
@@ -7845,7 +7847,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4a43c81444eb2947ad281c064a3d8f0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.GhostShipBoss
-  _boarderTemplate: {fileID: 800853837}
+  _boarderTemplate: {fileID: 1583997771}
   _standoff: 9
   _speed: 16
   _secondsBetweenWaves: 4
@@ -8299,7 +8301,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 128322082}
   _muzzle: {fileID: 1757361252}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -8669,7 +8671,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1348966312}
   _muzzle: {fileID: 719256431}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -8984,9 +8986,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 196531730}
   - {fileID: 853723140}
-  - {fileID: 1045167783}
   - {fileID: 944629949}
   - {fileID: 438080948}
   - {fileID: 487993694}
@@ -11039,7 +11039,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 678420593}
   _muzzle: {fileID: 845875569}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -11662,7 +11662,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 570277104}
   _muzzle: {fileID: 380316315}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -12854,8 +12854,8 @@ MonoBehaviour:
   _finishRadius: 12
   _bosses:
   - {fileID: 809013287}
-  - {fileID: 852834446}
-  - {fileID: 2089018934}
+  - {fileID: 1194943376}
+  - {fileID: 1047613654}
 --- !u!4 &1736765913
 Transform:
   m_ObjectHideFlags: 0
@@ -13359,7 +13359,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1551994593}
   _muzzle: {fileID: 230626127}
-  _ballTemplate: {fileID: 222786246}
+  _ballTemplate: {fileID: 647424193}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
