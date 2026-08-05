@@ -351,7 +351,18 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
-            Vector3 candidate = transform.position + direction * (_moveSpeed * Time.deltaTime);
+            float step = _moveSpeed * Time.deltaTime;
+
+            // Un mur devant, et elle n'avance pas : le secteur la retenait dans sa salle, mais
+            // rien ne la retenait devant une cloison qu'elle traversait pour aller chercher
+            // l'équipe dans la suivante.
+            if (ObstacleProbe.IsBlocked(transform, direction, step))
+            {
+                Regarder(destination);
+                return;
+            }
+
+            Vector3 candidate = transform.position + direction * step;
 
             if (FlatDistance(candidate, _anchor) <= _roamRadius)
             {
@@ -494,7 +505,18 @@ namespace Donjon.Gameplay.Levels.Chess
 
         private void Charger()
         {
-            transform.position += _chargeDirection * (_chargeSpeed * Time.deltaTime);
+            float step = _chargeSpeed * Time.deltaTime;
+
+            // Une charge qui rencontre un mur s'y casse : elle s'arrête là, et la pièce reprend
+            // sa traque. C'est aussi ce qui récompense l'équipe qui s'écarte au bon moment —
+            // sans cela, la charge manquée continuait à travers la salle voisine.
+            if (ObstacleProbe.IsBlocked(transform, _chargeDirection, step))
+            {
+                Begin(Action.Traque, 0f);
+                return;
+            }
+
+            transform.position += _chargeDirection * step;
 
             // Une charge ne touche qu'une fois : sans ce garde, elle infligerait ses dégâts à
             // chaque image passée au contact.

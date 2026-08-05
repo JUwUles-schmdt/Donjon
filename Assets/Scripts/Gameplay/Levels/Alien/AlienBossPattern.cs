@@ -423,7 +423,18 @@ namespace Donjon.Gameplay.Levels.Alien
 
         private void Ruer()
         {
-            transform.position += _rushDirection * (_rushSpeed * Time.deltaTime);
+            float step = _rushSpeed * Time.deltaTime;
+
+            // Une ruée qui rencontre une cloison s'y arrête net. C'est la récompense de qui s'est
+            // écarté à temps : elle passe, elle percute le mur, et il reste une ouverture.
+            if (ObstacleProbe.IsBlocked(transform, _rushDirection, step, 1.2f))
+            {
+                _nextRushTime = Time.time + _secondsBetweenRushes;
+                Begin(Action.Traque, 0f);
+                return;
+            }
+
+            transform.position += _rushDirection * step;
 
             // Une ruée ne touche qu'une fois : sans ce garde, elle infligerait ses dégâts à
             // chaque image passée au contact.
@@ -457,7 +468,14 @@ namespace Donjon.Gameplay.Levels.Alien
         private void Avancer(Vector3 destination, float speed)
         {
             Vector3 direction = FlatDirectionTo(destination);
-            transform.position += direction * (speed * Time.deltaTime);
+            float step = speed * Time.deltaTime;
+
+            // Les cloisons du vaisseau l'arrêtent : sans quoi il traversait la paroi de son arène
+            // pour rejoindre l'équipe en ligne droite, par où elle ne pouvait pas le suivre.
+            if (!ObstacleProbe.IsBlocked(transform, direction, step, 1.2f))
+            {
+                transform.position += direction * step;
+            }
 
             if (direction != Vector3.zero)
             {

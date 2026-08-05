@@ -152,7 +152,15 @@ namespace Donjon.Gameplay.Levels.Pirate
             if (delta.sqrMagnitude > 0.0001f)
             {
                 Vector3 direction = delta.normalized;
-                transform.position += direction * (_moveSpeed * Time.deltaTime);
+                float step = _moveSpeed * Time.deltaTime;
+
+                // Le décor l'arrête : sur un pont il n'y en a guère, mais le même pirate sert de
+                // brigand au convoi et de spadassin dans l'arène, où les murs comptent.
+                if (!ObstacleProbe.IsBlocked(transform, direction, step))
+                {
+                    transform.position += direction * step;
+                }
+
                 transform.rotation = Quaternion.LookRotation(direction);
             }
         }

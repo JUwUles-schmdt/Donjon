@@ -39,12 +39,6 @@ namespace Donjon.Gameplay.Levels.Hunt
         [Tooltip("Largeur du rat, dont il tient compte pour ne pas entrer dans un mur.")]
         [SerializeField] private float _bodyRadius = 0.4f;
 
-        /// <summary>
-        /// Le tampon du coup de sonde, partagé par tous les rats : ils s'en servent chacun leur
-        /// tour dans la même image, et un tableau par bête serait autant d'allocations pour rien.
-        /// </summary>
-        private static readonly RaycastHit[] s_probe = new RaycastHit[8];
-
         private EnemyHealth _health;
         private Vector3 _anchor;
         private Vector3 _wanderDirection;
@@ -111,7 +105,7 @@ namespace Donjon.Gameplay.Levels.Hunt
             // Un mur devant, et il ne va pas plus loin : le déplacement se fait au transform, qui
             // ne teste aucune collision — sans ce coup de sonde, un rat effrayé traversait le mur
             // de la cave et allait trottiner dans le vide, hors d'atteinte.
-            if (IsBlocked(direction, step))
+            if (ObstacleProbe.IsBlocked(transform, direction, step, _bodyRadius))
             {
                 PickWanderDirection();
                 return;
@@ -131,41 +125,6 @@ namespace Donjon.Gameplay.Levels.Hunt
 
             transform.position = new Vector3(candidate.x, transform.position.y, candidate.z);
             transform.rotation = Quaternion.LookRotation(direction);
-        }
-
-        /// <summary>
-        /// Vrai quand quelque chose de solide barre le pas suivant.
-        ///
-        /// Les joueurs et les autres rats ne comptent pas : sans cela, une bête acculée par
-        /// l'équipe se croirait bloquée de tous les côtés et s'arrêterait net, ce qui en ferait
-        /// une cible immobile au moment précis où elle devrait détaler. Ne barrent la route que
-        /// les murs, les piliers et le décor.
-        /// </summary>
-        private bool IsBlocked(Vector3 direction, float step)
-        {
-            // Le rayon part à hauteur de corps et non des pieds : au ras du sol il rencontrerait
-            // le plancher au premier faux plat.
-            Vector3 origin = transform.position + Vector3.up * 0.3f;
-            int count = Physics.RaycastNonAlloc(origin, direction, s_probe, step + _bodyRadius, ~0, QueryTriggerInteraction.Ignore);
-
-            for (int i = 0; i < count; i++)
-            {
-                Collider hit = s_probe[i].collider;
-
-                if (hit == null || hit.transform.IsChildOf(transform))
-                {
-                    continue;
-                }
-
-                if (hit.GetComponentInParent<PlayerHealth>() != null || hit.GetComponentInParent<Rat>() != null)
-                {
-                    continue;
-                }
-
-                return true;
-            }
-
-            return false;
         }
 
         private void PickWanderDirection()
