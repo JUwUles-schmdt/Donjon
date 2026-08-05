@@ -396,7 +396,9 @@ namespace Donjon.Core.Flow
                 return;
             }
 
-            Configure(_levelCatalog, _upgradeCatalog, new SceneLoader(), new SaveRepository());
+            // L'emplacement ouvert au menu principal décide du fichier lu : la boucle ne connaît
+            // qu'une progression à la fois, celle qu'on a choisi de reprendre.
+            Configure(_levelCatalog, _upgradeCatalog, new SceneLoader(), SaveSlots.OpenActive());
         }
 
         private void OnLevelFinished(LevelController controller, LevelOutcome outcome)

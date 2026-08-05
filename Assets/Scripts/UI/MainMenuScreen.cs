@@ -1,4 +1,5 @@
 using Donjon.Core.Net;
+using Donjon.Core.Save;
 using Donjon.Core.Session;
 using TMPro;
 using UnityEngine;
@@ -25,6 +26,9 @@ namespace Donjon.UI
 
         [Tooltip("Ce qui est dit quand le pseudo manque, sous le champ.")]
         [SerializeField] private TMP_Text _nameHint;
+
+        [Header("Sauvegardes")]
+        [SerializeField] private SaveSlotRow[] _slotRows = new SaveSlotRow[SaveSlots.Count];
 
         private void OnEnable()
         {
@@ -57,7 +61,17 @@ namespace Donjon.UI
                 _nameField.onValueChanged.AddListener(OnNameChanged);
             }
 
+            foreach (SaveSlotRow row in _slotRows)
+            {
+                if (row != null)
+                {
+                    row.SelectRequested += OnSlotSelected;
+                    row.DeleteRequested += OnSlotDeleted;
+                }
+            }
+
             RefreshNameHint();
+            RefreshSlots();
         }
 
         private void OnDisable()
@@ -75,6 +89,39 @@ namespace Donjon.UI
             if (_nameField != null)
             {
                 _nameField.onValueChanged.RemoveListener(OnNameChanged);
+            }
+
+            foreach (SaveSlotRow row in _slotRows)
+            {
+                if (row != null)
+                {
+                    row.SelectRequested -= OnSlotSelected;
+                    row.DeleteRequested -= OnSlotDeleted;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Ouvre un emplacement. Les trois lignes sont remises à jour et non la seule choisie :
+        /// celle qui était ouverte ne l'est plus, et doit cesser de le dire.
+        /// </summary>
+        private void OnSlotSelected(int slot)
+        {
+            SaveSlots.Select(slot);
+            RefreshSlots();
+        }
+
+        private void OnSlotDeleted(int slot)
+        {
+            SaveSlots.Delete(slot);
+            RefreshSlots();
+        }
+
+        private void RefreshSlots()
+        {
+            foreach (SaveSlotRow row in _slotRows)
+            {
+                row?.Refresh();
             }
         }
 

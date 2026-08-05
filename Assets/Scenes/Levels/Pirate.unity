@@ -445,7 +445,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 805080744}
   _muzzle: {fileID: 1742495586}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -1929,7 +1929,7 @@ MonoBehaviour:
   m_charWidthMaxAdj: 0
   m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
+  m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
@@ -2066,7 +2066,7 @@ MonoBehaviour:
   m_charWidthMaxAdj: 0
   m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
+  m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
@@ -2490,6 +2490,7 @@ GameObject:
   - component: {fileID: 392211872}
   - component: {fileID: 392211871}
   - component: {fileID: 392211869}
+  - component: {fileID: 392211874}
   m_Layer: 0
   m_Name: PausePanel
   m_TagString: Untagged
@@ -2600,6 +2601,20 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 392211868}
   m_CullTransparentMesh: 1
+--- !u!114 &392211874
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 392211868}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3245ec927659c4140ac4f8d17403cc18, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.ContentSizeFitter
+  m_HorizontalFit: 0
+  m_VerticalFit: 2
 --- !u!1 &415962382
 GameObject:
   m_ObjectHideFlags: 0
@@ -2703,7 +2718,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 610540627}
   _muzzle: {fileID: 12182722}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -3376,7 +3391,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1283788235}
   _muzzle: {fileID: 1858977201}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -4037,7 +4052,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 161013086}
   _muzzle: {fileID: 1806986228}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -4483,7 +4498,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 415962383}
   _muzzle: {fileID: 1327897048}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -5233,10 +5248,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.KrakenBoss
   _tentacles:
-  - {fileID: 1696997903}
-  - {fileID: 292239782}
+  - {fileID: 1243062994}
+  - {fileID: 895253805}
   - {fileID: 905616178}
-  - {fileID: 976642950}
+  - {fileID: 1420856247}
   _secondsBetweenStrikes: 3.5
   _openingDelaySeconds: 2
 --- !u!4 &809013288
@@ -5256,6 +5271,9 @@ Transform:
   - {fileID: 292239788}
   - {fileID: 905616184}
   - {fileID: 976642956}
+  - {fileID: 1243063000}
+  - {fileID: 895253811}
+  - {fileID: 1420856253}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &816247005
@@ -5307,7 +5325,7 @@ MonoBehaviour:
   _fireAction: {fileID: 1120369429361536294, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   _barrel: {fileID: 1029607254}
   _muzzle: {fileID: 57878264}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _damage: 34
   _secondsBetweenShots: 1.6
   _promptUI: {fileID: 0}
@@ -5799,7 +5817,7 @@ MonoBehaviour:
   m_charWidthMaxAdj: 0
   m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
+  m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
@@ -5993,7 +6011,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 2000193103}
   _muzzle: {fileID: 1102828655}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -6257,7 +6275,7 @@ Transform:
   m_LocalScale: {x: 1.1, y: 3, z: 1.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1943872885}
+  m_Father: {fileID: 809013288}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &905616177
 GameObject:
@@ -6936,7 +6954,7 @@ MonoBehaviour:
   m_charWidthMaxAdj: 0
   m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
+  m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
@@ -7527,7 +7545,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1754285116}
   _muzzle: {fileID: 1118129285}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -7993,7 +8011,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.BoardingSkiff
   _level: {fileID: 1736765912}
   _ship: {fileID: 652249513}
-  _boarderTemplate: {fileID: 800853837}
+  _boarderTemplate: {fileID: 1583997771}
   _detectionRange: 70
   _speed: 17
   _boardingDistance: 7
@@ -8281,7 +8299,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 128322082}
   _muzzle: {fileID: 1757361252}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -8651,7 +8669,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1348966312}
   _muzzle: {fileID: 719256431}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -8883,7 +8901,7 @@ MonoBehaviour:
   m_charWidthMaxAdj: 0
   m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
+  m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
@@ -8972,7 +8990,6 @@ Transform:
   - {fileID: 944629949}
   - {fileID: 438080948}
   - {fileID: 487993694}
-  - {fileID: 1420856253}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1194943375
@@ -9396,7 +9413,7 @@ Transform:
   m_LocalScale: {x: 1.1, y: 3, z: 1.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 2045101684}
+  m_Father: {fileID: 809013288}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1243697251
 GameObject:
@@ -9434,7 +9451,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.BoardingSkiff
   _level: {fileID: 1736765912}
   _ship: {fileID: 652249513}
-  _boarderTemplate: {fileID: 800853837}
+  _boarderTemplate: {fileID: 1583997771}
   _detectionRange: 70
   _speed: 17
   _boardingDistance: 7
@@ -10417,7 +10434,7 @@ Transform:
   m_LocalScale: {x: 1.1, y: 3, z: 1.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1186982466}
+  m_Father: {fileID: 809013288}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1421075084
 GameObject:
@@ -11022,7 +11039,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 678420593}
   _muzzle: {fileID: 845875569}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -11645,7 +11662,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 570277104}
   _muzzle: {fileID: 380316315}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -12836,9 +12853,9 @@ MonoBehaviour:
   _finishZone: {fileID: 1213515574}
   _finishRadius: 12
   _bosses:
-  - {fileID: 1186982465}
-  - {fileID: 1124228828}
-  - {fileID: 1421075085}
+  - {fileID: 809013287}
+  - {fileID: 852834446}
+  - {fileID: 2089018934}
 --- !u!4 &1736765913
 Transform:
   m_ObjectHideFlags: 0
@@ -13342,7 +13359,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1551994593}
   _muzzle: {fileID: 230626127}
-  _ballTemplate: {fileID: 468050416}
+  _ballTemplate: {fileID: 222786246}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -13869,7 +13886,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 791687248}
-  - {fileID: 895253811}
   - {fileID: 1694041077}
   - {fileID: 1345980107}
   m_Father: {fileID: 0}
@@ -13943,7 +13959,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.BoardingSkiff
   _level: {fileID: 1736765912}
   _ship: {fileID: 652249513}
-  _boarderTemplate: {fileID: 800853837}
+  _boarderTemplate: {fileID: 1583997771}
   _detectionRange: 70
   _speed: 17
   _boardingDistance: 7
@@ -14120,7 +14136,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1243063000}
   - {fileID: 1019886520}
   - {fileID: 1604045888}
   m_Father: {fileID: 0}
@@ -14423,7 +14438,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4a43c81444eb2947ad281c064a3d8f0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.GhostShipBoss
-  _boarderTemplate: {fileID: 1265391022}
+  _boarderTemplate: {fileID: 1583997771}
   _standoff: 9
   _speed: 16
   _secondsBetweenWaves: 4
@@ -14656,7 +14671,7 @@ MonoBehaviour:
   m_charWidthMaxAdj: 0
   m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
+  m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
@@ -14883,7 +14898,7 @@ MonoBehaviour:
   m_charWidthMaxAdj: 0
   m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
-  m_overflowMode: 0
+  m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0

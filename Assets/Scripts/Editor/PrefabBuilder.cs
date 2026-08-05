@@ -88,6 +88,7 @@ namespace Donjon.Editor
             WeaponAnimator animator = weaponAnchor.gameObject.AddComponent<WeaponAnimator>();
             EditorSerialization.SetReference(animator, "_aimPivot", cameraPivot);
             EditorSerialization.SetReference(animator, "_sweep", VfxBuilder.BuildSweep(weaponAnchor));
+            EditorSerialization.SetReference(animator, "_thrust", VfxBuilder.BuildThrust(weaponAnchor));
             WeaponModelBuilder.BuildAll(weaponAnchor);
 
             EditorSerialization.SetReference(movement, "_moveAction", FindPlayerAction("Move"));

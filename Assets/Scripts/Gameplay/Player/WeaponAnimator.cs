@@ -27,8 +27,11 @@ namespace Donjon.Gameplay.Player
         [SerializeField] private float _breathSpeed = 1.5f;
 
         [Header("Effet")]
-        [Tooltip("La traînée laissée par le coup. Facultative : sans elle, le geste se joue seul.")]
+        [Tooltip("La traînée d'une taille. Facultative : sans elle, le geste se joue seul.")]
         [SerializeField] private RingVfx _sweep;
+
+        [Tooltip("L'effet d'un estoc, dressé face au joueur. Facultatif de la même façon.")]
+        [SerializeField] private RingVfx _thrust;
 
         /// <summary>Le temps que l'arme met à revenir en place après une garde relâchée.</summary>
         private const float ReturnSeconds = 0.18f;
@@ -270,7 +273,15 @@ namespace Donjon.Gameplay.Player
             if (!_hasSwept)
             {
                 _hasSwept = true;
-                _sweep?.Play(_swing.ArcRoll);
+
+                if (_swing.IsThrust)
+                {
+                    _thrust?.Play();
+                }
+                else
+                {
+                    _sweep?.Play(_swing.ArcRoll);
+                }
             }
 
             if (progress < _swing.StrikeAt)
@@ -396,7 +407,7 @@ namespace Donjon.Gameplay.Player
                     return new Swing(
                         new WeaponPose(new Vector3(0.02f, 0.02f, -0.22f), new Vector3(-6f, 12f, 0f)), 0.25f,
                         new WeaponPose(new Vector3(-0.02f, -0.02f, 0.44f), new Vector3(2f, -6f, 0f)), 0.45f,
-                        0.3f, 0f);
+                        0.3f, 0f, true);
 
                 case WeaponType.Balai:
                     // Un balayage large et à plat, sans élan vers le haut : le balai pousse la
@@ -418,7 +429,7 @@ namespace Donjon.Gameplay.Player
                     return new Swing(
                         new WeaponPose(new Vector3(0.10f, 0.16f, -0.18f), new Vector3(-30f, 22f, -35f)), 0.28f,
                         new WeaponPose(new Vector3(-0.24f, -0.14f, 0.20f), new Vector3(28f, -40f, 55f)), 0.55f,
-                        0.45f, -38f);
+                        0.45f, 0f);
             }
         }
 
@@ -452,7 +463,7 @@ namespace Donjon.Gameplay.Player
         /// <summary>Un coup : la pose de préparation, celle de la frappe, et quand chacune tombe.</summary>
         private readonly struct Swing
         {
-            public Swing(WeaponPose windup, float windupAt, WeaponPose strike, float strikeAt, float seconds, float arcRoll)
+            public Swing(WeaponPose windup, float windupAt, WeaponPose strike, float strikeAt, float seconds, float arcRoll, bool isThrust = false)
             {
                 Windup = windup;
                 WindupAt = windupAt;
@@ -460,6 +471,7 @@ namespace Donjon.Gameplay.Player
                 StrikeAt = strikeAt;
                 Seconds = seconds;
                 ArcRoll = arcRoll;
+                IsThrust = isThrust;
             }
 
             public WeaponPose Windup { get; }
@@ -476,11 +488,18 @@ namespace Donjon.Gameplay.Player
             public float Seconds { get; }
 
             /// <summary>
-            /// Inclinaison de la traînée laissée par le coup : à plat pour une fente, en diagonale
-            /// pour une taille, à la verticale pour un moulinet. C'est ce qui fait que l'effet dit
-            /// la même chose que le geste, au lieu de flotter à côté de lui.
+            /// Inclinaison de la traînée laissée par le coup : à plat pour une taille horizontale,
+            /// à la verticale pour un moulinet. C'est ce qui fait que l'effet dit la même chose que
+            /// le geste, au lieu de flotter à côté de lui. Sans objet pour un estoc.
             /// </summary>
             public float ArcRoll { get; }
+
+            /// <summary>
+            /// Vrai quand le coup pousse droit devant plutôt qu'il ne balaie. L'effet change alors
+            /// de nature : un anneau qui s'ouvre face au joueur, et non un arc couché — celui-ci
+            /// serait vu par la tranche, dans l'axe même où l'arme est partie.
+            /// </summary>
+            public bool IsThrust { get; }
         }
     }
 }

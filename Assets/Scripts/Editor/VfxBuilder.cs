@@ -35,6 +35,34 @@ namespace Donjon.Editor
         }
 
         /// <summary>
+        /// L'effet d'un coup d'estoc : un anneau qui s'ouvre autour du point visé, face au joueur.
+        ///
+        /// Il est dressé dans le plan de l'écran et non couché comme l'arc d'une taille, et c'est
+        /// ce qui le rend visible : une arme qui frappe droit devant pousse son effet dans l'axe du
+        /// regard, où un éventail à plat serait vu par la tranche — c'est-à-dire réduit à un trait.
+        /// Ce qu'on voit d'une pointe qui rentre, c'est ce qu'elle écarte autour d'elle.
+        /// </summary>
+        public static RingVfx BuildThrust(Transform parent)
+        {
+            RingVfx thrust = BuildRing(parent, "Thrust", "Sweep", Palette.Sweep);
+
+            // Dressé une fois pour toutes : le geste ne lui donne pas de roulis, contrairement à
+            // l'arc, dont l'inclinaison change avec l'arme portée.
+            thrust.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            thrust.transform.localPosition = new Vector3(0f, 0f, 1.1f);
+
+            EditorSerialization.SetFloat(thrust, "_degrees", 360f);
+            EditorSerialization.SetFloat(thrust, "_innerRadius", 0.12f);
+            EditorSerialization.SetFloat(thrust, "_outerRadius", 0.42f);
+            EditorSerialization.SetInt(thrust, "_segments", 28);
+            EditorSerialization.SetFloat(thrust, "_seconds", 0.18f);
+            EditorSerialization.SetFloat(thrust, "_scaleFrom", 0.3f);
+            EditorSerialization.SetFloat(thrust, "_scaleTo", 1.5f);
+
+            return thrust;
+        }
+
+        /// <summary>
         /// L'onde d'un impact au sol : un anneau complet qui part petit et s'ouvre en grand.
         /// Posé à hauteur de pied de ce qui la provoque, faute de quoi elle flotterait à mi-corps.
         /// </summary>

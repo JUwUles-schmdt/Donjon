@@ -1,5 +1,6 @@
 using Donjon.Core.Levels;
 using Donjon.Core.Net;
+using Donjon.Core.Save;
 using Donjon.Core.Session;
 using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
@@ -51,6 +52,18 @@ namespace Donjon.Editor
 
             TMP_Text nameHint = CreateLabel(panel.transform, "NameHint", string.Empty, 16);
 
+            CreateLabel(panel.transform, "SlotsCaption", "Sauvegardes", BodySize);
+
+            GameObject slotsRoot = CreateChild(panel.transform, "Slots");
+            EnsureVerticalLayout(slotsRoot).spacing = 6f;
+
+            SaveSlotRow[] slots = new SaveSlotRow[SaveSlots.Count];
+
+            for (int i = 0; i < slots.Length; i++)
+            {
+                slots[i] = BuildSaveSlotRow(slotsRoot.transform, i + 1);
+            }
+
             Button play = CreateButton(panel.transform, "Play", "Jouer");
             Button quit = CreateButton(panel.transform, "Quit", "Quitter");
             TMP_Text version = CreateLabel(panel.transform, "Version", string.Empty, 16);
@@ -61,7 +74,32 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(screen, "_versionLabel", version);
             EditorSerialization.SetReference(screen, "_nameField", nameField);
             EditorSerialization.SetReference(screen, "_nameHint", nameHint);
+            EditorSerialization.SetArray(screen, "_slotRows", slots);
             EditorSerialization.SetString(screen, "_sessionSceneName", sessionSceneName);
+        }
+
+        /// <summary>
+        /// Une ligne d'emplacement : ce qu'il contient, un bouton pour l'ouvrir, un pour l'effacer.
+        /// Le bouton d'effacement est plus étroit que l'autre — c'est le geste qu'on veut faire par
+        /// choix et non par inadvertance en visant celui d'à côté.
+        /// </summary>
+        private static SaveSlotRow BuildSaveSlotRow(Transform parent, int slot)
+        {
+            GameObject row = CreateChild(parent, $"Slot{slot}");
+            EnsureRowLayout(row, 8f);
+
+            TMP_Text label = AsCell(CreateLabel(row.transform, "Label", $"Emplacement {slot}", BodySize), 1f);
+            Button select = CreateButton(row.transform, "Select", "Reprendre");
+            Button erase = CreateButton(row.transform, "Erase", "Effacer");
+            EnsureSize(erase.gameObject, new Vector2(120f, s_buttonSize.y));
+
+            SaveSlotRow component = EnsureComponent<SaveSlotRow>(row);
+            EditorSerialization.SetInt(component, "_slot", slot);
+            EditorSerialization.SetReference(component, "_label", label);
+            EditorSerialization.SetReference(component, "_selectButton", select);
+            EditorSerialization.SetReference(component, "_deleteButton", erase);
+
+            return component;
         }
 
         /// <summary>
@@ -274,6 +312,12 @@ namespace Donjon.Editor
             GameObject frame = CreateChild(root.transform, "Frame");
             EnsureImage(frame, new Color(0f, 0f, 0f, 0.5f));
             Stretch(frame.GetComponent<RectTransform>());
+
+            // L'unique jauge d'adaptation qu'un montage antérieur a posée doit disparaître : les
+            // trois qui l'ont remplacée occupent la place où elle se trouvait, et laissée là, elle
+            // s'affichait par-dessus elles.
+            DestroyChild(frame.transform, "AdaptationTrack");
+            DestroyChild(frame.transform, "AdaptationLabel");
 
             CreateAnchoredLabel(frame.transform, "Name", "ALIEN", BodySize, new Vector2(0f, -6f), new Vector2(720f, 28f));
 
@@ -879,10 +923,11 @@ namespace Donjon.Editor
             label.fontSize = size;
             label.alignment = TextAlignmentOptions.Center;
 
-            // Un texte trop long est coupé, jamais laissé déborder. Par défaut, TMP écrit hors de
-            // son rectangle : le texte passait alors par-dessus la colonne voisine, et deux
-            // libellés se chevauchaient sans que rien dans la hiérarchie ne le laisse voir.
-            label.overflowMode = TextOverflowModes.Ellipsis;
+            // Le débordement est laissé tel quel ici, et coupé sur les seules cellules de tableau,
+            // par AsCell. La coupure de TMP est tout ou rien : un texte qui ne tient pas dans la
+            // hauteur de son rectangle n'est pas raccourci, il n'est pas dessiné du tout. Sur une
+            // étiquette dont un groupe de disposition calcule la hauteur au point près, un pixel
+            // manquant suffirait alors à la faire disparaître — ce qui est bien pire que déborder.
             return label;
         }
 
@@ -908,6 +953,12 @@ namespace Donjon.Editor
             element.minWidth = 0f;
             element.preferredWidth = 0f;
             element.flexibleWidth = share;
+
+            // Une hauteur de ligne franche, et non celle que la rangée voudra bien laisser : la
+            // coupure de TMP ne dessine rien du tout quand le texte ne tient pas en hauteur, et
+            // une cellule d'un pixel trop courte serait vide au lieu d'être raccourcie.
+            element.minHeight = label.fontSize * 1.5f;
+            element.preferredHeight = label.fontSize * 1.5f;
             return label;
         }
 
