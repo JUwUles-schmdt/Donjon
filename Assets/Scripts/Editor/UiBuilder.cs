@@ -36,6 +36,7 @@ namespace Donjon.Editor
 
             GameObject panel = EnsurePanel(canvas.transform, "MainMenuPanel", new Vector2(620f, 420f));
             VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            MakeSelfSizing(panel);
             layout.spacing = 18f;
             layout.childAlignment = TextAnchor.MiddleCenter;
 
@@ -74,6 +75,7 @@ namespace Donjon.Editor
 
             GameObject panel = EnsurePanel(canvas.transform, "SessionPanel", new Vector2(700f, 620f));
             VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            MakeSelfSizing(panel);
             layout.spacing = 12f;
 
             // Composer la session à la main a laissé la place à la jonction en ligne : le bouton
@@ -154,6 +156,7 @@ namespace Donjon.Editor
 
             GameObject panel = EnsurePanel(parent, "PausePanel", new Vector2(460f, 320f));
             VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            MakeSelfSizing(panel);
             layout.spacing = 16f;
             layout.childAlignment = TextAnchor.MiddleCenter;
 
@@ -582,6 +585,7 @@ namespace Donjon.Editor
             rect.anchoredPosition = new Vector2(0f, -40f);
 
             VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            MakeSelfSizing(panel);
             layout.spacing = 12f;
 
             GameObject cardsRoot = CreateChild(panel.transform, "Cards");
@@ -625,6 +629,7 @@ namespace Donjon.Editor
             rect.anchoredPosition = new Vector2(0f, 120f);
 
             EnsureVerticalLayout(prompt);
+            MakeSelfSizing(prompt);
             CreateLabel(prompt.transform, "Label", text, BodySize);
 
             prompt.SetActive(false);
@@ -633,8 +638,11 @@ namespace Donjon.Editor
 
         private static ShopPanel BuildShop(Transform parent)
         {
-            GameObject panel = EnsurePanel(parent, "ShopPanel", new Vector2(640f, 480f));
+            // Cinq colonnes dont un bouton de cent quatre-vingts points ne tiennent pas dans six
+            // cent quarante : il restait moins de cent points par libellé, soit quatre caractères.
+            GameObject panel = EnsurePanel(parent, "ShopPanel", new Vector2(900f, 480f));
             VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            MakeSelfSizing(panel);
             layout.spacing = 10f;
 
             CreateLabel(panel.transform, "Title", "AMÉLIORATIONS", TitleSize);
@@ -667,8 +675,9 @@ namespace Donjon.Editor
         /// </summary>
         private static ArmoryPanel BuildArmory(Transform parent)
         {
-            GameObject panel = EnsurePanel(parent, "ArmoryPanel", new Vector2(720f, 420f));
+            GameObject panel = EnsurePanel(parent, "ArmoryPanel", new Vector2(880f, 420f));
             VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            MakeSelfSizing(panel);
             layout.spacing = 10f;
 
             CreateLabel(panel.transform, "Title", "ARMURERIE", TitleSize);
@@ -695,14 +704,13 @@ namespace Donjon.Editor
         private static WeaponChoiceRow BuildWeaponRow(Transform parent)
         {
             GameObject row = CreateChild(parent, "WeaponRowTemplate");
-            HorizontalLayoutGroup layout = EnsureComponent<HorizontalLayoutGroup>(row);
-            layout.spacing = 10f;
-            layout.childForceExpandWidth = true;
-            layout.childControlWidth = true;
+            EnsureRowLayout(row, 10f);
 
-            TMP_Text name = CreateLabel(row.transform, "Name", "ARME", BodySize);
-            TMP_Text stats = CreateLabel(row.transform, "Stats", "—", BodySize);
-            TMP_Text state = CreateLabel(row.transform, "State", string.Empty, BodySize);
+            // Les chiffres de l'arme prennent le plus de place : c'est la seule colonne qui porte
+            // trois valeurs, et la seule sur laquelle on compare deux armes.
+            TMP_Text name = AsCell(CreateLabel(row.transform, "Name", "ARME", BodySize), 1.6f);
+            TMP_Text stats = AsCell(CreateLabel(row.transform, "Stats", "—", BodySize), 4.2f);
+            TMP_Text state = AsCell(CreateLabel(row.transform, "State", string.Empty, BodySize), 1.2f, TextAlignmentOptions.Right);
             Button equip = CreateButton(row.transform, "Equip", "Équiper");
 
             WeaponChoiceRow component = EnsureComponent<WeaponChoiceRow>(row);
@@ -718,10 +726,7 @@ namespace Donjon.Editor
         private static SessionPlayerRow BuildSessionPlayerRow(Transform parent, int index)
         {
             GameObject row = CreateChild(parent, $"PlayerRow{index}");
-            HorizontalLayoutGroup layout = EnsureComponent<HorizontalLayoutGroup>(row);
-            layout.spacing = 12f;
-            layout.childForceExpandWidth = true;
-            layout.childControlWidth = true;
+            EnsureRowLayout(row, 12f);
 
             // L'armement a quitté cet écran pour l'armurerie du hub, et le retrait n'a plus lieu
             // d'être depuis que la composition est celle des connectés. Ce que des montages
@@ -730,7 +735,7 @@ namespace Donjon.Editor
             DestroyChild(row.transform, "WeaponLabel");
             DestroyChild(row.transform, "Remove");
 
-            TMP_Text name = CreateLabel(row.transform, "Name", $"Joueur {index}", BodySize);
+            TMP_Text name = AsCell(CreateLabel(row.transform, "Name", $"Joueur {index}", BodySize), 1f);
 
             SessionPlayerRow component = EnsureComponent<SessionPlayerRow>(row);
             EditorSerialization.SetReference(component, "_nameLabel", name);
@@ -763,15 +768,14 @@ namespace Donjon.Editor
         private static UpgradeTrackRow BuildUpgradeRow(Transform parent)
         {
             GameObject row = CreateChild(parent, "UpgradeRowTemplate");
-            HorizontalLayoutGroup layout = EnsureComponent<HorizontalLayoutGroup>(row);
-            layout.spacing = 10f;
-            layout.childForceExpandWidth = true;
-            layout.childControlWidth = true;
+            EnsureRowLayout(row, 10f);
 
-            TMP_Text name = CreateLabel(row.transform, "Name", "PISTE", BodySize);
-            TMP_Text tiers = CreateLabel(row.transform, "Tiers", "● ○ ○", BodySize);
-            TMP_Text effect = CreateLabel(row.transform, "Effect", "—", BodySize);
-            TMP_Text price = CreateLabel(row.transform, "Price", "0", BodySize);
+            // Cinq colonnes sur une même ligne : les poids donnent au libellé et à l'effet la
+            // place qu'il leur faut, et laissent aux paliers et au prix ce qui suffit à les lire.
+            TMP_Text name = AsCell(CreateLabel(row.transform, "Name", "PISTE", BodySize), 2.2f);
+            TMP_Text tiers = AsCell(CreateLabel(row.transform, "Tiers", "● ○ ○", BodySize), 1.1f, TextAlignmentOptions.Center);
+            TMP_Text effect = AsCell(CreateLabel(row.transform, "Effect", "—", BodySize), 2.4f);
+            TMP_Text price = AsCell(CreateLabel(row.transform, "Price", "0", BodySize), 1f, TextAlignmentOptions.Right);
             Button buy = CreateButton(row.transform, "Buy", "Acheter");
 
             UpgradeTrackRow component = EnsureComponent<UpgradeTrackRow>(row);
@@ -874,7 +878,54 @@ namespace Donjon.Editor
             label.text = text;
             label.fontSize = size;
             label.alignment = TextAlignmentOptions.Center;
+
+            // Un texte trop long est coupé, jamais laissé déborder. Par défaut, TMP écrit hors de
+            // son rectangle : le texte passait alors par-dessus la colonne voisine, et deux
+            // libellés se chevauchaient sans que rien dans la hiérarchie ne le laisse voir.
+            label.overflowMode = TextOverflowModes.Ellipsis;
             return label;
+        }
+
+        /// <summary>
+        /// Fait d'une étiquette une cellule de tableau : une seule ligne, coupée par des points de
+        /// suspension, et une largeur qui vient du partage de la ligne et non de son contenu.
+        ///
+        /// Sans elle, une rangée distribuait ses colonnes selon la largeur du texte de chacune :
+        /// une amélioration au libellé un peu long réduisait ses voisines en dessous du lisible,
+        /// et la même rangée n'avait pas deux fois la même forme d'une ligne à l'autre.
+        ///
+        /// Le retour à la ligne est coupé à dessein. Une cellule qui s'enroule sur deux lignes
+        /// grandit en hauteur, pousse la rangée, et fait déborder le panneau par le bas — où elle
+        /// recouvre alors le bouton de fermeture.
+        /// </summary>
+        private static TMP_Text AsCell(TMP_Text label, float share, TextAlignmentOptions alignment = TextAlignmentOptions.Left)
+        {
+            label.alignment = alignment;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+
+            LayoutElement element = EnsureComponent<LayoutElement>(label.gameObject);
+            element.minWidth = 0f;
+            element.preferredWidth = 0f;
+            element.flexibleWidth = share;
+            return label;
+        }
+
+        /// <summary>
+        /// Prépare une rangée à colonnes : l'espace se partage selon les poids donnés aux cellules,
+        /// et non également entre tout ce qui s'y trouve. Sans cela, le bouton de la rangée
+        /// s'étirerait comme le reste et mangerait la place du texte.
+        /// </summary>
+        private static HorizontalLayoutGroup EnsureRowLayout(GameObject row, float spacing)
+        {
+            HorizontalLayoutGroup layout = EnsureComponent<HorizontalLayoutGroup>(row);
+            layout.spacing = spacing;
+            layout.childControlWidth = true;
+            layout.childForceExpandWidth = false;
+            layout.childControlHeight = true;
+            layout.childForceExpandHeight = false;
+            layout.childAlignment = TextAnchor.MiddleLeft;
+            return layout;
         }
 
         private static Button CreateButton(Transform parent, string name, string label)
@@ -983,6 +1034,28 @@ namespace Donjon.Editor
             layout.childControlWidth = true;
             layout.padding = new RectOffset(16, 16, 16, 16);
             return layout;
+        }
+
+        /// <summary>
+        /// Fait suivre au panneau la hauteur de ce qu'il contient.
+        ///
+        /// Une pile dont la somme des éléments dépassait la hauteur écrite au montage débordait par
+        /// le bas, hors du fond sombre : les derniers éléments se retrouvaient posés sur le décor,
+        /// ou sur ce qu'un autre panneau affichait dessous. Un panneau qui mesure son contenu ne
+        /// peut plus déborder, et lui ajouter une ligne — un champ de pseudo, une jauge — ne
+        /// demande plus de corriger un chiffre à la main.
+        ///
+        /// À réserver aux panneaux de tête. Un ajusteur posé sur une pile déjà contenue dans une
+        /// autre se disputerait la hauteur avec elle : une pile imbriquée annonce déjà la hauteur
+        /// qu'il lui faut à celle qui la porte, et n'a rien à ajuster elle-même.
+        /// </summary>
+        private static void MakeSelfSizing(GameObject panel)
+        {
+            // Seule la hauteur est ajustée : la largeur reste celle qu'on a donnée au panneau,
+            // qui décide de la place laissée aux colonnes.
+            ContentSizeFitter fitter = EnsureComponent<ContentSizeFitter>(panel);
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         }
 
         private static T EnsureComponent<T>(GameObject go) where T : Component
