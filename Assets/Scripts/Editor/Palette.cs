@@ -109,8 +109,17 @@ namespace Donjon.Editor
 
         public static readonly Color Brigand = new Color(0.5f, 0.28f, 0.3f);
 
-        /// <summary>Les murs de l'arène : plus clairs que ceux du vaisseau, on y voit ce qui entre.</summary>
-        public static readonly Color ArenaWall = new Color(0.42f, 0.38f, 0.32f);
+        /// <summary>La muraille de l'arène : plus claire que celle du vaisseau, on y voit ce qui entre.</summary>
+        public static readonly Color ArenaWall = new Color(0.46f, 0.42f, 0.35f);
+
+        /// <summary>Le sable de la piste, sur lequel toute silhouette se détache.</summary>
+        public static readonly Color ArenaSand = new Color(0.72f, 0.62f, 0.42f);
+
+        /// <summary>Les gradins, plus sombres que la muraille : ils sont derrière, ils reculent.</summary>
+        public static readonly Color ArenaStands = new Color(0.34f, 0.31f, 0.28f);
+
+        /// <summary>Les portes tranchent sur la muraille : c'est par là que ça entre.</summary>
+        public static readonly Color ArenaGate = new Color(0.6f, 0.34f, 0.2f);
 
         // --- Alien ---
         public static readonly Color Alien = new Color(0.35f, 0.8f, 0.35f);

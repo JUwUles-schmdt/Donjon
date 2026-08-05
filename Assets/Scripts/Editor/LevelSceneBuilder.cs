@@ -273,8 +273,192 @@ namespace Donjon.Editor
             }
         }
 
-        /// <summary>Demi-côté de l'arène du colisée.</summary>
+        /// <summary>Demi-côté de l'arène du colisée, qui sert de mesure à tout le reste.</summary>
         private const float ArenaHalfSize = 20f;
+
+        /// <summary>Rayon du sable, à l'intérieur de la muraille : c'est là qu'on se bat.</summary>
+        private const float ArenaFightRadius = ArenaHalfSize;
+
+        /// <summary>Hauteur de la muraille qui ferme la piste.</summary>
+        private const float ArenaWallHeight = 4.5f;
+
+        /// <summary>Ouverture d'une porte, en degrés de muraille.</summary>
+        private const float ArenaGateDegrees = 15f;
+
+        /// <summary>
+        /// Bâtit l'arène : le sable, la muraille en segments percée de quatre portes, et les
+        /// gradins qui montent tout autour. Rend l'angle de chaque porte, dont le lâcher de vagues
+        /// tire ses points d'entrée.
+        ///
+        /// Ronde, et non carrée comme le premier montage. Ce n'est pas qu'une question d'allure :
+        /// dans une salle carrée, les coins sont des abris où l'on recule quand ça se gâte, et une
+        /// équipe adossée à deux murs ne se fait plus contourner. Un cercle n'a pas de coin — on y
+        /// est toujours prenable de dos, et c'est ce qui oblige à tourner avec la vague plutôt qu'à
+        /// tenir un point.
+        ///
+        /// Les gradins ne sont que du décor, sans collisionneur : ce qui retient l'équipe est la
+        /// muraille, et des marches solides autour d'elle ne serviraient qu'à s'y percher pour
+        /// regarder les vagues d'en haut.
+        /// </summary>
+        private static float[] BuildArena(Transform parent)
+        {
+            float[] gateAngles = { 45f, 135f, 225f, 315f };
+
+            BuildArenaStands(parent);
+            BuildArenaFloor(parent);
+            BuildArenaWall(parent, gateAngles);
+
+            foreach (float angle in gateAngles)
+            {
+                BuildArenaGate(parent, angle);
+            }
+
+            BuildArenaBraziers(parent);
+            return gateAngles;
+        }
+
+        /// <summary>
+        /// Les gradins : trois anneaux de plus en plus hauts en s'éloignant du sable. Empilés du
+        /// plus large au plus étroit, ils donnent des marches qui descendent vers la piste.
+        /// </summary>
+        private static void BuildArenaStands(Transform parent)
+        {
+            float[] radii = { ArenaFightRadius + 12f, ArenaFightRadius + 8f, ArenaFightRadius + 4f };
+            float[] heights = { 6f, 4f, 2f };
+
+            for (int i = 0; i < radii.Length; i++)
+            {
+                GameObject tier = EnsurePrimitive($"ArenaTier{i + 1}", PrimitiveType.Cylinder, new Vector3(0f, heights[i] * 0.5f, 0f));
+                tier.transform.SetParent(parent, true);
+                tier.transform.localScale = new Vector3(radii[i] * 2f, heights[i] * 0.5f, radii[i] * 2f);
+
+                // Le collisionneur d'un cylindre aplati reste une capsule, c'est-à-dire un dôme :
+                // laissé là, il poserait une bulle invisible par-dessus toute l'arène.
+                RemoveCollider(tier);
+                MaterialBuilder.Paint(tier, "ArenaStands", Palette.ArenaStands);
+            }
+        }
+
+        /// <summary>Le sable : un disque posé sur le sol, sans relief et sans collisionneur.</summary>
+        private static void BuildArenaFloor(Transform parent)
+        {
+            GameObject sand = EnsurePrimitive("ArenaSand", PrimitiveType.Cylinder, new Vector3(0f, 0.02f, 0f));
+            sand.transform.SetParent(parent, true);
+            sand.transform.localScale = new Vector3(ArenaFightRadius * 2f, 0.02f, ArenaFightRadius * 2f);
+            RemoveCollider(sand);
+            MaterialBuilder.Paint(sand, "ArenaSand", Palette.ArenaSand);
+        }
+
+        /// <summary>
+        /// La muraille, en segments posés le long du cercle. En segments parce que le montage n'a
+        /// que des cubes : un mur courbe se fait en juxtaposant des morceaux droits, chacun tourné
+        /// de sa part de cercle. Ceux qui tombent dans une embrasure ne sont pas posés.
+        /// </summary>
+        private static void BuildArenaWall(Transform parent, float[] gateAngles)
+        {
+            const int segments = 36;
+            float step = 360f / segments;
+
+            // Un peu plus long que sa part de cercle : sans ce recouvrement, chaque jointure
+            // laisserait une fente par laquelle on verrait le dehors.
+            float length = 2f * Mathf.PI * ArenaFightRadius / segments * 1.15f;
+
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = i * step;
+
+                if (IsInsideGate(angle, gateAngles))
+                {
+                    continue;
+                }
+
+                GameObject block = BuildBlock(
+                    parent,
+                    $"ArenaWall{i + 1}",
+                    OnCircle(angle, ArenaFightRadius, ArenaWallHeight * 0.5f),
+                    new Vector3(1f, ArenaWallHeight, length),
+                    "ArenaWall",
+                    Palette.ArenaWall);
+
+                // Tourné pour présenter sa longueur au cercle : posé droit, il ferait un mur
+                // hérissé de coins au lieu d'une courbe.
+                block.transform.rotation = Quaternion.Euler(0f, -angle, 0f);
+            }
+        }
+
+        /// <summary>Une porte : deux jambages et un linteau, qui encadrent l'embrasure.</summary>
+        private static void BuildArenaGate(Transform parent, float angle)
+        {
+            float half = ArenaGateDegrees * 0.5f;
+            string name = $"Gate{Mathf.RoundToInt(angle)}";
+
+            foreach (float side in new[] { -half, half })
+            {
+                GameObject post = BuildBlock(
+                    parent,
+                    $"{name}Post{(side < 0f ? "A" : "B")}",
+                    OnCircle(angle + side, ArenaFightRadius, ArenaWallHeight * 0.6f),
+                    new Vector3(1.6f, ArenaWallHeight * 1.2f, 1.6f),
+                    "ArenaGate",
+                    Palette.ArenaGate);
+
+                post.transform.rotation = Quaternion.Euler(0f, -angle, 0f);
+            }
+
+            GameObject lintel = BuildBlock(
+                parent,
+                $"{name}Lintel",
+                OnCircle(angle, ArenaFightRadius, ArenaWallHeight * 1.15f),
+                new Vector3(1.6f, 0.8f, ArenaGateDegrees * Mathf.Deg2Rad * ArenaFightRadius + 2f),
+                "ArenaGate",
+                Palette.ArenaGate);
+
+            lintel.transform.rotation = Quaternion.Euler(0f, -angle, 0f);
+        }
+
+        /// <summary>
+        /// Les braseros du pourtour. Le colisée est à ciel ouvert, mais la muraille et les gradins
+        /// portent une ombre franche sur le sable : sans eux, la moitié de la piste se joue dans le
+        /// noir selon l'heure qu'indique la lumière de la scène.
+        /// </summary>
+        private static void BuildArenaBraziers(Transform parent)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                float angle = i * 60f + 30f;
+
+                GameObject brazier = FindOrCreateChild(parent, $"Brazier{i + 1}");
+                brazier.transform.position = OnCircle(angle, ArenaFightRadius - 1f, ArenaWallHeight);
+
+                Light light = EnsureComponent<Light>(brazier);
+                light.type = LightType.Point;
+                light.color = Palette.Torch;
+                light.range = 26f;
+                light.intensity = 2.4f;
+                light.shadows = LightShadows.None;
+            }
+        }
+
+        /// <summary>Vrai quand cet angle tombe dans l'embrasure d'une porte.</summary>
+        private static bool IsInsideGate(float angle, float[] gateAngles)
+        {
+            foreach (float gate in gateAngles)
+            {
+                if (Mathf.Abs(Mathf.DeltaAngle(angle, gate)) <= ArenaGateDegrees * 0.5f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Un point du cercle de l'arène, à l'angle, au rayon et à la hauteur donnés.</summary>
+        private static Vector3 OnCircle(float degrees, float radius, float height)
+        {
+            float radians = degrees * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Sin(radians) * radius, height, Mathf.Cos(radians) * radius);
+        }
 
         /// <summary>
         /// Le colisée : une arène close, des vagues d'ennemis venus des autres niveaux, un gardien
@@ -290,34 +474,37 @@ namespace Donjon.Editor
             GameObject root = EnsureRoot();
             ColosseumLevelController controller = EnsureComponent<ColosseumLevelController>(root);
 
-            StretchGround(Vector3.zero, new Vector3(ArenaHalfSize * 0.22f, 1f, ArenaHalfSize * 0.22f));
+            StretchGround(Vector3.zero, new Vector3(ArenaHalfSize * 0.35f, 1f, ArenaHalfSize * 0.35f));
 
+            // Les quatre murs droits d'un montage antérieur n'ont plus lieu d'être : la muraille
+            // est maintenant faite de segments, et les laisser barrerait l'arène en croix.
             GameObject arena = FindOrCreate("Arena");
             arena.transform.position = Vector3.zero;
 
-            float wallY = 5f;
-            float span = ArenaHalfSize * 2f;
+            foreach (string wall in new[] { "WallNorth", "WallSouth", "WallEast", "WallWest" })
+            {
+                DestroyByName(wall);
+            }
 
-            BuildBlock(arena.transform, "WallNorth", new Vector3(0f, wallY, ArenaHalfSize), new Vector3(span, 10f, 1f), "ArenaWall", Palette.ArenaWall);
-            BuildBlock(arena.transform, "WallSouth", new Vector3(0f, wallY, -ArenaHalfSize), new Vector3(span, 10f, 1f), "ArenaWall", Palette.ArenaWall);
-            BuildBlock(arena.transform, "WallEast", new Vector3(ArenaHalfSize, wallY, 0f), new Vector3(1f, 10f, span), "ArenaWall", Palette.ArenaWall);
-            BuildBlock(arena.transform, "WallWest", new Vector3(-ArenaHalfSize, wallY, 0f), new Vector3(1f, 10f, span), "ArenaWall", Palette.ArenaWall);
+            float[] gateAngles = BuildArena(arena.transform);
 
-            // Les portes par lesquelles entrent les vagues : quatre coins, pour que l'équipe ne
-            // puisse pas se poster face à une seule et attendre.
+            // Les portes par lesquelles entrent les vagues : quatre, aux quatre points de la
+            // muraille, pour que l'équipe ne puisse pas se poster face à une seule et attendre.
             GameObject spawnerRoot = FindOrCreate("ArenaGates");
             spawnerRoot.transform.position = Vector3.zero;
             WaveSpawner spawner = EnsureComponent<WaveSpawner>(spawnerRoot);
 
-            float gate = ArenaHalfSize - 3f;
+            Transform[] gates = new Transform[gateAngles.Length];
 
-            Transform[] gates =
+            for (int i = 0; i < gateAngles.Length; i++)
             {
-                BuildAmbushPost(spawnerRoot.transform, "GateNE", new Vector3(gate, 1.1f, gate)),
-                BuildAmbushPost(spawnerRoot.transform, "GateNW", new Vector3(-gate, 1.1f, gate)),
-                BuildAmbushPost(spawnerRoot.transform, "GateSE", new Vector3(gate, 1.1f, -gate)),
-                BuildAmbushPost(spawnerRoot.transform, "GateSW", new Vector3(-gate, 1.1f, -gate))
-            };
+                // Les assaillants naissent dans l'embrasure et non au centre : on les voit arriver
+                // par une porte, ce qui donne une seconde pour décider de quel côté aller.
+                gates[i] = BuildAmbushPost(
+                    spawnerRoot.transform,
+                    $"Gate{i + 1}",
+                    OnCircle(gateAngles[i], ArenaFightRadius - 1.5f, 1.1f));
+            }
 
             EditorSerialization.SetArray(spawner, "_spawnPoints", gates);
             EditorSerialization.SetArray(spawner, "_templates", new Object[]
