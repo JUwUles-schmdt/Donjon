@@ -3,6 +3,9 @@ using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
 using Donjon.Gameplay.Levels.Cleaning;
+using Donjon.Gameplay.Levels.Hunt;
+using Donjon.Gameplay.Levels.Convoy;
+using Donjon.Gameplay.Levels.Colosseum;
 using Donjon.Gameplay.Levels.Pirate;
 using Donjon.Gameplay.Player;
 using UnityEngine;
@@ -38,6 +41,15 @@ namespace Donjon.Editor
                     break;
                 case CatalogBuilder.AlienScene:
                     BuildAlien();
+                    break;
+                case CatalogBuilder.RatHuntScene:
+                    BuildRatHunt();
+                    break;
+                case CatalogBuilder.ConvoyScene:
+                    BuildConvoy(player);
+                    break;
+                case CatalogBuilder.ColosseumScene:
+                    BuildColosseum();
                     break;
                 default:
                     Debug.LogWarning($"LevelSceneBuilder : aucun contenu connu pour la scène {sceneName}, elle restera vide.");
@@ -215,6 +227,336 @@ namespace Donjon.Editor
             // Sans ombres : quatre sources qui en projettent dans une salle à piliers coûtent cher
             // pour un niveau dont l'enjeu est de voir la poussière, pas de voir les ombres.
             light.shadows = LightShadows.None;
+        }
+
+        /// <summary>
+        /// Cave aux rats : la même cave que le ménage, peuplée de bêtes qui détalent.
+        ///
+        /// Le décor est repris tel quel, et c'est voulu : deux niveaux faciles dans le même sous-sol
+        /// donnent au château une cohérence que quatre décors sans rapport ne donneraient pas, et
+        /// ce qui change d'un niveau à l'autre — balayer, ou courir après — se voit d'autant mieux
+        /// que le reste ne change pas.
+        /// </summary>
+        private static void BuildRatHunt()
+        {
+            GameObject root = EnsureRoot();
+            RatHuntLevelController controller = EnsureComponent<RatHuntLevelController>(root);
+            EditorSerialization.SetFloat(controller, "_timeLimitSeconds", 150f);
+
+            BuildCave();
+
+            Vector3[] burrows =
+            {
+                new Vector3(-9f, 0.35f, 6f),
+                new Vector3(7f, 0.35f, 9f),
+                new Vector3(11f, 0.35f, -3f),
+                new Vector3(-6f, 0.35f, -9f),
+                new Vector3(2f, 0.35f, 2f),
+                new Vector3(-11f, 0.35f, -2f),
+                new Vector3(9f, 0.35f, 4f)
+            };
+
+            for (int i = 0; i < burrows.Length; i++)
+            {
+                GameObject rat = EnsurePrimitive($"Rat{i + 1}", PrimitiveType.Capsule, burrows[i]);
+                rat.transform.localScale = new Vector3(0.5f, 0.35f, 0.5f);
+                MaterialBuilder.Paint(rat, "Rat", Palette.Rat);
+
+                // Peu de points de vie : ce qui coûte, c'est de le toucher, pas de l'abattre.
+                EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(rat), "_maxHealth", 8f);
+
+                Rat component = EnsureComponent<Rat>(rat);
+                EditorSerialization.SetFloat(component, "_fleeRadius", 7f);
+                EditorSerialization.SetFloat(component, "_fleeSpeed", 6.5f);
+                EditorSerialization.SetFloat(component, "_wanderSpeed", 1.8f);
+                EditorSerialization.SetFloat(component, "_roamRadius", 12f);
+            }
+        }
+
+        /// <summary>Demi-côté de l'arène du colisée.</summary>
+        private const float ArenaHalfSize = 20f;
+
+        /// <summary>
+        /// Le colisée : une arène close, des vagues d'ennemis venus des autres niveaux, un gardien
+        /// pour finir.
+        ///
+        /// Les modèles d'assaillants sont montés ici et non empruntés à leurs scènes : une scène ne
+        /// peut pas lire le contenu d'une autre, et c'est tant mieux — le colisée choisit ce qu'il
+        /// convoque et ce qu'il en fait, plutôt que d'hériter des réglages d'un niveau dont
+        /// l'équilibre n'était pas le sien.
+        /// </summary>
+        private static void BuildColosseum()
+        {
+            GameObject root = EnsureRoot();
+            ColosseumLevelController controller = EnsureComponent<ColosseumLevelController>(root);
+
+            StretchGround(Vector3.zero, new Vector3(ArenaHalfSize * 0.22f, 1f, ArenaHalfSize * 0.22f));
+
+            GameObject arena = FindOrCreate("Arena");
+            arena.transform.position = Vector3.zero;
+
+            float wallY = 5f;
+            float span = ArenaHalfSize * 2f;
+
+            BuildBlock(arena.transform, "WallNorth", new Vector3(0f, wallY, ArenaHalfSize), new Vector3(span, 10f, 1f), "ArenaWall", Palette.ArenaWall);
+            BuildBlock(arena.transform, "WallSouth", new Vector3(0f, wallY, -ArenaHalfSize), new Vector3(span, 10f, 1f), "ArenaWall", Palette.ArenaWall);
+            BuildBlock(arena.transform, "WallEast", new Vector3(ArenaHalfSize, wallY, 0f), new Vector3(1f, 10f, span), "ArenaWall", Palette.ArenaWall);
+            BuildBlock(arena.transform, "WallWest", new Vector3(-ArenaHalfSize, wallY, 0f), new Vector3(1f, 10f, span), "ArenaWall", Palette.ArenaWall);
+
+            // Les portes par lesquelles entrent les vagues : quatre coins, pour que l'équipe ne
+            // puisse pas se poster face à une seule et attendre.
+            GameObject spawnerRoot = FindOrCreate("ArenaGates");
+            spawnerRoot.transform.position = Vector3.zero;
+            WaveSpawner spawner = EnsureComponent<WaveSpawner>(spawnerRoot);
+
+            float gate = ArenaHalfSize - 3f;
+
+            Transform[] gates =
+            {
+                BuildAmbushPost(spawnerRoot.transform, "GateNE", new Vector3(gate, 1.1f, gate)),
+                BuildAmbushPost(spawnerRoot.transform, "GateNW", new Vector3(-gate, 1.1f, gate)),
+                BuildAmbushPost(spawnerRoot.transform, "GateSE", new Vector3(gate, 1.1f, -gate)),
+                BuildAmbushPost(spawnerRoot.transform, "GateSW", new Vector3(-gate, 1.1f, -gate))
+            };
+
+            EditorSerialization.SetArray(spawner, "_spawnPoints", gates);
+            EditorSerialization.SetArray(spawner, "_templates", new Object[]
+            {
+                BuildArenaPieceTemplate(),
+                BuildArenaBrawlerTemplate(),
+                BuildArenaRatTemplate()
+            });
+
+            AdaptiveAlien boss = BuildArenaBoss();
+
+            EditorSerialization.SetReference(controller, "_spawner", spawner);
+            EditorSerialization.SetReference(controller, "_boss", boss);
+            EditorSerialization.SetInt(controller, "_waveCount", 5);
+            EditorSerialization.SetInt(controller, "_firstWaveSize", 3);
+            EditorSerialization.SetInt(controller, "_waveGrowth", 2);
+            EditorSerialization.SetFloat(controller, "_breathSeconds", 4f);
+        }
+
+        /// <summary>La garde d'échecs de l'arène : elle charge, et rien d'autre.</summary>
+        private static GameObject BuildArenaPieceTemplate()
+        {
+            GameObject piece = EnsurePrimitive("ArenaPieceTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
+            MaterialBuilder.Paint(piece, "ChessPiece3", Palette.ChessPieces[2]);
+            EnsureComponent<EnemyTelegraph>(piece);
+
+            ChessPiece component = EnsureComponent<ChessPiece>(piece);
+            EditorSerialization.SetString(component, "_displayName", "Garde");
+            EditorSerialization.SetFloat(component, "_maxHealth", 55f);
+            EditorSerialization.SetFloat(component, "_damagePerHit", 12f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 2f);
+            EditorSerialization.SetFloat(component, "_range", 3f);
+            EditorSerialization.SetFloat(component, "_moveSpeed", 3f);
+
+            // Le secteur couvre l'arène entière : ailleurs il retient la pièce dans sa salle, ici
+            // il n'y a qu'une salle et rien à retenir.
+            EditorSerialization.SetFloat(component, "_roamRadius", ArenaHalfSize * 2f);
+            EditorSerialization.SetEnumArray(component, "_abilities", (int)ChessAbility.Charge);
+            EditorSerialization.SetFloat(component, "_abilityChance", 0.5f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenAbilities", 7f);
+            EditorSerialization.SetInt(component, "_cloneBudget", 0);
+            EditorSerialization.SetFloat(component, "_chargeRange", 16f);
+            EditorSerialization.SetFloat(component, "_chargeSpeed", 20f);
+            EditorSerialization.SetFloat(component, "_chargeSeconds", 0.8f);
+            EditorSerialization.SetFloat(component, "_chargeDamage", 16f);
+            EditorSerialization.SetFloat(component, "_chargeKnockback", 12f);
+
+            piece.SetActive(false);
+            return piece;
+        }
+
+        /// <summary>Le spadassin de l'arène : le pirate d'abordage, à pied et sans navire.</summary>
+        private static GameObject BuildArenaBrawlerTemplate()
+        {
+            GameObject brawler = EnsurePrimitive("ArenaBrawlerTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
+            brawler.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
+            MaterialBuilder.Paint(brawler, "Pirate", Palette.Pirate);
+
+            EnsureComponent<EnemyTelegraph>(brawler);
+            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(brawler), "_maxHealth", 30f);
+
+            PirateBoarder component = EnsureComponent<PirateBoarder>(brawler);
+            EditorSerialization.SetFloat(component, "_moveSpeed", 3.8f);
+            EditorSerialization.SetFloat(component, "_damagePerHit", 8f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.6f);
+            EditorSerialization.SetFloat(component, "_range", 2.2f);
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.45f);
+
+            brawler.SetActive(false);
+            return brawler;
+        }
+
+        /// <summary>
+        /// Le rat de l'arène. Il ne blesse personne et c'est tout son intérêt : au milieu d'une
+        /// vague, il oblige à distinguer ce qui menace de ce qui court, et une équipe qui frappe
+        /// tout ce qui bouge perdra son temps sur lui.
+        /// </summary>
+        private static GameObject BuildArenaRatTemplate()
+        {
+            GameObject rat = EnsurePrimitive("ArenaRatTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
+            rat.transform.localScale = new Vector3(0.5f, 0.35f, 0.5f);
+            MaterialBuilder.Paint(rat, "Rat", Palette.Rat);
+
+            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(rat), "_maxHealth", 8f);
+
+            Rat component = EnsureComponent<Rat>(rat);
+            EditorSerialization.SetFloat(component, "_fleeRadius", 6f);
+            EditorSerialization.SetFloat(component, "_fleeSpeed", 6f);
+            EditorSerialization.SetFloat(component, "_roamRadius", ArenaHalfSize);
+
+            rat.SetActive(false);
+            return rat;
+        }
+
+        /// <summary>
+        /// Le gardien de l'arène : l'alien, éteint jusqu'à la dernière vague. Il vient avec son ATH,
+        /// ses annonces et son adaptation — de quoi faire un dernier temps sans rien écrire de neuf.
+        /// </summary>
+        private static AdaptiveAlien BuildArenaBoss()
+        {
+            GameObject go = EnsurePrimitive("ArenaBoss", PrimitiveType.Capsule, new Vector3(0f, 1.5f, 12f));
+            go.transform.localScale = new Vector3(1.5f, 1.5f, 1.5f);
+            MaterialBuilder.Paint(go, "Alien", Palette.Alien);
+
+            EnsureComponent<EnemyTelegraph>(go);
+
+            AdaptiveAlien alien = EnsureComponent<AdaptiveAlien>(go);
+            EditorSerialization.SetFloat(alien, "_maxHealth", 320f);
+            EditorSerialization.SetFloat(alien, "_adaptationPerHit", 0.03f);
+            EditorSerialization.SetFloat(alien, "_maxResistance", 0.6f);
+
+            AlienBossPattern pattern = EnsureComponent<AlienBossPattern>(go);
+            EditorSerialization.SetFloat(pattern, "_moveSpeed", 3.5f);
+            EditorSerialization.SetFloat(pattern, "_meleeTelegraphSeconds", 0.7f);
+            EditorSerialization.SetFloat(pattern, "_meleeDamage", 18f);
+            EditorSerialization.SetFloat(pattern, "_meleeRange", 4f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenMelee", 3f);
+            EditorSerialization.SetFloat(pattern, "_leapTelegraphSeconds", 1.1f);
+            EditorSerialization.SetFloat(pattern, "_leapRiseSeconds", 0.75f);
+            EditorSerialization.SetFloat(pattern, "_leapDiveSeconds", 0.45f);
+            EditorSerialization.SetFloat(pattern, "_leapKnockback", 14f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenLeaps", 9f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenRushes", 11f);
+            EditorSerialization.SetReference(pattern, "_shockwave", VfxBuilder.BuildShockwave(go.transform, -0.95f, 5.5f));
+
+            UiBuilder.BuildAlienHud(alien, pattern);
+
+            go.SetActive(false);
+            return alien;
+        }
+
+        /// <summary>Longueur de la route du convoi, en unités.</summary>
+        private const float ConvoyRouteLength = 240f;
+
+        /// <summary>
+        /// Le convoi : une charrette qui avance seule, et ce qui monte dessus en chemin.
+        ///
+        /// La charrette est le navire du niveau pirate, sans son gouvernail : même composant, même
+        /// plateau qui emporte ses passagers. Ce qui a demandé du travail là-bas — un véhicule qui
+        /// porte des joueurs sans se disputer leur position avec la physique — n'a pas à être
+        /// réinventé parce que le décor a changé.
+        /// </summary>
+        private static void BuildConvoy(GameObject player)
+        {
+            GameObject root = EnsureRoot();
+            ConvoyLevelController controller = EnsureComponent<ConvoyLevelController>(root);
+
+            StretchGround(new Vector3(0f, 0f, ConvoyRouteLength * 0.5f), new Vector3(4f, 1f, 28f));
+
+            GameObject cart = EnsurePrimitive("Cart", PrimitiveType.Cube, new Vector3(0f, 0.5f, 0f));
+            cart.transform.localScale = new Vector3(6f, 1.5f, 10f);
+            cart.transform.rotation = Quaternion.identity;
+            SetGroundLayer(cart);
+            MaterialBuilder.Paint(cart, "Cart", Palette.Cart);
+
+            ShipController cartController = EnsureComponent<ShipController>(cart);
+
+            // Lente : c'est une charrette, et l'équipe doit avoir le temps de se battre dessus.
+            EditorSerialization.SetFloat(cartController, "_maxSpeed", 6f);
+            EditorSerialization.SetFloat(cartController, "_acceleration", 2f);
+
+            GameObject deck = FindOrCreateChild(cart.transform, "Bed");
+            deck.transform.localPosition = Vector3.zero;
+
+            BoxCollider bedVolume = EnsureComponent<BoxCollider>(deck);
+            bedVolume.isTrigger = true;
+            bedVolume.center = new Vector3(0f, 1f, 0f);
+            bedVolume.size = new Vector3(1f, 1.6f, 1f);
+            EditorSerialization.SetReference(EnsureComponent<ShipDeck>(deck), "_ship", cartController);
+
+            if (player != null)
+            {
+                player.transform.SetPositionAndRotation(new Vector3(0f, 2.6f, -2f), Quaternion.identity);
+            }
+
+            GameObject finish = EnsurePrimitive("ConvoyFinish", PrimitiveType.Cylinder, new Vector3(0f, 0.05f, ConvoyRouteLength));
+            finish.transform.localScale = new Vector3(10f, 0.05f, 10f);
+            RemoveCollider(finish);
+            MaterialBuilder.Paint(finish, "FinishZone", Palette.FinishZone);
+
+            // Les assaillants naissent devant la charrette, jamais dessus : posés sur le plateau,
+            // ils apparaîtraient au contact et frapperaient avant d'avoir été vus.
+            GameObject spawnerRoot = FindOrCreate("ConvoyAmbush");
+            spawnerRoot.transform.position = Vector3.zero;
+            WaveSpawner spawner = EnsureComponent<WaveSpawner>(spawnerRoot);
+
+            Transform[] posts =
+            {
+                BuildAmbushPost(spawnerRoot.transform, "PostLeft", new Vector3(-9f, 1.1f, 12f)),
+                BuildAmbushPost(spawnerRoot.transform, "PostRight", new Vector3(9f, 1.1f, 12f)),
+                BuildAmbushPost(spawnerRoot.transform, "PostFront", new Vector3(0f, 1.1f, 16f))
+            };
+
+            EditorSerialization.SetArray(spawner, "_spawnPoints", posts);
+            EditorSerialization.SetArray(spawner, "_templates", new Object[] { BuildBrigandTemplate(cartController) });
+
+            EditorSerialization.SetReference(controller, "_cart", cartController);
+            EditorSerialization.SetReference(controller, "_finish", finish.transform);
+            EditorSerialization.SetReference(controller, "_spawner", spawner);
+            EditorSerialization.SetFloat(controller, "_metersBetweenWaves", 45f);
+            EditorSerialization.SetInt(controller, "_firstWaveSize", 2);
+            EditorSerialization.SetInt(controller, "_waveGrowth", 1);
+        }
+
+        /// <summary>
+        /// Un poste d'embuscade, rattaché à la charrette : les vagues naissent devant elle où
+        /// qu'elle soit rendue, et non à trois endroits fixes de la route qu'elle aurait dépassés.
+        /// </summary>
+        private static Transform BuildAmbushPost(Transform parent, string name, Vector3 offset)
+        {
+            GameObject post = FindOrCreateChild(parent, name);
+            post.transform.localPosition = offset;
+            return post.transform;
+        }
+
+        /// <summary>
+        /// Le brigand : le pirate d'abordage, sous un autre nom. Il fait déjà exactement ce qu'on
+        /// attend ici — marcher vers l'équipe sur un plateau qui bouge, annoncer son coup, frapper —
+        /// et lui écrire un jumeau n'aurait produit qu'un second fichier à corriger deux fois.
+        /// </summary>
+        private static GameObject BuildBrigandTemplate(ShipController cart)
+        {
+            GameObject brigand = EnsurePrimitive("BrigandTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
+            brigand.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
+            MaterialBuilder.Paint(brigand, "Brigand", Palette.Brigand);
+
+            EnsureComponent<EnemyTelegraph>(brigand);
+            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(brigand), "_maxHealth", 34f);
+
+            PirateBoarder component = EnsureComponent<PirateBoarder>(brigand);
+            EditorSerialization.SetReference(component, "_ship", cart);
+            EditorSerialization.SetFloat(component, "_moveSpeed", 3.6f);
+            EditorSerialization.SetFloat(component, "_damagePerHit", 9f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.8f);
+            EditorSerialization.SetFloat(component, "_range", 2.2f);
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.45f);
+
+            brigand.SetActive(false);
+            return brigand;
         }
 
         /// <summary>Distance à parcourir jusqu'à l'arrivée, en unités.</summary>

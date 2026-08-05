@@ -29,6 +29,9 @@ namespace Donjon.Editor
         public const string PirateScene = "Pirate";
         public const string ChessScene = "Chess";
         public const string AlienScene = "Alien";
+        public const string RatHuntScene = "RatHunt";
+        public const string ConvoyScene = "Convoy";
+        public const string ColosseumScene = "Colosseum";
 
         /// <summary>Description d'un niveau du jeu : identifiant, libellé, pool et scène.</summary>
         private static readonly (string Id, string Name, Difficulty Pool, string Scene)[] s_levels =
@@ -36,7 +39,10 @@ namespace Donjon.Editor
             ("menage", "Ménage au château", Difficulty.Facile, CleaningScene),
             ("pirate", "Haute mer", Difficulty.Moyen, PirateScene),
             ("echecs", "Salles d'échecs", Difficulty.Difficile, ChessScene),
-            ("alien", "Chasse à l'alien", Difficulty.Difficile, AlienScene)
+            ("alien", "Chasse à l'alien", Difficulty.Difficile, AlienScene),
+            ("rats", "Cave aux rats", Difficulty.Facile, RatHuntScene),
+            ("convoi", "Le convoi", Difficulty.Moyen, ConvoyScene),
+            ("colisee", "Le colisée", Difficulty.Difficile, ColosseumScene)
         };
 
         /// <summary>

@@ -100,6 +100,18 @@ namespace Donjon.Editor
             new Color(0.18f, 0.14f, 0.13f)
         };
 
+        // --- Cave aux rats, convoi, colisée ---
+
+        /// <summary>Le rat : plus clair que la pierre de la cave, sans quoi on ne le verrait pas fuir.</summary>
+        public static readonly Color Rat = new Color(0.55f, 0.5f, 0.45f);
+
+        public static readonly Color Cart = new Color(0.46f, 0.33f, 0.18f);
+
+        public static readonly Color Brigand = new Color(0.5f, 0.28f, 0.3f);
+
+        /// <summary>Les murs de l'arène : plus clairs que ceux du vaisseau, on y voit ce qui entre.</summary>
+        public static readonly Color ArenaWall = new Color(0.42f, 0.38f, 0.32f);
+
         // --- Alien ---
         public static readonly Color Alien = new Color(0.35f, 0.8f, 0.35f);
 
