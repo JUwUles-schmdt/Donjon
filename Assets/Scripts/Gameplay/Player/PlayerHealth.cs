@@ -199,6 +199,25 @@ namespace Donjon.Gameplay.Player
             _health.Heal(amount);
         }
 
+        /// <summary>
+        /// Ajoute des points de vie maximum, et les rend dans la foulée.
+        ///
+        /// Rendus, parce qu'un bonus de vie qui ne remplirait pas ce qu'il ajoute ne se sentirait
+        /// qu'au prochain soin : on l'aurait ramassé sans rien voir changer.
+        /// </summary>
+        public void AddMaxHealthBonus(float amount)
+        {
+            if (amount <= 0f)
+            {
+                return;
+            }
+
+            EnsureReady();
+            _baseMaxHealth += amount;
+            RefreshMaxHealth();
+            _health.Heal(amount);
+        }
+
         /// <summary>Remet le joueur debout avec une fraction de ses points de vie maximum.</summary>
         public void Revive()
         {

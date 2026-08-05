@@ -95,6 +95,12 @@ namespace Donjon.Editor
             PlayerSpell spell = root.AddComponent<PlayerSpell>();
             root.AddComponent<ReviveInteraction>();
 
+            // Les trouvailles du dédale agissent sur les trois composants ci-dessus : elles vivent
+            // donc sur l'avatar, et non dans le niveau qui les distribue.
+            PlayerPowerUps powers = root.AddComponent<PlayerPowerUps>();
+            EditorSerialization.SetReference(powers, "_powerAction", FindPlayerAction("Power"));
+            EditorSerialization.SetReference(powers, "_blastVfx", VfxBuilder.BuildShockwave(root.transform, -0.9f, 7f));
+
             WeaponAnimator animator = weaponAnchor.gameObject.AddComponent<WeaponAnimator>();
             EditorSerialization.SetReference(animator, "_aimPivot", cameraPivot);
             EditorSerialization.SetReference(animator, "_sweep", VfxBuilder.BuildSweep(weaponAnchor));

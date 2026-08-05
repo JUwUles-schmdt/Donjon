@@ -11,6 +11,9 @@ namespace Donjon.Core.Levels
     {
         [SerializeField] private string _id;
         [SerializeField] private string _displayName;
+
+        [Tooltip("Ce que le niveau demande, en une phrase.")]
+        [SerializeField, TextArea] private string _description;
         [SerializeField] private Difficulty _difficulty;
         [SerializeField] private string _sceneName;
 
@@ -18,6 +21,13 @@ namespace Donjon.Core.Levels
         public string Id => _id;
 
         public string DisplayName => _displayName;
+
+        /// <summary>
+        /// Ce que le niveau demande, en une phrase. Le tableau de quêtes n'annonçait qu'un nom et
+        /// un gain : on choisissait un niveau sans savoir ce qu'on allait y faire, ce qui rendait
+        /// le choix de l'arme impossible à préparer et la difficulté impossible à juger.
+        /// </summary>
+        public string Description => _description;
 
         public Difficulty Difficulty => _difficulty;
 
@@ -28,12 +38,13 @@ namespace Donjon.Core.Levels
         /// Renseigne la définition par code. Utilisé par le générateur de montage et par les tests,
         /// car les champs sérialisés ne sont pas accessibles autrement hors de l'inspecteur.
         /// </summary>
-        public void Configure(string id, string displayName, Difficulty difficulty, string sceneName)
+        public void Configure(string id, string displayName, Difficulty difficulty, string sceneName, string description = "")
         {
             _id = id;
             _displayName = displayName;
             _difficulty = difficulty;
             _sceneName = sceneName;
+            _description = description;
         }
     }
 }

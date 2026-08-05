@@ -32,17 +32,27 @@ namespace Donjon.Editor
         public const string RatHuntScene = "RatHunt";
         public const string ConvoyScene = "Convoy";
         public const string ColosseumScene = "Colosseum";
+        public const string VaultScene = "Vault";
 
         /// <summary>Description d'un niveau du jeu : identifiant, libellé, pool et scène.</summary>
-        private static readonly (string Id, string Name, Difficulty Pool, string Scene)[] s_levels =
+        private static readonly (string Id, string Name, Difficulty Pool, string Scene, string Description)[] s_levels =
         {
-            ("menage", "Ménage au château", Difficulty.Facile, CleaningScene),
-            ("pirate", "Haute mer", Difficulty.Moyen, PirateScene),
-            ("echecs", "Salles d'échecs", Difficulty.Difficile, ChessScene),
-            ("alien", "Chasse à l'alien", Difficulty.Difficile, AlienScene),
-            ("rats", "Cave aux rats", Difficulty.Facile, RatHuntScene),
-            ("convoi", "Le convoi", Difficulty.Moyen, ConvoyScene),
-            ("colisee", "Le colisée", Difficulty.Difficile, ColosseumScene)
+            ("menage", "Ménage au château", Difficulty.Facile, CleaningScene,
+                "Effacer cinq taches dans une cave, au balai, avant la fin du minuteur."),
+            ("pirate", "Haute mer", Difficulty.Moyen, PirateScene,
+                "Mener le navire à bon port sous le feu des chaloupes, puis abattre ce qui garde l'arrivée."),
+            ("echecs", "Salles d'échecs", Difficulty.Difficile, ChessScene,
+                "Six salles murées, une garde par salle, chacune plus retorse que la précédente."),
+            ("alien", "Chasse à l'alien", Difficulty.Difficile, AlienScene,
+                "Un boss qui s'endurcit contre ce qui le frappe, et qui se dérobe à mi-combat."),
+            ("rats", "Cave aux rats", Difficulty.Facile, RatHuntScene,
+                "Sept bêtes qui détalent. Il faut les rattraper avant de les frapper."),
+            ("convoi", "Le convoi", Difficulty.Moyen, ConvoyScene,
+                "Une charrette qui avance seule, et des brigands qui viennent la casser."),
+            ("colisee", "Le colisée", Difficulty.Difficile, ColosseumScene,
+                "Cinq vagues d'assaillants venus des autres niveaux, puis un gardien."),
+            ("dedale", "Le dédale aux coffres", Difficulty.Difficile, VaultScene,
+                "Un labyrinthe immense dont il faut ressortir. Les coffres qu'on y ouvre arment ceux qui font le détour.")
         };
 
         /// <summary>
@@ -250,10 +260,10 @@ namespace Donjon.Editor
             EditorFolders.Ensure(LevelsFolder);
             List<LevelDefinition> levels = new List<LevelDefinition>();
 
-            foreach ((string id, string name, Difficulty pool, string scene) in s_levels)
+            foreach ((string id, string name, Difficulty pool, string scene, string description) in s_levels)
             {
                 LevelDefinition level = LoadOrCreate<LevelDefinition>($"{LevelsFolder}/{id}.asset");
-                level.Configure(id, name, pool, scene);
+                level.Configure(id, name, pool, scene, description);
                 EditorUtility.SetDirty(level);
                 levels.Add(level);
             }
@@ -267,7 +277,7 @@ namespace Donjon.Editor
         /// <summary>Les noms de scènes attendus par les définitions de niveaux.</summary>
         public static IEnumerable<string> LevelSceneNames()
         {
-            foreach ((_, _, _, string scene) in s_levels)
+            foreach ((_, _, _, string scene, _) in s_levels)
             {
                 yield return scene;
             }

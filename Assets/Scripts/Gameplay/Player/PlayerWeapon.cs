@@ -33,6 +33,7 @@ namespace Donjon.Gameplay.Player
         private ProgressionState _progression;
         private SessionPlayer _sessionPlayer;
         private WeaponDefinition _levelWeapon;
+        private float _bonusDamage;
         private float _nextAttackTime;
         private float _attackInterval;
         private bool _isAttackLocked;
@@ -134,8 +135,19 @@ namespace Donjon.Gameplay.Player
                 }
 
                 AutoBind();
-                return _progression == null ? definition.BaseDamage : _progression.GetWeaponDamage(definition);
+                float damage = _progression == null ? definition.BaseDamage : _progression.GetWeaponDamage(definition);
+                return damage + _bonusDamage;
             }
+        }
+
+        /// <summary>
+        /// Renforce le coup, quelle que soit l'arme portée. Le bonus s'ajoute après les paliers et
+        /// non avant : une trouvaille de niveau ne doit pas valoir davantage à qui a déjà tout
+        /// acheté qu'à qui débute.
+        /// </summary>
+        public void AddDamageBonus(float amount)
+        {
+            _bonusDamage += amount;
         }
 
         /// <summary>Cadence au palier courant : c'est elle qui règle le délai entre deux coups.</summary>

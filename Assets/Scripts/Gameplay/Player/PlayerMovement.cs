@@ -136,6 +136,15 @@ namespace Donjon.Gameplay.Player
             }
         }
 
+        /// <summary>
+        /// Accélère le pas, pour de bon. Les trouvailles d'un niveau vivent sur l'avatar, et c'est
+        /// le retour au hub qui le remet d'aplomb — pas la fin du niveau.
+        /// </summary>
+        public void AddSpeedBonus(float amount)
+        {
+            _moveSpeed = Mathf.Max(0.5f, _moveSpeed + amount);
+        }
+
         /// <summary>Le joueur de session que cet avatar incarne, une fois assigné.</summary>
         public SessionPlayer SessionPlayer => _sessionPlayer;
 

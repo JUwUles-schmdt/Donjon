@@ -107,6 +107,9 @@ namespace Donjon.Editor
 
         public static readonly Color Cart = new Color(0.46f, 0.33f, 0.18f);
 
+        /// <summary>Le coffre : doré, il se repère au bout d'un couloir sombre.</summary>
+        public static readonly Color Chest = new Color(0.78f, 0.62f, 0.24f);
+
         public static readonly Color Brigand = new Color(0.5f, 0.28f, 0.3f);
 
         /// <summary>La muraille de l'arène : plus claire que celle du vaisseau, on y voit ce qui entre.</summary>

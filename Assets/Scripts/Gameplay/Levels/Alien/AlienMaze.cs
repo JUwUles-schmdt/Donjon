@@ -92,6 +92,22 @@ namespace Donjon.Gameplay.Levels.Alien
             _isBuilt = false;
         }
 
+        /// <summary>
+        /// Le centre de chaque case, pour qui veut semer quelque chose dans le dédale. Rendus dans
+        /// l'ordre de la grille : c'est à l'appelant de tirer au sort ce qu'il en fait, le dédale
+        /// ne connaît que sa géométrie.
+        /// </summary>
+        public IEnumerable<Vector3> CellCenters()
+        {
+            for (int c = 0; c < _columns; c++)
+            {
+                for (int r = 0; r < _rows; r++)
+                {
+                    yield return CellCenter(c, r);
+                }
+            }
+        }
+
         /// <summary>Vrai quand la position donnée est arrivée à la sortie.</summary>
         public bool HasReachedExit(Vector3 position)
         {

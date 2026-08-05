@@ -15,6 +15,7 @@ namespace Donjon.UI
         [SerializeField] private Difficulty _difficulty;
         [SerializeField] private TMP_Text _difficultyLabel;
         [SerializeField] private TMP_Text _nameLabel;
+        [SerializeField] private TMP_Text _descriptionLabel;
         [SerializeField] private TMP_Text _rewardLabel;
         [SerializeField] private Button _launchButton;
 
@@ -58,6 +59,11 @@ namespace Donjon.UI
             if (_nameLabel != null)
             {
                 _nameLabel.text = _proposal != null ? _proposal.DisplayName : "aucun niveau";
+            }
+
+            if (_descriptionLabel != null)
+            {
+                _descriptionLabel.text = _proposal != null ? _proposal.Description : string.Empty;
             }
 
             if (_rewardLabel != null)

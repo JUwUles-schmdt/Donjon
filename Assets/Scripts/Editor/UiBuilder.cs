@@ -885,15 +885,24 @@ namespace Donjon.Editor
             VerticalLayoutGroup layout = EnsureVerticalLayout(card);
             layout.spacing = 6f;
 
-            TMP_Text pool = CreateLabel(card.transform, "Pool", difficulty.ToString().ToUpperInvariant(), BodySize);
+            TMP_Text pool = CreateLabel(card.transform, "Pool", difficulty.ToString().ToUpperInvariant(), 18);
             TMP_Text name = CreateLabel(card.transform, "Name", "—", BodySize);
-            TMP_Text reward = CreateLabel(card.transform, "Reward", $"Gain : {LevelReward.ForDifficulty(difficulty)}", BodySize);
+
+            // La phrase du niveau, plus petite et sur plusieurs lignes : c'est le seul texte de la
+            // carte qui dise ce qu'on va y faire. La hauteur est réservée d'avance, sans quoi les
+            // trois cartes n'auraient pas la même selon la longueur de ce qu'elles annoncent.
+            TMP_Text description = CreateLabel(card.transform, "Description", string.Empty, 15);
+            description.alignment = TextAlignmentOptions.Top;
+            EnsureComponent<LayoutElement>(description.gameObject).minHeight = 76f;
+
+            TMP_Text reward = CreateLabel(card.transform, "Reward", $"Gain : {LevelReward.ForDifficulty(difficulty)}", 16);
             Button launch = CreateButton(card.transform, "Launch", "Lancer");
 
             LevelOfferCard component = EnsureComponent<LevelOfferCard>(card);
             EditorSerialization.SetEnum(component, "_difficulty", (int)difficulty);
             EditorSerialization.SetReference(component, "_difficultyLabel", pool);
             EditorSerialization.SetReference(component, "_nameLabel", name);
+            EditorSerialization.SetReference(component, "_descriptionLabel", description);
             EditorSerialization.SetReference(component, "_rewardLabel", reward);
             EditorSerialization.SetReference(component, "_launchButton", launch);
 

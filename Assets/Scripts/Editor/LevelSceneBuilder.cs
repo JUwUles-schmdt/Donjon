@@ -7,6 +7,7 @@ using Donjon.Gameplay.Levels.Hunt;
 using Donjon.Gameplay.Levels.Convoy;
 using Donjon.Gameplay.Levels.Colosseum;
 using Donjon.Gameplay.Levels.Pirate;
+using Donjon.Gameplay.Levels.Vault;
 using Donjon.Gameplay.Player;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -50,6 +51,9 @@ namespace Donjon.Editor
                     break;
                 case CatalogBuilder.ColosseumScene:
                     BuildColosseum();
+                    break;
+                case CatalogBuilder.VaultScene:
+                    BuildVault();
                     break;
                 default:
                     Debug.LogWarning($"LevelSceneBuilder : aucun contenu connu pour la scène {sceneName}, elle restera vide.");
@@ -271,6 +275,73 @@ namespace Donjon.Editor
                 EditorSerialization.SetFloat(component, "_wanderSpeed", 1.8f);
                 EditorSerialization.SetFloat(component, "_roamRadius", 12f);
             }
+        }
+
+        /// <summary>Côté du dédale aux coffres, en cases. Quinze : on s'y perd, et c'est le sujet.</summary>
+        private const int VaultMazeSide = 15;
+
+        /// <summary>
+        /// Le dédale aux coffres : un labyrinthe immense, creusé à chaque visite, et des coffres
+        /// semés dedans.
+        ///
+        /// La scène ne contient presque rien — un point d'ancrage, un modèle de coffre éteint, un
+        /// sol. Tout le reste naît en jeu : c'est la seule façon qu'un plan de deux cent vingt-cinq
+        /// cases ne soit pas le même deux fois, et c'est ce qui distingue ce niveau d'un décor
+        /// qu'on apprend par cœur à la deuxième visite.
+        /// </summary>
+        private static void BuildVault()
+        {
+            GameObject root = EnsureRoot();
+            VaultLevelController controller = EnsureComponent<VaultLevelController>(root);
+
+            // Un sol qui déborde largement le dédale : ses murs naissent en jeu, et rien ne doit
+            // manquer sous eux quel que soit le plan tiré.
+            float side = VaultMazeSide * AlienMazeCell;
+            StretchGround(new Vector3(side * 0.5f, 0f, side * 0.5f), new Vector3(side * 0.12f, 1f, side * 0.12f));
+
+            GameObject mazeRoot = FindOrCreate("VaultMaze");
+            mazeRoot.transform.position = Vector3.zero;
+            mazeRoot.transform.rotation = Quaternion.identity;
+
+            AlienMaze maze = EnsureComponent<AlienMaze>(mazeRoot);
+            EditorSerialization.SetInt(maze, "_columns", VaultMazeSide);
+            EditorSerialization.SetInt(maze, "_rows", VaultMazeSide);
+            EditorSerialization.SetFloat(maze, "_cellSize", AlienMazeCell);
+            EditorSerialization.SetFloat(maze, "_wallHeight", 5f);
+            EditorSerialization.SetFloat(maze, "_wallThickness", 0.6f);
+            EditorSerialization.SetFloat(maze, "_exitReach", 3.5f);
+            EditorSerialization.SetBool(maze, "_buildFloor", false);
+            EditorSerialization.SetReference(maze, "_wallMaterial", MaterialBuilder.Get("CaveWall", Palette.CaveWall));
+            EditorSerialization.SetReference(maze, "_floorMaterial", MaterialBuilder.Get("CaveFloor", Palette.CaveFloor));
+
+            EditorSerialization.SetReference(controller, "_maze", maze);
+            EditorSerialization.SetReference(controller, "_chestTemplate", BuildChestTemplate());
+            EditorSerialization.SetInt(controller, "_chestCount", 10);
+            EditorSerialization.SetFloat(controller, "_exitReach", 3.5f);
+        }
+
+        /// <summary>
+        /// Le coffre modèle, éteint : c'est lui que le niveau recopie dans les cases qu'il a
+        /// tirées. Son volume d'approche est un déclencheur bien plus large que le coffre lui-même,
+        /// sans quoi il faudrait se coller au bois pour que l'invite apparaisse.
+        /// </summary>
+        private static GameObject BuildChestTemplate()
+        {
+            GameObject chest = EnsurePrimitive("ChestTemplate", PrimitiveType.Cube, new Vector3(0f, -50f, 0f));
+            chest.transform.localScale = new Vector3(1.1f, 0.8f, 0.8f);
+            MaterialBuilder.Paint(chest, "Chest", Palette.Chest);
+            RemoveCollider(chest);
+
+            SphereCollider reach = EnsureComponent<SphereCollider>(chest);
+            reach.isTrigger = true;
+            reach.radius = 2.2f;
+
+            Chest component = EnsureComponent<Chest>(chest);
+            EditorSerialization.SetReference(component, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
+            EditorSerialization.SetReference(component, "_lid", chest.GetComponent<Renderer>());
+
+            chest.SetActive(false);
+            return chest;
         }
 
         /// <summary>Demi-côté de l'arène du colisée, qui sert de mesure à tout le reste.</summary>
