@@ -19,8 +19,7 @@ namespace Donjon.Gameplay.Levels.Pirate
         {
             Veille,
             Vise,
-            Tir,
-            Recharge
+            Tir
         }
 
         [SerializeField] private PirateLevelController _level;
@@ -62,9 +61,6 @@ namespace Donjon.Gameplay.Levels.Pirate
                     case Action.Tir:
                         return EnemyStance.Coup;
 
-                    case Action.Recharge:
-                        return EnemyStance.Repos;
-
                     default:
                         return EnemyStance.Veille;
                 }
@@ -100,14 +96,9 @@ namespace Donjon.Gameplay.Levels.Pirate
                 case Action.Tir:
                     if (Time.time >= _actionEndsAt)
                     {
-                        Begin(Action.Recharge, RechargeSeconds());
-                    }
-
-                    break;
-
-                case Action.Recharge:
-                    if (Time.time >= _actionEndsAt)
-                    {
+                        // Retour à la veille sans temps mort affiché : le délai avant le prochain
+                        // tir est déjà tenu par _nextShotTime, et une chaloupe annoncée « à
+                        // découvert » entre deux bordées inviterait à un abordage qu'on ne fait pas.
                         _action = Action.Veille;
                     }
 
@@ -159,12 +150,6 @@ namespace Donjon.Gameplay.Levels.Pirate
             }
 
             Begin(Action.Tir, ShotSeconds);
-        }
-
-        /// <summary>Ce qu'il reste à attendre avant le prochain tir, une fois le coup parti.</summary>
-        private float RechargeSeconds()
-        {
-            return Mathf.Max(0f, _nextShotTime - Time.time);
         }
 
         private bool IsTargetInRange()

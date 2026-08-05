@@ -383,6 +383,14 @@ namespace Donjon.Gameplay.Player
                         new WeaponPose(new Vector3(-0.02f, -0.02f, 0.44f), new Vector3(2f, -6f, 0f)), 0.45f,
                         0.3f);
 
+                case WeaponType.Balai:
+                    // Un balayage large et à plat, sans élan vers le haut : le balai pousse la
+                    // poussière devant lui, il ne la frappe pas.
+                    return new Swing(
+                        new WeaponPose(new Vector3(0.2f, 0.03f, -0.1f), new Vector3(4f, 30f, -10f)), 0.3f,
+                        new WeaponPose(new Vector3(-0.3f, -0.04f, 0.14f), new Vector3(10f, -34f, 12f)), 0.6f,
+                        0.5f);
+
                 case WeaponType.Massue:
                     // Un moulinet : elle monte haut, tombe lourdement, et met du temps à revenir.
                     return new Swing(

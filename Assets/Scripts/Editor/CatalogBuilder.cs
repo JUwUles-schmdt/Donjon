@@ -183,6 +183,27 @@ namespace Donjon.Editor
             return catalog;
         }
 
+        /// <summary>Chemin de l'outil du ménage, hors catalogue : on ne l'achète pas, on le reçoit.</summary>
+        public const string BroomPath = WeaponsFolder + "/Balai.asset";
+
+        /// <summary>
+        /// Écrit le balai. À part des trois armes, et volontairement absent du catalogue : ce qui
+        /// s'y trouve remplit l'armurerie et reçoit une piste d'amélioration, or un balai ne
+        /// s'achète pas et ne se perfectionne pas. C'est le niveau qui le met en main.
+        /// </summary>
+        public static WeaponDefinition BuildBroom()
+        {
+            EditorFolders.Ensure(WeaponsFolder);
+
+            WeaponDefinition broom = LoadOrCreate<WeaponDefinition>(BroomPath);
+
+            // Rapide et sans force : il défait des tas de poussière, pas des gardes.
+            broom.Configure(WeaponType.Balai, DamageType.Contondant, "Balai", 12f, 2f, 2.6f);
+            broom.ConfigureSpell(WeaponSpell.Aucun, 0f, 0f, 0f, 0f);
+            EditorUtility.SetDirty(broom);
+            return broom;
+        }
+
         public static LevelCatalog BuildLevelCatalog()
         {
             EditorFolders.Ensure(LevelsFolder);

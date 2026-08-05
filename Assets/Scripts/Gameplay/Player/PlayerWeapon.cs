@@ -32,6 +32,7 @@ namespace Donjon.Gameplay.Player
         private PlayerHealth _health;
         private ProgressionState _progression;
         private SessionPlayer _sessionPlayer;
+        private WeaponDefinition _levelWeapon;
         private float _nextAttackTime;
         private float _attackInterval;
         private bool _isAttackLocked;
@@ -45,17 +46,47 @@ namespace Donjon.Gameplay.Player
         /// </summary>
         public event Action<WeaponDefinition> Attacked;
 
-        /// <summary>Le type d'arme actuellement porté, celui du joueur de session rattaché.</summary>
+        /// <summary>
+        /// Le type d'arme actuellement porté : celui que le niveau impose s'il en impose un, sinon
+        /// celui que le joueur a choisi à l'armurerie.
+        /// </summary>
         public WeaponType EquippedWeapon
         {
             get
             {
+                if (_levelWeapon != null)
+                {
+                    return _levelWeapon.WeaponType;
+                }
+
                 AutoBind();
                 return _sessionPlayer?.EquippedWeapon ?? WeaponType.Epee;
             }
         }
 
-        public WeaponDefinition EquippedDefinition => FindDefinition(EquippedWeapon);
+        public WeaponDefinition EquippedDefinition => _levelWeapon != null ? _levelWeapon : FindDefinition(EquippedWeapon);
+
+        /// <summary>
+        /// Met un outil dans les mains du joueur pour la durée d'un niveau, à la place de son arme.
+        ///
+        /// L'arme choisie n'est pas perdue mais couverte : elle revient d'elle-même à la fin du
+        /// niveau, sans que personne ait à se rappeler ce qui était porté avant. C'est ce qui permet
+        /// au ménage d'armer l'équipe de balais sans toucher ni à l'armurerie, ni à la session —
+        /// deux endroits où une corvée n'a rien à faire.
+        ///
+        /// L'outil est passé en entier plutôt que par son type : il n'est dans aucun catalogue,
+        /// justement parce qu'on ne l'achète pas.
+        /// </summary>
+        public void SetLevelWeapon(WeaponDefinition definition)
+        {
+            _levelWeapon = definition;
+        }
+
+        /// <summary>Rend au joueur l'arme qu'il avait choisie.</summary>
+        public void ClearLevelWeapon()
+        {
+            _levelWeapon = null;
+        }
 
         /// <summary>
         /// L'avancement du rechargement, de 0 au moment du coup à 1 quand l'arme est de nouveau

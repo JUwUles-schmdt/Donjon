@@ -1,8 +1,10 @@
+using Donjon.Core.Economy;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
 using Donjon.Gameplay.Levels.Cleaning;
 using Donjon.Gameplay.Levels.Pirate;
+using Donjon.Gameplay.Player;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -43,9 +45,15 @@ namespace Donjon.Editor
             }
         }
 
+        /// <summary>Épaisseur d'une tache : de quoi la voir sans qu'elle fasse trébucher.</summary>
+        private const float DustStainThickness = 0.03f;
+
         /// <summary>
-        /// Ménage au château : cinq tas à faire tomber avant la fin du minuteur. Le contrôleur
-        /// recense les tas lui-même au démarrage, il n'y a donc rien à lui affecter.
+        /// Ménage au château : cinq taches à effacer avant la fin du minuteur. Le contrôleur les
+        /// recense lui-même au démarrage, il n'y a donc rien à lui affecter.
+        ///
+        /// L'équipe y entre balai en main : c'est le seul niveau qui reprend son arme à chacun, et
+        /// c'est ce qui fait du ménage une corvée et non un combat contre de la poussière.
         /// </summary>
         private static void BuildCleaning()
         {
@@ -53,21 +61,37 @@ namespace Donjon.Editor
             CleaningLevelController controller = EnsureComponent<CleaningLevelController>(root);
             EditorSerialization.SetFloat(controller, "_timeLimitSeconds", 120f);
 
+            // Rechargé après l'ouverture de la scène, jamais avant : voir CatalogBuilder.Load.
+            WeaponDefinition broom = CatalogBuilder.Load<WeaponDefinition>(CatalogBuilder.BroomPath);
+            LevelLoadout loadout = EnsureComponent<LevelLoadout>(root);
+            EditorSerialization.SetReference(loadout, "_weapon", broom);
+
             Vector3[] spots =
             {
-                new Vector3(-8f, 0.5f, 4f),
-                new Vector3(-3f, 0.5f, 10f),
-                new Vector3(4f, 0.5f, 7f),
-                new Vector3(9f, 0.5f, -1f),
-                new Vector3(-6f, 0.5f, -4f)
+                new Vector3(-8f, 0f, 4f),
+                new Vector3(-3f, 0f, 10f),
+                new Vector3(4f, 0f, 7f),
+                new Vector3(9f, 0f, -1f),
+                new Vector3(-6f, 0f, -4f)
             };
 
             for (int i = 0; i < spots.Length; i++)
             {
-                GameObject pile = EnsurePrimitive($"DustPile{i + 1}", PrimitiveType.Cube, spots[i]);
-                pile.transform.localScale = new Vector3(1.4f, 1f, 1.4f);
-                MaterialBuilder.Paint(pile, "DustPile", Palette.DustPile);
-                EditorSerialization.SetFloat(EnsureComponent<DustPile>(pile), "_resistance", 20f);
+                // Les cubes des montages antérieurs sont retirés : laissés là, le contrôleur les
+                // compterait parmi les zones à nettoyer et le niveau ne finirait jamais.
+                DestroyByName($"DustPile{i + 1}");
+
+                GameObject stain = EnsurePrimitive($"DustStain{i + 1}", PrimitiveType.Cylinder, spots[i] + Vector3.up * (DustStainThickness * 0.5f));
+                stain.transform.localScale = new Vector3(2.6f, DustStainThickness, 2.6f);
+                MaterialBuilder.Paint(stain, "DustPile", Palette.DustPile);
+
+                // Le collisionneur de la primitive est une capsule, qui reste une demi-sphère une
+                // fois la forme aplatie : elle poserait un dôme invisible au milieu de la salle.
+                // Une boîte suit la tache, assez basse pour qu'on marche dessus sans la sentir.
+                RemoveCollider(stain);
+                EnsureComponent<BoxCollider>(stain);
+
+                EditorSerialization.SetFloat(EnsureComponent<DustPile>(stain), "_resistance", 20f);
             }
         }
 
@@ -104,7 +128,12 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(controller, "_finishRadius", 12f);
             EditorSerialization.SetFloat(controller, "_hullPoints", 200f);
 
+            ShipController shipController = ship.GetComponent<ShipController>();
+            GameObject boarderTemplate = BuildBoarderTemplate();
+
             BuildSkiffs(controller, ship.transform);
+            BuildBoardingSkiffs(controller, shipController, boarderTemplate);
+            BuildBosses(controller, boarderTemplate, finish.transform.position);
         }
 
         /// <summary>
@@ -182,7 +211,112 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(helmComponent, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
             EditorSerialization.SetReference(helmComponent, "_moveAction", PrefabBuilder.FindPlayerAction("Move"));
 
+            BuildSternCannon(ship);
+
             return ship;
+        }
+
+        /// <summary>
+        /// Le canon de poupe, à l'arrière du pont : le second poste du navire, celui qui répond.
+        ///
+        /// Tout est monté sous un nœud dont l'échelle annule celle de la coque. Le cube du navire
+        /// mesure neuf sur deux sur vingt, et tout ce qu'on lui accroche sort à ces proportions-là :
+        /// le gouvernail a été compensé à la main, un canon en trois pièces ne le serait pas deux
+        /// fois de suite sans erreur.
+        /// </summary>
+        private static void BuildSternCannon(GameObject ship)
+        {
+            Vector3 hull = ship.transform.localScale;
+
+            GameObject mount = FindOrCreate("SternMount");
+            mount.transform.SetParent(ship.transform, false);
+            mount.transform.localPosition = new Vector3(0f, 0.5f, -0.42f);
+            mount.transform.localRotation = Quaternion.identity;
+            mount.transform.localScale = new Vector3(1f / hull.x, 1f / hull.y, 1f / hull.z);
+
+            GameObject carriage = EnsurePrimitive("CannonCarriage", PrimitiveType.Cube, Vector3.zero);
+            carriage.transform.SetParent(mount.transform, false);
+            carriage.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+            carriage.transform.localScale = new Vector3(0.8f, 0.5f, 1f);
+            RemoveCollider(carriage);
+            MaterialBuilder.Paint(carriage, "Cannon", Palette.Cannon);
+
+            // La volée est un nœud vide et non le cylindre lui-même : le pointage lui écrit sa
+            // rotation entière, ce qui remettrait un cylindre debout, l'axe des primitives étant
+            // vertical. Le tube est son enfant, couché une fois pour toutes.
+            GameObject barrel = FindOrCreate("CannonBarrel");
+            barrel.transform.SetParent(mount.transform, false);
+            barrel.transform.localPosition = new Vector3(0f, 0.65f, 0f);
+
+            GameObject tube = EnsurePrimitive("CannonTube", PrimitiveType.Cylinder, Vector3.zero);
+            tube.transform.SetParent(barrel.transform, false);
+            tube.transform.localPosition = new Vector3(0f, 0f, 0.55f);
+            tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            tube.transform.localScale = new Vector3(0.34f, 0.55f, 0.34f);
+            RemoveCollider(tube);
+            MaterialBuilder.Paint(tube, "Cannon", Palette.Cannon);
+
+            GameObject muzzle = FindOrCreate("CannonMuzzle");
+            muzzle.transform.SetParent(barrel.transform, false);
+            muzzle.transform.localPosition = new Vector3(0f, 0f, 1.25f);
+
+            // Le poste du servant : derrière la pièce, là où l'on vient se placer pour la servir.
+            GameObject zone = FindOrCreate("CannonZone");
+            zone.transform.SetParent(mount.transform, false);
+            zone.transform.localPosition = new Vector3(0f, 0.6f, -1.1f);
+
+            SphereCollider reach = EnsureComponent<SphereCollider>(zone);
+            reach.isTrigger = true;
+            reach.radius = 1.6f;
+
+            ShipCannon cannon = EnsureComponent<ShipCannon>(zone);
+            EditorSerialization.SetReference(cannon, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
+            EditorSerialization.SetReference(cannon, "_fireAction", PrefabBuilder.FindPlayerAction("Attack"));
+            EditorSerialization.SetReference(cannon, "_barrel", barrel.transform);
+            EditorSerialization.SetReference(cannon, "_muzzle", muzzle.transform);
+            EditorSerialization.SetReference(cannon, "_ballTemplate", BuildCannonBallTemplate());
+            EditorSerialization.SetFloat(cannon, "_damage", 34f);
+            EditorSerialization.SetFloat(cannon, "_secondsBetweenShots", 1.6f);
+        }
+
+        /// <summary>
+        /// Le boulet modèle, éteint et posé hors du navire : recopié à chaque coup. Hors du navire
+        /// parce qu'un modèle rangé dans la coque naîtrait à ses proportions.
+        /// </summary>
+        private static GameObject BuildCannonBallTemplate()
+        {
+            GameObject ball = EnsurePrimitive("CannonBallTemplate", PrimitiveType.Sphere, new Vector3(0f, -50f, 0f));
+            ball.transform.localScale = Vector3.one * 0.5f;
+            RemoveCollider(ball);
+            MaterialBuilder.Paint(ball, "Cannon", Palette.Cannon);
+
+            EnsureComponent<CannonBall>(ball);
+            ball.SetActive(false);
+            return ball;
+        }
+
+        /// <summary>
+        /// Le pirate modèle, éteint : c'est lui que recopient les chaloupes d'abordage et le
+        /// vaisseau fantôme. Un seul modèle pour les deux, parce qu'un pirate est un pirate.
+        /// </summary>
+        private static GameObject BuildBoarderTemplate()
+        {
+            GameObject boarder = EnsurePrimitive("PirateTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
+            boarder.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
+            MaterialBuilder.Paint(boarder, "Pirate", Palette.Pirate);
+
+            EnsureComponent<EnemyTelegraph>(boarder);
+            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(boarder), "_maxHealth", 30f);
+
+            PirateBoarder component = EnsureComponent<PirateBoarder>(boarder);
+            EditorSerialization.SetFloat(component, "_moveSpeed", 3.4f);
+            EditorSerialization.SetFloat(component, "_damagePerHit", 9f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.8f);
+            EditorSerialization.SetFloat(component, "_range", 2.2f);
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.45f);
+
+            boarder.SetActive(false);
+            return boarder;
         }
 
         /// <summary>Les chaloupes, échelonnées le long de la route plutôt que massées au départ.</summary>
@@ -216,7 +350,176 @@ namespace Donjon.Editor
                 EditorSerialization.SetFloat(skiff, "_turnSpeed", 120f);
 
                 EnsureComponent<EnemyTelegraph>(go);
+
+                // Elle se coule désormais : sans points de vie, le canon de poupe tirerait dans
+                // quelque chose d'indestructible, et n'aurait servi à rien.
+                EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(go), "_maxHealth", 70f);
             }
+        }
+
+        /// <summary>
+        /// Les chaloupes d'abordage, postées entre les canonnières plutôt qu'avec elles : rencontrer
+        /// les deux au même endroit ne laisserait jamais le choix de laquelle traiter d'abord, qui
+        /// est tout l'intérêt de les avoir montées différentes.
+        /// </summary>
+        private static void BuildBoardingSkiffs(PirateLevelController controller, ShipController ship, GameObject boarderTemplate)
+        {
+            Vector3[] posts =
+            {
+                new Vector3(16f, 1f, 78f),
+                new Vector3(-20f, 1f, 128f),
+                new Vector3(22f, 1f, 182f)
+            };
+
+            for (int i = 0; i < posts.Length; i++)
+            {
+                GameObject go = EnsurePrimitive($"BoardingSkiff{i + 1}", PrimitiveType.Cube, posts[i]);
+                go.transform.localScale = new Vector3(2.4f, 1.2f, 4f);
+                MaterialBuilder.Paint(go, "BoardingSkiff", Palette.BoardingSkiff);
+
+                EnsureComponent<EnemyTelegraph>(go);
+                EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(go), "_maxHealth", 90f);
+
+                BoardingSkiff skiff = EnsureComponent<BoardingSkiff>(go);
+                EditorSerialization.SetReference(skiff, "_level", controller);
+                EditorSerialization.SetReference(skiff, "_ship", ship);
+                EditorSerialization.SetReference(skiff, "_boarderTemplate", boarderTemplate);
+                EditorSerialization.SetFloat(skiff, "_detectionRange", 70f);
+
+                // Plus rapide que le navire, dont l'allure maximale est de quatorze : une
+                // poursuivante plus lente ne serait qu'un décor qui suit.
+                EditorSerialization.SetFloat(skiff, "_speed", 17f);
+                EditorSerialization.SetFloat(skiff, "_boardingDistance", 7f);
+                EditorSerialization.SetInt(skiff, "_boarderCount", 2);
+                EditorSerialization.SetFloat(skiff, "_deckHeight", 2.2f);
+            }
+        }
+
+        /// <summary>
+        /// Les trois gardiens de l'arrivée, montés ensemble et laissés éteints. Le contrôleur en
+        /// réveille un au tirage : les monter tous les trois coûte moins qu'instancier celui qu'on
+        /// a tiré, et les laisse tous les trois ouverts à l'inspecteur.
+        /// </summary>
+        private static void BuildBosses(PirateLevelController controller, GameObject boarderTemplate, Vector3 finish)
+        {
+            PirateBoss kraken = BuildKraken(finish);
+            PirateBoss megalodon = BuildMegalodon(finish);
+            PirateBoss ghost = BuildGhostShip(finish, boarderTemplate);
+
+            EditorSerialization.SetArray(controller, "_bosses", new Object[] { kraken, megalodon, ghost });
+        }
+
+        /// <summary>
+        /// Le kraken : quatre bras dressés de part et d'autre de la coque, à portée de lame depuis
+        /// le pont. C'est cette portée qui fait de lui le gardien qu'on frappe et non qu'on canonne.
+        /// </summary>
+        private static PirateBoss BuildKraken(Vector3 finish)
+        {
+            GameObject root = FindOrCreate("Kraken");
+            root.transform.position = finish;
+            KrakenBoss boss = EnsureComponent<KrakenBoss>(root);
+            EditorSerialization.SetFloat(boss, "_secondsBetweenStrikes", 3.5f);
+            EditorSerialization.SetFloat(boss, "_openingDelaySeconds", 2f);
+
+            // Deux bras par bord, décalés en longueur : quatre alignés laisseraient une moitié du
+            // pont hors d'atteinte, et l'équipe s'y installerait pour ne plus rien risquer.
+            Vector3[] posts =
+            {
+                new Vector3(-5.2f, 1.5f, 4f),
+                new Vector3(5.2f, 1.5f, 1f),
+                new Vector3(-5.2f, 1.5f, -3f),
+                new Vector3(5.2f, 1.5f, -6f)
+            };
+
+            Object[] tentacles = new Object[posts.Length];
+
+            for (int i = 0; i < posts.Length; i++)
+            {
+                GameObject arm = EnsurePrimitive($"KrakenTentacle{i + 1}", PrimitiveType.Cylinder, Vector3.zero);
+                arm.transform.SetParent(root.transform, false);
+                arm.transform.localPosition = posts[i];
+                arm.transform.localScale = new Vector3(1.1f, 3f, 1.1f);
+                MaterialBuilder.Paint(arm, "Kraken", Palette.Kraken);
+
+                EnsureComponent<EnemyTelegraph>(arm);
+                EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(arm), "_maxHealth", 120f);
+
+                KrakenTentacle tentacle = EnsureComponent<KrakenTentacle>(arm);
+                EditorSerialization.SetFloat(tentacle, "_telegraphSeconds", 0.9f);
+                EditorSerialization.SetFloat(tentacle, "_slamSeconds", 0.35f);
+                EditorSerialization.SetFloat(tentacle, "_damage", 22f);
+                EditorSerialization.SetFloat(tentacle, "_hullDamage", 12f);
+                EditorSerialization.SetFloat(tentacle, "_impactRadius", 3.5f);
+                EditorSerialization.SetFloat(tentacle, "_knockback", 10f);
+                EditorSerialization.SetFloat(tentacle, "_rearHeight", 2.5f);
+                EditorSerialization.SetFloat(tentacle, "_slamDepth", 1.8f);
+
+                tentacles[i] = tentacle;
+            }
+
+            EditorSerialization.SetArray(boss, "_tentacles", tentacles);
+            root.SetActive(false);
+            return boss;
+        }
+
+        /// <summary>
+        /// Le mégalodon : une masse allongée qui tourne au large. Il n'approche jamais assez pour
+        /// être frappé à la main, ce qui est exactement ce qui oblige à se servir du canon.
+        /// </summary>
+        private static PirateBoss BuildMegalodon(Vector3 finish)
+        {
+            // Une masse allongée dans l'axe et non une capsule couchée : le requin se tourne vers
+            // le navire à chaque image, et une forme dont la longueur ne suit pas son regard se
+            // redresserait à la verticale au premier pointage.
+            GameObject go = EnsurePrimitive("Megalodon", PrimitiveType.Cube, finish + new Vector3(22f, 0.6f, 0f));
+            go.transform.localScale = new Vector3(2.6f, 1.6f, 7f);
+            MaterialBuilder.Paint(go, "Megalodon", Palette.Megalodon);
+
+            EnsureComponent<EnemyTelegraph>(go);
+            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(go), "_maxHealth", 260f);
+
+            MegalodonBoss boss = EnsureComponent<MegalodonBoss>(go);
+            EditorSerialization.SetFloat(boss, "_circleRadius", 22f);
+            EditorSerialization.SetFloat(boss, "_circleSpeed", 14f);
+            EditorSerialization.SetFloat(boss, "_telegraphSeconds", 1.4f);
+            EditorSerialization.SetFloat(boss, "_chargeSpeed", 34f);
+            EditorSerialization.SetFloat(boss, "_chargeSeconds", 1.6f);
+            EditorSerialization.SetFloat(boss, "_hullDamage", 25f);
+            EditorSerialization.SetFloat(boss, "_crewDamage", 18f);
+            EditorSerialization.SetFloat(boss, "_contactRadius", 5f);
+            EditorSerialization.SetFloat(boss, "_knockback", 12f);
+            EditorSerialization.SetFloat(boss, "_secondsBetweenCharges", 5f);
+            EditorSerialization.SetFloat(boss, "_diveSeconds", 1.2f);
+
+            go.SetActive(false);
+            return boss;
+        }
+
+        /// <summary>
+        /// Le vaisseau fantôme : une coque blafarde qui se range bord à bord et déverse ses
+        /// spectres. Il se coule au canon pendant que le pont se tient à la lame.
+        /// </summary>
+        private static PirateBoss BuildGhostShip(Vector3 finish, GameObject boarderTemplate)
+        {
+            GameObject go = EnsurePrimitive("GhostShip", PrimitiveType.Cube, finish + new Vector3(-16f, 0.5f, 6f));
+            go.transform.localScale = new Vector3(6f, 2.5f, 16f);
+            MaterialBuilder.Paint(go, "GhostShip", Palette.GhostShip);
+
+            EnsureComponent<EnemyTelegraph>(go);
+            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(go), "_maxHealth", 320f);
+
+            GhostShipBoss boss = EnsureComponent<GhostShipBoss>(go);
+            EditorSerialization.SetReference(boss, "_boarderTemplate", boarderTemplate);
+            EditorSerialization.SetFloat(boss, "_standoff", 9f);
+            EditorSerialization.SetFloat(boss, "_speed", 16f);
+            EditorSerialization.SetFloat(boss, "_secondsBetweenWaves", 4f);
+            EditorSerialization.SetInt(boss, "_perWave", 3);
+            EditorSerialization.SetInt(boss, "_maxAlive", 8);
+            EditorSerialization.SetFloat(boss, "_boarderHealth", 1f);
+            EditorSerialization.SetFloat(boss, "_deckHeight", 2.2f);
+
+            go.SetActive(false);
+            return boss;
         }
 
         /// <summary>Côté d'une salle d'échecs, murs compris.</summary>
@@ -596,6 +899,20 @@ namespace Donjon.Editor
 
             go.transform.position = position;
             return go;
+        }
+
+        /// <summary>
+        /// Retire de la scène un objet posé par un montage antérieur. Sans cela, un objet renommé
+        /// laisserait son ancien exemplaire en place, toujours actif et toujours compté.
+        /// </summary>
+        private static void DestroyByName(string name)
+        {
+            GameObject go = GameObject.Find(name);
+
+            if (go != null)
+            {
+                Object.DestroyImmediate(go);
+            }
         }
 
         private static void RemoveCollider(GameObject go)

@@ -16,6 +16,12 @@ namespace Donjon.Core.Economy
         Dash = 1,
 
         /// <summary>Massue : un coup préparé qui frappe fort et repousse ce qu'il touche.</summary>
-        CoupLourd = 2
+        CoupLourd = 2,
+
+        /// <summary>
+        /// Aucun tour. C'est le cas des outils : un balai n'a rien à faire du clic droit, et lui
+        /// prêter une parade inefficace vaudrait moins que de n'avoir rien à presser.
+        /// </summary>
+        Aucun = 3
     }
 }

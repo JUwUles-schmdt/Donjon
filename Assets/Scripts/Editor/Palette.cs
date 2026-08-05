@@ -29,6 +29,11 @@ namespace Donjon.Editor
         /// <summary>La tête de la massue, plus sombre que l'acier : c'est une masse, pas un fil.</summary>
         public static readonly Color MaceHead = new Color(0.4f, 0.4f, 0.45f);
 
+        public static readonly Color BroomHandle = new Color(0.55f, 0.4f, 0.22f);
+
+        /// <summary>La paille du balai : terne à dessein, c'est un outil et non une arme.</summary>
+        public static readonly Color BroomBristles = new Color(0.72f, 0.62f, 0.34f);
+
         // --- Hub : un point d'intérêt, une couleur, pour les reconnaître de loin ---
         public static readonly Color ShopCounter = new Color(0.85f, 0.65f, 0.2f);
         public static readonly Color ArmoryRack = new Color(0.6f, 0.16f, 0.18f);
@@ -43,6 +48,21 @@ namespace Donjon.Editor
         public static readonly Color ShipHelm = new Color(0.72f, 0.55f, 0.28f);
         public static readonly Color Skiff = new Color(0.25f, 0.15f, 0.12f);
         public static readonly Color FinishZone = new Color(0.95f, 0.85f, 0.3f);
+
+        /// <summary>La chaloupe d'abordage, plus claire que la canonnière : les deux menaces ne se traitent pas pareil, elles ne doivent pas se ressembler.</summary>
+        public static readonly Color BoardingSkiff = new Color(0.46f, 0.31f, 0.16f);
+
+        public static readonly Color Pirate = new Color(0.62f, 0.22f, 0.24f);
+
+        public static readonly Color Cannon = new Color(0.22f, 0.22f, 0.25f);
+
+        /// <summary>Le kraken, sombre et froid : rien d'autre dans la mer n'a cette couleur-là.</summary>
+        public static readonly Color Kraken = new Color(0.35f, 0.18f, 0.45f);
+
+        public static readonly Color Megalodon = new Color(0.32f, 0.38f, 0.44f);
+
+        /// <summary>Le vaisseau fantôme, blafard : il se voit de loin sur une mer sombre.</summary>
+        public static readonly Color GhostShip = new Color(0.62f, 0.78f, 0.72f);
 
         // --- Salles d'échecs ---
         public static readonly Color ChessWall = new Color(0.2f, 0.2f, 0.24f);

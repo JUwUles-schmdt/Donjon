@@ -51,7 +51,15 @@ namespace Donjon.Gameplay.Combat
 
         private void Awake()
         {
+            // Le sien d'abord, celui d'un enfant à défaut : un ennemi en plusieurs morceaux porte
+            // son comportement sur un nœud vide, et c'est sa forme qu'il faut teinter.
             _renderer = GetComponent<Renderer>();
+
+            if (_renderer == null)
+            {
+                _renderer = GetComponentInChildren<MeshRenderer>();
+            }
+
             _block = new MaterialPropertyBlock();
 
             if (_renderer == null)

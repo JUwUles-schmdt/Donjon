@@ -15,11 +15,14 @@ namespace Donjon.Gameplay.Levels.Chess
     /// précisément comme un emprunt : lui donner le tour d'une pièce déjà rencontrée ne doit
     /// demander aucune ligne de code, seulement une entrée de plus dans sa liste.
     ///
-    /// Rien de ce qu'elle fait ne part sans s'annoncer. Elle arme son coup, se fige le temps de
-    /// l'annonce, frappe, puis reste ouverte : c'est la même règle que pour l'alien, et pour la
-    /// même raison — un coup qu'on voit venir se combat, un coup qui tombe sans prévenir se subit.
-    /// Une salle de six pièces qui frappaient toutes à l'instant où elles arrivaient à portée ne
-    /// laissait rien à jouer d'autre que de reculer.
+    /// Rien de ce qu'elle fait ne part sans s'annoncer : elle arme son coup, se fige le temps de
+    /// l'annonce, puis frappe. Un coup qu'on voit venir se combat, un coup qui tombe sans prévenir
+    /// se subit, et une salle de six pièces qui frappaient toutes à l'instant où elles arrivaient à
+    /// portée ne laissait rien à jouer d'autre que de reculer.
+    ///
+    /// Elle ne reste pas ouverte après son coup : elle reprend aussitôt. L'ouverture est le
+    /// privilège d'un boss, qu'on affronte longtemps et dont on apprend le rythme ; une garde de
+    /// salle qu'on ne croise qu'une fois n'a pas de rythme à apprendre.
     /// </summary>
     public class ChessPiece : MonoBehaviour, IDamageable
     {
@@ -31,8 +34,7 @@ namespace Donjon.Gameplay.Levels.Chess
             AnnonceClonage,
             AnnonceTeleportation,
             AnnonceCharge,
-            Charge,
-            Repos
+            Charge
         }
 
         [Header("Identité")]
@@ -81,9 +83,6 @@ namespace Donjon.Gameplay.Levels.Chess
 
         [Tooltip("Temps d'annonce d'un tour. Plus long qu'un coup ordinaire : il fait plus de dégât.")]
         [SerializeField] private float _abilityTelegraphSeconds = 0.7f;
-
-        [Tooltip("Temps d'immobilité après un coup : l'occasion de la frapper.")]
-        [SerializeField] private float _recoverySeconds = 0.7f;
 
         private HealthPool _health;
         private EnemyTelegraph _telegraph;
@@ -134,9 +133,6 @@ namespace Donjon.Gameplay.Levels.Chess
 
                     case Action.Charge:
                         return EnemyStance.Coup;
-
-                    case Action.Repos:
-                        return EnemyStance.Repos;
 
                     default:
                         return EnemyStance.Traque;
@@ -224,7 +220,7 @@ namespace Donjon.Gameplay.Levels.Chess
                     if (Annonce())
                     {
                         TryClone();
-                        Begin(Action.Repos, _recoverySeconds);
+                        Begin(Action.Traque, 0f);
                     }
 
                     break;
@@ -233,7 +229,7 @@ namespace Donjon.Gameplay.Levels.Chess
                     if (Annonce())
                     {
                         TeleportBehindNearest();
-                        Begin(Action.Repos, _recoverySeconds);
+                        Begin(Action.Traque, 0f);
                     }
 
                     break;
@@ -249,10 +245,6 @@ namespace Donjon.Gameplay.Levels.Chess
 
                 case Action.Charge:
                     Charger();
-                    break;
-
-                case Action.Repos:
-                    Recuperer();
                     break;
             }
 
@@ -314,19 +306,7 @@ namespace Donjon.Gameplay.Levels.Chess
             PlayerHealth touche = FindPlayerWithin(_range);
             touche?.TakeDamage(new DamageInfo(_damagePerHit, gameObject, false));
 
-            Begin(Action.Repos, _recoverySeconds);
-        }
-
-        /// <summary>
-        /// L'immobilité qui suit chaque coup. Ce n'est pas un temps perdu : c'est l'ouverture que
-        /// l'équipe attendait, et ce qui fait qu'esquiver rapporte quelque chose.
-        /// </summary>
-        private void Recuperer()
-        {
-            if (Time.time >= _actionEndsAt)
-            {
-                Begin(Action.Traque, 0f);
-            }
+            Begin(Action.Traque, 0f);
         }
 
         private void Begin(Action action, float duration)
@@ -516,7 +496,7 @@ namespace Donjon.Gameplay.Levels.Chess
 
             if (Time.time >= _actionEndsAt)
             {
-                Begin(Action.Repos, _recoverySeconds);
+                Begin(Action.Traque, 0f);
             }
         }
 

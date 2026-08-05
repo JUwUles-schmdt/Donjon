@@ -143,7 +143,9 @@ namespace Donjon.Gameplay.Player
 
         private void Begin(WeaponDefinition definition)
         {
-            if (definition == null)
+            // Une arme sans tour ne consomme rien : ni délai de réemploi, ni verrou sur la frappe.
+            // Presser le clic droit avec un balai ne doit pas empêcher de balayer.
+            if (definition == null || definition.Spell == WeaponSpell.Aucun)
             {
                 return;
             }

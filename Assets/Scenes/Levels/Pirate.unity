@@ -132,6 +132,7 @@ GameObject:
   - component: {fileID: 21709757}
   - component: {fileID: 21709756}
   - component: {fileID: 21709755}
+  - component: {fileID: 21709760}
   m_Layer: 0
   m_Name: CannonSkiff3
   m_TagString: Untagged
@@ -156,6 +157,8 @@ MonoBehaviour:
   _damagePerShot: 8
   _secondsBetweenShots: 3
   _range: 30
+  _aimSeconds: 0.8
+  _turnSpeed: 120
 --- !u!23 &21709756
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -249,6 +252,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &21709760
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21709754}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 604b2329e895593449107582a2278a58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
+  _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _openingColor: {r: 0.5, g: 0.85, b: 1, a: 1}
+  _pulsesPerSecond: 4
 --- !u!1 &66631433
 GameObject:
   m_ObjectHideFlags: 0
@@ -675,6 +694,7 @@ GameObject:
   - component: {fileID: 488499471}
   - component: {fileID: 488499470}
   - component: {fileID: 488499469}
+  - component: {fileID: 488499474}
   m_Layer: 0
   m_Name: CannonSkiff5
   m_TagString: Untagged
@@ -699,6 +719,8 @@ MonoBehaviour:
   _damagePerShot: 8
   _secondsBetweenShots: 3
   _range: 30
+  _aimSeconds: 0.8
+  _turnSpeed: 120
 --- !u!23 &488499470
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -792,6 +814,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &488499474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 488499468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 604b2329e895593449107582a2278a58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
+  _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _openingColor: {r: 0.5, g: 0.85, b: 1, a: 1}
+  _pulsesPerSecond: 4
 --- !u!1 &652249511
 GameObject:
   m_ObjectHideFlags: 0
@@ -936,6 +974,7 @@ GameObject:
   - component: {fileID: 719103083}
   - component: {fileID: 719103082}
   - component: {fileID: 719103081}
+  - component: {fileID: 719103086}
   m_Layer: 0
   m_Name: CannonSkiff4
   m_TagString: Untagged
@@ -960,6 +999,8 @@ MonoBehaviour:
   _damagePerShot: 8
   _secondsBetweenShots: 3
   _range: 30
+  _aimSeconds: 0.8
+  _turnSpeed: 120
 --- !u!23 &719103082
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1053,6 +1094,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &719103086
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719103080}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 604b2329e895593449107582a2278a58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
+  _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _openingColor: {r: 0.5, g: 0.85, b: 1, a: 1}
+  _pulsesPerSecond: 4
 --- !u!1 &797104712
 GameObject:
   m_ObjectHideFlags: 0
@@ -1244,6 +1301,7 @@ GameObject:
   - component: {fileID: 1167431449}
   - component: {fileID: 1167431448}
   - component: {fileID: 1167431447}
+  - component: {fileID: 1167431452}
   m_Layer: 0
   m_Name: CannonSkiff2
   m_TagString: Untagged
@@ -1268,6 +1326,8 @@ MonoBehaviour:
   _damagePerShot: 8
   _secondsBetweenShots: 3
   _range: 30
+  _aimSeconds: 0.8
+  _turnSpeed: 120
 --- !u!23 &1167431448
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1361,6 +1421,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1167431452
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1167431446}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 604b2329e895593449107582a2278a58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
+  _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _openingColor: {r: 0.5, g: 0.85, b: 1, a: 1}
+  _pulsesPerSecond: 4
 --- !u!1 &1213515573
 GameObject:
   m_ObjectHideFlags: 0
@@ -2080,6 +2156,7 @@ GameObject:
   - component: {fileID: 1798949682}
   - component: {fileID: 1798949681}
   - component: {fileID: 1798949680}
+  - component: {fileID: 1798949685}
   m_Layer: 0
   m_Name: CannonSkiff1
   m_TagString: Untagged
@@ -2104,6 +2181,8 @@ MonoBehaviour:
   _damagePerShot: 8
   _secondsBetweenShots: 3
   _range: 30
+  _aimSeconds: 0.8
+  _turnSpeed: 120
 --- !u!23 &1798949681
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2197,6 +2276,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1798949685
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1798949679}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 604b2329e895593449107582a2278a58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
+  _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _openingColor: {r: 0.5, g: 0.85, b: 1, a: 1}
+  _pulsesPerSecond: 4
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

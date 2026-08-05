@@ -21,12 +21,13 @@ namespace Donjon.Editor
         /// <summary>Le cylindre primitif mesure deux unités de haut : sa longueur vaut deux fois son échelle.</summary>
         private const float CylinderScaleForLength = 0.5f;
 
-        /// <summary>Monte les trois armes sous le point d'ancrage donné.</summary>
+        /// <summary>Monte les trois armes et le balai sous le point d'ancrage donné.</summary>
         public static void BuildAll(Transform anchor)
         {
             BuildSword(anchor);
             BuildRapier(anchor);
             BuildMace(anchor);
+            BuildBroom(anchor);
         }
 
         /// <summary>
@@ -102,6 +103,24 @@ namespace Donjon.Editor
                     new Vector3(0f, 0f, 45f),
                     new Vector3(0.07f, 0.07f, 0.14f));
             }
+        }
+
+        /// <summary>
+        /// Le balai : un long manche et une brosse au bout. Rien qui brille, rien qui coupe — on
+        /// doit voir au premier coup d'œil que l'équipe a laissé ses armes à l'entrée.
+        ///
+        /// Il est plus incliné que les trois autres, brosse vers le sol : c'est ce qui dit qu'on
+        /// balaie et non qu'on se bat, avant même d'avoir donné le premier coup.
+        /// </summary>
+        private static void BuildBroom(Transform anchor)
+        {
+            Transform root = CreateModel(anchor, WeaponType.Balai, new Vector3(-42f, -8f, 6f));
+
+            Part(root, PrimitiveType.Cylinder, "BroomHandle", Palette.BroomHandle,
+                new Vector3(0f, 0f, 0.28f), s_lyingFlat, Rod(0.038f, 0.9f));
+
+            Part(root, PrimitiveType.Cube, "BroomBristles", Palette.BroomBristles,
+                new Vector3(0f, 0f, 0.78f), Vector3.zero, new Vector3(0.3f, 0.07f, 0.16f));
         }
 
         /// <summary>

@@ -31,6 +31,10 @@ namespace Donjon.Editor
             WeaponCatalog weapons = CatalogBuilder.BuildWeaponCatalog();
             LevelCatalog levels = CatalogBuilder.BuildLevelCatalog();
 
+            // Le balai s'écrit avec le reste mais ne rejoint aucun catalogue : le ménage le
+            // rechargera depuis le disque une fois sa scène ouverte.
+            CatalogBuilder.BuildBroom();
+
             // Le bilan se relève maintenant, avant que le montage n'ouvre la moindre scène : les
             // trois catalogues ne survivent pas à ces ouvertures, et les interroger après coup
             // ferait échouer le montage sur sa dernière ligne. Voir CatalogBuilder.Load.
