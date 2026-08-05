@@ -119,7 +119,7 @@ namespace Donjon.Editor
             GameObject cave = FindOrCreate("Cave");
             cave.transform.position = Vector3.zero;
 
-            GameObject ground = GameObject.Find(SceneBuilder.GroundObjectName);
+            GameObject ground = Find(SceneBuilder.GroundObjectName);
 
             if (ground != null)
             {
@@ -258,6 +258,11 @@ namespace Donjon.Editor
             ShipHullTint tint = EnsureComponent<ShipHullTint>(ship);
             EditorSerialization.SetReference(tint, "_level", controller);
 
+            // Et elle devient une cible : c'est ce qui permet aux boulets ennemis de l'entamer en
+            // la touchant, plutôt que d'entamer un compteur à distance.
+            ShipHull hull = EnsureComponent<ShipHull>(ship);
+            EditorSerialization.SetReference(hull, "_level", controller);
+
             BuildSkiffs(controller, ship.transform);
             BuildBoardingSkiffs(controller, shipController, boarderTemplate);
             BuildBosses(controller, boarderTemplate, finish.transform.position);
@@ -271,7 +276,7 @@ namespace Donjon.Editor
         {
             StretchGround(new Vector3(0f, 0f, PirateRouteLength * 0.5f), new Vector3(24f, 1f, 32f));
 
-            GameObject ground = GameObject.Find(SceneBuilder.GroundObjectName);
+            GameObject ground = Find(SceneBuilder.GroundObjectName);
 
             if (ground != null)
             {
@@ -489,12 +494,73 @@ namespace Donjon.Editor
                 EditorSerialization.SetFloat(skiff, "_aimSeconds", 0.8f);
                 EditorSerialization.SetFloat(skiff, "_turnSpeed", 120f);
 
+                BuildSkiffCannon(skiff);
+
+                // Onze degrés d'écart et trois quarts de correction : à vingt-cinq mètres, le coup
+                // tombe à cinq mètres près de son point visé. Un navire lancé et manœuvrant en
+                // esquive une bonne part, un navire à l'arrêt les prend tous.
+                EditorSerialization.SetFloat(skiff, "_spreadDegrees", 11f);
+                EditorSerialization.SetFloat(skiff, "_leadAccuracy", 0.75f);
+                EditorSerialization.SetFloat(skiff, "_ballSpeed", 32f);
+
                 EnsureComponent<EnemyTelegraph>(go);
 
                 // Elle se coule désormais : sans points de vie, le canon de poupe tirerait dans
                 // quelque chose d'indestructible, et n'aurait servi à rien.
                 EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(go), "_maxHealth", 70f);
             }
+        }
+
+        /// <summary>
+        /// La pièce d'une chaloupe canonnière : un affût, une volée qui pointe, une bouche.
+        ///
+        /// Bâtie sous un nœud dont l'échelle annule celle de la coque, comme celle du navire des
+        /// joueurs : la chaloupe est un cube étiré, et tout ce qu'on lui accroche sortirait à ses
+        /// proportions. La volée est un nœud vide et non le cylindre lui-même — le pointage lui
+        /// écrit sa rotation entière, ce qui remettrait un cylindre debout.
+        /// </summary>
+        private static void BuildSkiffCannon(CannonSkiff skiff)
+        {
+            Transform hull = skiff.transform;
+            Vector3 scale = hull.localScale;
+
+            GameObject mount = FindOrCreateChild(hull, "CannonMount");
+            mount.transform.localPosition = new Vector3(0f, 0.5f, 0.1f);
+            mount.transform.localRotation = Quaternion.identity;
+            mount.transform.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
+
+            GameObject barrel = FindOrCreateChild(mount.transform, "Barrel");
+            barrel.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+
+            GameObject tube = EnsurePrimitive($"{skiff.name}Tube", PrimitiveType.Cylinder, Vector3.zero);
+            tube.transform.SetParent(barrel.transform, false);
+            tube.transform.localPosition = new Vector3(0f, 0f, 0.5f);
+            tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            tube.transform.localScale = new Vector3(0.3f, 0.5f, 0.3f);
+            RemoveCollider(tube);
+            MaterialBuilder.Paint(tube, "Cannon", Palette.Cannon);
+
+            GameObject muzzle = FindOrCreateChild(barrel.transform, "Muzzle");
+            muzzle.transform.localPosition = new Vector3(0f, 0f, 1.15f);
+
+            EditorSerialization.SetReference(skiff, "_barrel", barrel.transform);
+            EditorSerialization.SetReference(skiff, "_muzzle", muzzle.transform);
+            EditorSerialization.SetReference(skiff, "_ballTemplate", BuildCannonBallTemplate());
+        }
+
+        /// <summary>Rend un enfant du nom demandé, créé vide s'il manque.</summary>
+        private static GameObject FindOrCreateChild(Transform parent, string name)
+        {
+            Transform existing = parent.Find(name);
+
+            if (existing != null)
+            {
+                return existing.gameObject;
+            }
+
+            GameObject child = new GameObject(name);
+            child.transform.SetParent(parent, false);
+            return child;
         }
 
         /// <summary>
@@ -850,7 +916,7 @@ namespace Donjon.Editor
         /// </summary>
         private static void StretchGround(Vector3 position, Vector3 scale)
         {
-            GameObject ground = GameObject.Find(SceneBuilder.GroundObjectName);
+            GameObject ground = Find(SceneBuilder.GroundObjectName);
 
             if (ground == null)
             {
@@ -882,7 +948,7 @@ namespace Donjon.Editor
 
         private static GameObject FindOrCreate(string name)
         {
-            GameObject existing = GameObject.Find(name);
+            GameObject existing = Find(name);
             return existing != null ? existing : new GameObject(name);
         }
 
@@ -1263,7 +1329,7 @@ namespace Donjon.Editor
 
         private static GameObject EnsureRoot()
         {
-            GameObject root = GameObject.Find(LevelRootName);
+            GameObject root = Find(LevelRootName);
             return root != null ? root : new GameObject(LevelRootName);
         }
 
@@ -1274,7 +1340,7 @@ namespace Donjon.Editor
         /// </summary>
         private static GameObject EnsurePrimitive(string name, PrimitiveType type, Vector3 position)
         {
-            GameObject go = GameObject.Find(name);
+            GameObject go = Find(name);
 
             if (go == null)
             {
@@ -1287,12 +1353,36 @@ namespace Donjon.Editor
         }
 
         /// <summary>
+        /// Retrouve un objet de la scène par son nom, éteint ou non.
+        ///
+        /// <see cref="GameObject.Find"/> ne voit que ce qui est allumé, et le montage éteint
+        /// beaucoup : les trois gardiens de l'arrivée, les modèles de boulet et de pirate, la
+        /// cloison du dédale. Relancé, il ne les retrouvait pas et en posait une seconde copie —
+        /// puis une troisième. Une scène remontée trois fois portait trois krakens, dont deux
+        /// invisibles jusqu'au moment où le tirage en réveillait un.
+        /// </summary>
+        private static GameObject Find(string name)
+        {
+            foreach (GameObject go in Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                // Les objets de prefab ouverts ailleurs et les assets ne sont pas de la scène :
+                // sans ce garde, un modèle de prefab du même nom serait pris pour l'objet cherché.
+                if (go.name == name && go.scene.IsValid())
+                {
+                    return go;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Retire de la scène un objet posé par un montage antérieur. Sans cela, un objet renommé
         /// laisserait son ancien exemplaire en place, toujours actif et toujours compté.
         /// </summary>
         private static void DestroyByName(string name)
         {
-            GameObject go = GameObject.Find(name);
+            GameObject go = Find(name);
 
             if (go != null)
             {

@@ -31,15 +31,21 @@ namespace Donjon.Gameplay.Levels.Pirate
         private readonly Collider[] _hits = new Collider[8];
         private GameObject _shooter;
         private float _expiresAt;
+        private bool _fromPlayer;
 
         /// <summary>
         /// Arme le boulet. Le tireur est retenu pour que le canon ne se tire pas dessus lui-même,
-        /// ni sur le navire qui le porte.
+        /// ni sur ce qui le porte.
+        ///
+        /// La provenance suit le coup jusqu'à sa cible : c'est elle qui décidera de le refuser. Un
+        /// boulet de l'équipe ne touche ni ses coéquipiers ni sa propre coque, un boulet ennemi
+        /// touche les deux.
         /// </summary>
-        public void Launch(Vector3 direction, GameObject shooter, float damage)
+        public void Launch(Vector3 direction, GameObject shooter, float damage, bool fromPlayer)
         {
             _shooter = shooter;
             _damage = damage;
+            _fromPlayer = fromPlayer;
             _expiresAt = Time.time + _lifeSeconds;
 
             if (direction.sqrMagnitude > 0.0001f)
@@ -73,14 +79,21 @@ namespace Donjon.Gameplay.Levels.Pirate
 
                 IDamageable target = hit.GetComponentInParent<IDamageable>();
 
-                // Le jeu reste strictement joueurs contre environnement : un boulet tiré par
-                // l'équipe ne touche jamais un coéquipier, même mal visé.
-                if (target == null || target is PlayerHealth || !target.IsAlive)
+                if (target == null || !target.IsAlive)
                 {
                     continue;
                 }
 
-                target.TakeDamage(new DamageInfo(_damage, _shooter, true, DamageType.Contondant));
+                // Le jeu reste strictement joueurs contre environnement : un boulet tiré par
+                // l'équipe ne touche jamais un coéquipier, même mal visé. Un boulet ennemi, lui,
+                // emporte qui se trouve sur sa trajectoire — se tenir sur le pont d'un navire
+                // canonné n'est pas censé être sans risque.
+                if (_fromPlayer && target is PlayerHealth)
+                {
+                    continue;
+                }
+
+                target.TakeDamage(new DamageInfo(_damage, _shooter, _fromPlayer, DamageType.Contondant));
                 return true;
             }
 
