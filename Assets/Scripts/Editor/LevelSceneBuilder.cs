@@ -168,29 +168,34 @@ namespace Donjon.Editor
                 new Vector3(-6f, 0f, -4f)
             };
 
+            GameObject spotRoot = FindOrCreate("DustSpots");
+            spotRoot.transform.SetParent(root.transform, false);
+
+            Transform[] posts = new Transform[spots.Length];
+
             for (int i = 0; i < spots.Length; i++)
             {
-                // Les cubes des montages antérieurs sont retirés : laissés là, le contrôleur les
-                // compterait parmi les zones à nettoyer et le niveau ne finirait jamais.
+                // Les taches des montages antérieurs s'en vont, sous leurs deux noms successifs.
+                // Elles ne sont plus du décor mais des objets que l'hôte fait naître : laissées là,
+                // elles se simuleraient sur chaque machine, cohabiteraient avec celles qu'on pose
+                // et le niveau ne finirait jamais.
                 DestroyByName($"DustPile{i + 1}");
+                DestroyByName($"DustStain{i + 1}");
 
                 // Les taches sont distribuées salle par salle plutôt que semées dans la première :
                 // une cave qui s'est étendue demande alors d'aller voir dans l'autre pièce, ce qui
                 // est la seule chose que ces salles supplémentaires peuvent demander.
                 Vector3 spot = rooms[i % rooms.Count] + spots[i];
 
-                GameObject stain = EnsurePrimitive($"DustStain{i + 1}", PrimitiveType.Cylinder, spot + Vector3.up * (DustStainThickness * 0.5f));
-                stain.transform.localScale = new Vector3(2.6f, DustStainThickness, 2.6f);
-                MaterialBuilder.Paint(stain, "DustPile", Palette.DustPile);
-
-                // Le collisionneur de la primitive est une capsule, qui reste une demi-sphère une
-                // fois la forme aplatie : elle poserait un dôme invisible au milieu de la salle.
-                // Une boîte suit la tache, assez basse pour qu'on marche dessus sans la sentir.
-                RemoveCollider(stain);
-                EnsureComponent<BoxCollider>(stain);
-
-                EditorSerialization.SetFloat(EnsureComponent<DustPile>(stain), "_resistance", 20f);
+                posts[i] = FindOrCreateChild(spotRoot.transform, $"DustSpot{i + 1}").transform;
+                posts[i].position = spot + Vector3.up * (DustStainThickness * 0.5f);
             }
+
+            // Le prefab n'est chargé qu'ici, la scène du niveau étant ouverte depuis longtemps :
+            // chargé avant elle, il deviendrait une référence morte qui s'écrirait « None » sans
+            // erreur, et le château serait propre sans que rien ne le dise.
+            EditorSerialization.SetReference(controller, "_pilePrefab", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.DustPileName));
+            EditorSerialization.SetArray(controller, "_spots", posts);
         }
 
         /// <summary>
@@ -1153,11 +1158,19 @@ namespace Donjon.Editor
             }
 
             EditorSerialization.SetArray(spawner, "_spawnPoints", gates);
+
+            // Les modèles parqués sous le sol s'en vont : ce sont des prefabs que l'hôte fait
+            // naître, chargés ici et pas avant — la scène est ouverte depuis longtemps, alors qu'un
+            // prefab chargé plus tôt s'écrirait « None » sans erreur et la piste resterait vide.
+            DestroyByName("ArenaPieceTemplate");
+            DestroyByName("ArenaBrawlerTemplate");
+            DestroyByName("ArenaRatTemplate");
+
             EditorSerialization.SetArray(spawner, "_templates", new Object[]
             {
-                BuildArenaPieceTemplate(),
-                BuildArenaBrawlerTemplate(),
-                BuildArenaRatTemplate()
+                EnemyPrefabBuilder.Load(EnemyPrefabBuilder.ArenaPieceName),
+                EnemyPrefabBuilder.Load(EnemyPrefabBuilder.ArenaBrawlerName),
+                EnemyPrefabBuilder.Load(EnemyPrefabBuilder.ArenaRatName)
             });
 
             AdaptiveAlien boss = BuildArenaBoss();
@@ -1170,81 +1183,6 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(controller, "_breathSeconds", 4f);
 
             UiBuilder.BuildColosseumHud(controller);
-        }
-
-        /// <summary>La garde d'échecs de l'arène : elle charge, et rien d'autre.</summary>
-        private static GameObject BuildArenaPieceTemplate()
-        {
-            GameObject piece = EnsurePrimitive("ArenaPieceTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
-            MaterialBuilder.Paint(piece, "ChessPiece3", Palette.ChessPieces[2]);
-            EnsureComponent<EnemyTelegraph>(piece);
-
-            ChessPiece component = EnsureComponent<ChessPiece>(piece);
-            EditorSerialization.SetString(component, "_displayName", "Garde");
-            EditorSerialization.SetFloat(component, "_maxHealth", 55f);
-            EditorSerialization.SetFloat(component, "_damagePerHit", 12f);
-            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 2f);
-            EditorSerialization.SetFloat(component, "_range", 3f);
-            EditorSerialization.SetFloat(component, "_moveSpeed", 3f);
-
-            // Le secteur couvre l'arène entière : ailleurs il retient la pièce dans sa salle, ici
-            // il n'y a qu'une salle et rien à retenir.
-            EditorSerialization.SetFloat(component, "_roamRadius", ArenaHalfSize * 2f);
-            EditorSerialization.SetEnumArray(component, "_abilities", (int)ChessAbility.Charge);
-            EditorSerialization.SetFloat(component, "_abilityChance", 0.5f);
-            EditorSerialization.SetFloat(component, "_secondsBetweenAbilities", 7f);
-            EditorSerialization.SetInt(component, "_cloneBudget", 0);
-            EditorSerialization.SetFloat(component, "_chargeRange", 16f);
-            EditorSerialization.SetFloat(component, "_chargeSpeed", 20f);
-            EditorSerialization.SetFloat(component, "_chargeSeconds", 0.8f);
-            EditorSerialization.SetFloat(component, "_chargeDamage", 16f);
-            EditorSerialization.SetFloat(component, "_chargeKnockback", 12f);
-
-            piece.SetActive(false);
-            return piece;
-        }
-
-        /// <summary>Le spadassin de l'arène : le pirate d'abordage, à pied et sans navire.</summary>
-        private static GameObject BuildArenaBrawlerTemplate()
-        {
-            GameObject brawler = EnsurePrimitive("ArenaBrawlerTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
-            brawler.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
-            MaterialBuilder.Paint(brawler, "Pirate", Palette.Pirate);
-
-            EnsureComponent<EnemyTelegraph>(brawler);
-            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(brawler), "_maxHealth", 30f);
-
-            PirateBoarder component = EnsureComponent<PirateBoarder>(brawler);
-            EditorSerialization.SetFloat(component, "_moveSpeed", 3.8f);
-            EditorSerialization.SetFloat(component, "_damagePerHit", 8f);
-            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.6f);
-            EditorSerialization.SetFloat(component, "_range", 2.2f);
-            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.45f);
-
-            brawler.SetActive(false);
-            return brawler;
-        }
-
-        /// <summary>
-        /// Le rat de l'arène. Il ne blesse personne et c'est tout son intérêt : au milieu d'une
-        /// vague, il oblige à distinguer ce qui menace de ce qui court, et une équipe qui frappe
-        /// tout ce qui bouge perdra son temps sur lui.
-        /// </summary>
-        private static GameObject BuildArenaRatTemplate()
-        {
-            GameObject rat = EnsurePrimitive("ArenaRatTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
-            rat.transform.localScale = new Vector3(0.5f, 0.35f, 0.5f);
-            MaterialBuilder.Paint(rat, "Rat", Palette.Rat);
-
-            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(rat), "_maxHealth", 8f);
-
-            Rat component = EnsureComponent<Rat>(rat);
-            EditorSerialization.SetFloat(component, "_fleeRadius", 6f);
-            EditorSerialization.SetFloat(component, "_fleeSpeed", 6f);
-            EditorSerialization.SetFloat(component, "_roamRadius", ArenaHalfSize);
-
-            rat.SetActive(false);
-            return rat;
         }
 
         /// <summary>
@@ -1371,7 +1309,12 @@ namespace Donjon.Editor
             };
 
             EditorSerialization.SetArray(spawner, "_spawnPoints", posts);
-            EditorSerialization.SetArray(spawner, "_templates", new Object[] { BuildBrigandTemplate(cartController, cart) });
+
+            // Le modèle parqué sous le sol s'en va. Le brigand est désormais un prefab, et il ne
+            // peut donc plus porter de référence à la charrette : c'est le contrôleur du convoi qui
+            // la lui donne au moment où il paraît, des deux côtés du réseau.
+            DestroyByName("BrigandTemplate");
+            EditorSerialization.SetArray(spawner, "_templates", new Object[] { EnemyPrefabBuilder.Load(EnemyPrefabBuilder.BrigandName) });
 
             EditorSerialization.SetReference(controller, "_cart", cartController);
             EditorSerialization.SetReference(controller, "_cartStructure", structure);
@@ -1410,36 +1353,6 @@ namespace Donjon.Editor
                 parentScale.x == 0f ? 0f : offset.x / parentScale.x,
                 parentScale.y == 0f ? 0f : offset.y / parentScale.y,
                 parentScale.z == 0f ? 0f : offset.z / parentScale.z);
-        }
-
-        /// <summary>
-        /// Le brigand : le pirate d'abordage, sous un autre nom. Il fait déjà exactement ce qu'on
-        /// attend ici — marcher vers l'équipe sur un plateau qui bouge, annoncer son coup, frapper —
-        /// et lui écrire un jumeau n'aurait produit qu'un second fichier à corriger deux fois.
-        /// </summary>
-        private static GameObject BuildBrigandTemplate(ShipController cart, GameObject objective)
-        {
-            GameObject brigand = EnsurePrimitive("BrigandTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
-            brigand.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
-            MaterialBuilder.Paint(brigand, "Brigand", Palette.Brigand);
-
-            EnsureComponent<EnemyTelegraph>(brigand);
-            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(brigand), "_maxHealth", 34f);
-
-            PirateBoarder component = EnsureComponent<PirateBoarder>(brigand);
-            EditorSerialization.SetReference(component, "_ship", cart);
-
-            // Il vient casser la charrette, pas courir apres l equipe : c est ce qui oblige
-            // celle-ci a revenir vers elle au lieu de reculer devant lui.
-            EditorSerialization.SetReference(component, "_objective", objective);
-            EditorSerialization.SetFloat(component, "_moveSpeed", 3.6f);
-            EditorSerialization.SetFloat(component, "_damagePerHit", 9f);
-            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.8f);
-            EditorSerialization.SetFloat(component, "_range", 2.2f);
-            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.45f);
-
-            brigand.SetActive(false);
-            return brigand;
         }
 
         /// <summary>Distance à parcourir jusqu'à l'arrivée, en unités.</summary>

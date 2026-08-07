@@ -1,5 +1,6 @@
 using Donjon.Core.Flow;
 using Donjon.Core.Levels;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Levels.Alien;
 using UnityEngine;
@@ -18,9 +19,21 @@ namespace Donjon.Gameplay.Levels.Colosseum
     ///
     /// Il n'a ni minuteur ni objectif à ramasser. Ce qu'il demande tient en une phrase — rester
     /// debout — et c'est ce qui en fait le niveau où l'on va mesurer ce que valent ses paliers.
+    ///
+    /// C'est le seul des trois niveaux de sa phase à devoir annoncer quoi que ce soit, et la raison
+    /// est structurelle : chez un client, la liste du lâcher de vagues est vide par construction —
+    /// il ne fait naître personne — si bien que la fin d'une vague n'y est jamais constatée et que
+    /// le compte n'avance pas tout seul. Là où le ménage et la chasse aux rats comptent des objets
+    /// répliqués et tombent d'accord sans échanger un octet, l'arène doit dire où elle en est.
     /// </summary>
     public class ColosseumLevelController : LevelController
     {
+        /// <summary>Le répit en cours, dans les fanions d'une annonce de vague.</summary>
+        private const byte BreathingFlag = 1;
+
+        /// <summary>Le gardien est entré, dans ces mêmes fanions.</summary>
+        private const byte BossFlag = 2;
+
         [Header("Vagues")]
         [SerializeField] private WaveSpawner _spawner;
 
@@ -44,6 +57,12 @@ namespace Donjon.Gameplay.Levels.Colosseum
         private bool _isBossFight;
         private bool _isWaitingForWave;
 
+        /// <summary>L'effectif tel qu'on l'a annoncé, pour ne reparler qu'aux changements.</summary>
+        private int _announcedStanding = -1;
+
+        /// <summary>L'effectif reçu de l'hôte, chez qui ne compte rien.</summary>
+        private int _reportedStanding;
+
         /// <summary>Vagues déjà repoussées.</summary>
         public int WavesDone => _wavesDone;
 
@@ -56,14 +75,41 @@ namespace Donjon.Gameplay.Levels.Colosseum
         /// </summary>
         public int WavesRemaining => Mathf.Max(0, _waveCount - _wavesDone);
 
-        /// <summary>Assaillants encore debout dans la piste.</summary>
-        public int EnemiesStanding => _spawner == null ? 0 : _spawner.AliveCount;
+        /// <summary>
+        /// Assaillants encore debout dans la piste. Chez l'hôte, ce que son lâcher de vagues tient ;
+        /// ailleurs, ce qu'il a annoncé — la liste locale d'un client est vide, et compter dessus
+        /// afficherait « zéro debout » au milieu d'une mêlée.
+        /// </summary>
+        public int EnemiesStanding
+        {
+            get
+            {
+                if (!NetworkAuthority.IsHost)
+                {
+                    return _reportedStanding;
+                }
+
+                return _spawner == null ? 0 : _spawner.AliveCount;
+            }
+        }
 
         /// <summary>Vrai pendant le répit qui sépare deux vagues.</summary>
         public bool IsBreathing => _isWaitingForWave;
 
         /// <summary>Vrai une fois le gardien entré.</summary>
         public bool IsBossFight => _isBossFight;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            NetMessageRelay.Listen(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            NetMessageRelay.Forget(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+        }
 
         protected override void OnLevelStarted()
         {
@@ -76,6 +122,12 @@ namespace Donjon.Gameplay.Levels.Colosseum
 
             _wavesDone = 0;
             _isBossFight = false;
+            _announcedStanding = -1;
+
+            // La suite de hasard du niveau est ouverte avant tout tirage, pour qu'un niveau rejoué
+            // ne relâche pas exactement les mêmes vagues aux mêmes places.
+            SessionRandom.BeginLevel(Definition != null ? Definition.Id : gameObject.scene.name);
+
             _spawner.WaveCleared += OnWaveCleared;
 
             // Le gardien attend hors jeu : posé éveillé, il traverserait les cinq vagues avec
@@ -105,7 +157,23 @@ namespace Donjon.Gameplay.Levels.Colosseum
 
         private void Update()
         {
-            if (!IsRunning || !_isWaitingForWave || Time.time < _nextWaveTime)
+            if (!IsRunning)
+            {
+                return;
+            }
+
+            // L'enchaînement appartient à l'hôte, et à lui seul. Un client qui lâcherait aussi sa
+            // vague ne ferait naître personne — le service de naissance ne crée que chez celui qui
+            // décide — mais il puiserait dans la suite de hasard du niveau, et la décalerait de
+            // celle de l'hôte pour tout le reste de la partie.
+            if (!NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
+            AnnounceStandingIfChanged();
+
+            if (!_isWaitingForWave || Time.time < _nextWaveTime)
             {
                 return;
             }
@@ -119,6 +187,7 @@ namespace Donjon.Gameplay.Levels.Colosseum
             }
 
             _spawner.SpawnWave(_firstWaveSize + _wavesDone * _waveGrowth);
+            AnnounceWave();
         }
 
         /// <summary>
@@ -135,12 +204,18 @@ namespace Donjon.Gameplay.Levels.Colosseum
                 // Une arène sans gardien se gagne aux vagues plutôt que de rester ouverte : mieux
                 // vaut un niveau qui s'achève trop tôt qu'un niveau dont on ne sort pas.
                 Debug.LogWarning($"{nameof(ColosseumLevelController)} : aucun gardien monté, l'arène se gagne aux vagues.");
-                ReportSuccess();
+
+                if (NetworkAuthority.IsHost)
+                {
+                    ReportSuccess();
+                }
+
                 return;
             }
 
             _boss.gameObject.SetActive(true);
             _boss.ApplyTeamScaling();
+            AnnounceWave();
         }
 
         private void OnWaveCleared()
@@ -152,6 +227,7 @@ namespace Donjon.Gameplay.Levels.Colosseum
 
             _wavesDone++;
             ScheduleWave();
+            AnnounceWave();
         }
 
         private void ScheduleWave()
@@ -160,9 +236,103 @@ namespace Donjon.Gameplay.Levels.Colosseum
             _nextWaveTime = Time.time + _breathSeconds;
         }
 
+        /// <summary>
+        /// Où en est l'arène : la vague faite, et ce qui la qualifie. Annoncée à ses changements et
+        /// non à chaque image — une vague dure des dizaines de secondes, et un flux permanent pour
+        /// une valeur immobile est précisément ce que ce canal ne sait pas porter.
+        /// </summary>
+        private void AnnounceWave()
+        {
+            byte flags = 0;
+
+            if (_isWaitingForWave)
+            {
+                flags |= BreathingFlag;
+            }
+
+            if (_isBossFight)
+            {
+                flags |= BossFlag;
+            }
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)LevelStateAspect.NumeroDeVague);
+            writer.WriteByte((byte)Mathf.Clamp(_wavesDone, 0, 255));
+            writer.WriteByte(flags);
+            NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
+        }
+
+        /// <summary>
+        /// L'effectif debout, annoncé quand il change. C'est le seul des deux chiffres de l'arène
+        /// qui bouge à la cadence des morts, d'où un aspect à lui plutôt qu'un renvoi complet de
+        /// l'état à chaque créature abattue.
+        /// </summary>
+        private void AnnounceStandingIfChanged()
+        {
+            int standing = _spawner == null ? 0 : _spawner.AliveCount;
+
+            if (standing == _announcedStanding)
+            {
+                return;
+            }
+
+            _announcedStanding = standing;
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)LevelStateAspect.EffectifRestant);
+            writer.WriteUShort((ushort)Mathf.Max(0, standing));
+            NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
+        }
+
+        /// <summary>
+        /// Ce que l'hôte annonce de son arène. Un aspect qu'on ne connaît pas est simplement passé :
+        /// sa longueur est écrite devant lui par le canal, et l'ignorer ne décale rien des messages
+        /// qui le suivent dans le même paquet.
+        /// </summary>
+        private void OnLevelStateReceived(NetMessage message)
+        {
+            if (NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            switch ((LevelStateAspect)reader.ReadByte())
+            {
+                case LevelStateAspect.NumeroDeVague:
+                    int done = reader.ReadByte();
+                    byte flags = reader.ReadByte();
+
+                    if (reader.IsIntact)
+                    {
+                        _wavesDone = done;
+                        _isWaitingForWave = (flags & BreathingFlag) != 0;
+                        _isBossFight = (flags & BossFlag) != 0;
+                    }
+
+                    break;
+
+                case LevelStateAspect.EffectifRestant:
+                    int standing = reader.ReadUShort();
+
+                    if (reader.IsIntact)
+                    {
+                        _reportedStanding = standing;
+                    }
+
+                    break;
+            }
+        }
+
         private void OnBossDefeated(AdaptiveAlien boss)
         {
-            ReportSuccess();
+            // Un client voit tomber le même gardien mais ne conclut rien : l'issue d'un niveau se
+            // prononce une seule fois pour toute l'équipe, et c'est l'hôte qui la prononce.
+            if (NetworkAuthority.IsHost)
+            {
+                ReportSuccess();
+            }
         }
     }
 }

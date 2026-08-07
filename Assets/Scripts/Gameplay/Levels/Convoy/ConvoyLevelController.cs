@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Donjon.Core.Flow;
 using Donjon.Core.Levels;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Levels.Pirate;
 using UnityEngine;
@@ -49,12 +50,27 @@ namespace Donjon.Gameplay.Levels.Convoy
         [Tooltip("À quelle distance de la charrette un assaillant l'arrête. Mesurée depuis sa caisse.")]
         [SerializeField] private float _holdReach = 1f;
 
+        /// <summary>Ce qu'un pas de progression doit valoir pour mériter d'être annoncé.</summary>
+        private const float ProgressStep = 0.005f;
+
+        /// <summary>Ce par quoi la progression est multipliée pour tenir dans deux octets.</summary>
+        private const float ProgressScale = 10000f;
+
         private Vector3 _lastWavePosition;
         private Vector3 _startPosition;
         private Collider _cartBody;
         private float _routeLength;
         private int _waveNumber;
         private bool _isHeld;
+
+        /// <summary>La progression reçue de l'hôte, sans objet chez lui.</summary>
+        private float _reportedProgress;
+
+        /// <summary>La dernière progression annoncée, pour ne reparler qu'à ses pas.</summary>
+        private float _announcedProgress = -1f;
+
+        /// <summary>L'immobilisation telle qu'annoncée : elle vaut un message même sans avancer.</summary>
+        private bool _wasHeldAnnounced;
 
         /// <summary>Numéro de la dernière vague lâchée, à partir de 1.</summary>
         public int WaveNumber => _waveNumber;
@@ -70,11 +86,22 @@ namespace Donjon.Gameplay.Levels.Convoy
         /// <summary>
         /// La part de route parcourue, de 0 à 1. Mesurée sur ce qui a été fait et non sur ce qui
         /// reste : la charrette n'a pas de marche arrière, et une jauge qui reculerait mentirait.
+        ///
+        /// Chez un client, c'est celle que l'hôte annonce, et non celle qu'on déduirait de la pose
+        /// répliquée. La déduction demanderait que les deux machines aient relevé le même point de
+        /// départ, or celui-ci est pris au démarrage du niveau : une machine qui démarre son niveau
+        /// une seconde après l'autre relèverait une charrette déjà partie, et sa jauge serait fausse
+        /// pour tout le reste de la route.
         /// </summary>
         public float Progress
         {
             get
             {
+                if (!NetworkAuthority.IsHost)
+                {
+                    return _reportedProgress;
+                }
+
                 if (_cart == null || _routeLength <= 0f)
                 {
                     return 0f;
@@ -97,11 +124,49 @@ namespace Donjon.Gameplay.Levels.Convoy
             _startPosition = _cart.transform.position;
             _routeLength = Vector3.Distance(_startPosition, _finish.position);
             _lastWavePosition = _startPosition;
+            _announcedProgress = -1f;
+
+            // La suite de hasard du niveau est ouverte avant tout tirage, pour qu'une route reprise
+            // ne relâche pas exactement les mêmes assauts aux mêmes endroits.
+            SessionRandom.BeginLevel(Definition != null ? Definition.Id : gameObject.scene.name);
 
             if (_cartStructure != null)
             {
                 _cartStructure.Broken += OnCartBroken;
             }
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+
+            NetMessageRelay.Listen(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+
+            // Les brigands naissent chez l'hôte et arrivent chez les autres par le simulateur : les
+            // raccorder à la charrette au moment où ils paraissent, des deux côtés, est le seul
+            // moyen qu'un prefab — qui ne peut porter aucune référence à un objet de scène — sache
+            // ce qu'il vient casser et sur quoi il est monté.
+            NetworkedEnemy.Appeared += OnEnemyAppeared;
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            NetMessageRelay.Forget(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+            NetworkedEnemy.Appeared -= OnEnemyAppeared;
+        }
+
+        private void OnEnemyAppeared(NetworkedEnemy enemy)
+        {
+            PirateBoarder brigand = enemy == null ? null : enemy.GetComponent<PirateBoarder>();
+
+            if (brigand == null || _cart == null)
+            {
+                return;
+            }
+
+            brigand.Board(_cart);
+            brigand.SetObjective(_cart.gameObject);
         }
 
         protected override void OnLevelFinished(LevelOutcome outcome)
@@ -130,6 +195,15 @@ namespace Donjon.Gameplay.Levels.Convoy
                 return;
             }
 
+            // Tout ce qui suit est une décision : où en est la route, qui la retient, quand tombe
+            // l'assaut suivant, et si le niveau est gagné. Chez un client, rien de cela ne se décide
+            // — sa liste d'assaillants est vide par construction, il n'arbitrerait donc rien de juste,
+            // et lâcher une vague de son côté décalerait la suite de hasard du niveau pour de bon.
+            if (!NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
             // Cap droit, et plein gaz tant que la voie est libre : la charrette n'a ni barre ni
             // conducteur, et c'est le niveau lui-même qui la pousse. Passer par la commande de barre
             // plutôt que par le transform lui laisse son inertie, et le plateau continue d'emporter
@@ -137,6 +211,8 @@ namespace Donjon.Gameplay.Levels.Convoy
             // aurait fait glisser sous leurs pieds.
             _isHeld = IsHeldBack();
             _cart.SetHelmInput(_isHeld ? 0f : 1f, 0f);
+
+            AnnounceProgressIfMoved();
 
             if (Vector3.Distance(_cart.transform.position, _finish.position) <= _finishRadius)
             {
@@ -149,6 +225,70 @@ namespace Donjon.Gameplay.Levels.Convoy
                 _lastWavePosition = _cart.transform.position;
                 LaunchWave();
             }
+        }
+
+        /// <summary>
+        /// La route parcourue et ce qui la retient, annoncées par pas plutôt qu'à chaque image.
+        ///
+        /// Une progression continue est exactement ce qu'un canal de messages fiables ne sait pas
+        /// porter : au demi-pour-cent, la route entière tient en deux cents messages, ce qui se perd
+        /// dans les envois groupés d'une image. Le fait qu'un assaillant retienne la charrette
+        /// voyage avec, parce qu'il explique pourquoi la jauge n'avance plus.
+        /// </summary>
+        private void AnnounceProgressIfMoved()
+        {
+            float progress = Progress;
+            bool held = _isHeld;
+
+            if (_announcedProgress >= 0f
+                && Mathf.Abs(progress - _announcedProgress) < ProgressStep
+                && held == _wasHeldAnnounced)
+            {
+                return;
+            }
+
+            _announcedProgress = progress;
+            _wasHeldAnnounced = held;
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)LevelStateAspect.ProgressionRoute);
+            writer.WriteQuantized(progress, ProgressScale);
+            writer.WriteBool(held);
+            writer.WriteByte((byte)Mathf.Clamp(_waveNumber, 0, 255));
+            NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
+        }
+
+        /// <summary>
+        /// Ce que l'hôte annonce de sa route. Un aspect qu'on ne connaît pas est simplement passé :
+        /// sa longueur est écrite devant lui par le canal, et l'ignorer ne décale rien des messages
+        /// qui le suivent dans le même paquet.
+        /// </summary>
+        private void OnLevelStateReceived(NetMessage message)
+        {
+            if (NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if ((LevelStateAspect)reader.ReadByte() != LevelStateAspect.ProgressionRoute)
+            {
+                return;
+            }
+
+            float progress = reader.ReadQuantized(ProgressScale);
+            bool held = reader.ReadBool();
+            int wave = reader.ReadByte();
+
+            if (!reader.IsIntact)
+            {
+                return;
+            }
+
+            _reportedProgress = progress;
+            _isHeld = held;
+            _waveNumber = wave;
         }
 
         /// <summary>

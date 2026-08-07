@@ -44,6 +44,16 @@ namespace Donjon.Core.Net
         /// peut pas se passer : des points de vie manqués se rattrapent au message suivant, une mort
         /// manquée laisse une créature debout chez l'un et morte chez l'autre.
         /// </summary>
-        EnnemiVaincu = 8
+        EnnemiVaincu = 8,
+
+        /// <summary>
+        /// Où en est le niveau en cours : sa vague, sa route, la structure de ce qu'on escorte.
+        ///
+        /// Un seul genre pour tous les niveaux, portant un octet d'aspect, et non un genre par
+        /// thème. Le répertoire est un contrat de fil partagé par les deux bouts : il doit rester
+        /// court et stable, sans quoi ajouter un niveau forcerait les deux machines à changer
+        /// ensemble. Les aspects, eux, sont l'affaire d'un niveau et ne regardent personne d'autre.
+        /// </summary>
+        EtatNiveau = 9
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using Donjon.Core.Combat;
+using Donjon.Core.Net;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Convoy
@@ -15,9 +16,18 @@ namespace Donjon.Gameplay.Levels.Convoy
     ///
     /// Elle refuse les coups venus d'un joueur, comme le fait la coque du navire : on se bat
     /// au-dessus d'elle, à l'arme blanche et dans la précipitation.
+    ///
+    /// Sa pose voyage par la réplication de sa transformation, comme celle du navire dont elle
+    /// emprunte la conduite ; sa structure, elle, passe par le canal. La distinction est celle qui
+    /// vaut partout dans ce chantier : une position change à chaque image et a besoin d'être
+    /// interpolée, des points de structure ne changent qu'aux coups reçus et n'ont besoin que d'être
+    /// exacts.
     /// </summary>
     public class ConvoyCart : MonoBehaviour, IDamageable
     {
+        /// <summary>Ce par quoi la structure est multipliée pour tenir dans deux octets.</summary>
+        private const float StructureScale = 4f;
+
         [SerializeField] private float _maxStructure = 160f;
 
         private HealthPool _structure;
@@ -42,6 +52,13 @@ namespace Donjon.Gameplay.Levels.Convoy
 
         public void TakeDamage(DamageInfo damage)
         {
+            // Un client ne retranche rien : les brigands qu'il voit cogner sont ceux de l'hôte, et
+            // les laisser aussi entamer sa charrette la casserait deux fois plus vite chez lui.
+            if (!NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
             // Le jeu reste strictement joueurs contre environnement : une lame qui passe à côté
             // d'un brigand ne doit pas achever ce qu'on est venu protéger.
             if (damage.FromPlayer || !IsAlive)
@@ -50,6 +67,7 @@ namespace Donjon.Gameplay.Levels.Convoy
             }
 
             Structure.TakeDamage(damage.Amount);
+            Announce();
 
             if (IsAlive)
             {
@@ -57,6 +75,66 @@ namespace Donjon.Gameplay.Levels.Convoy
             }
 
             Broken?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Applique la structure telle que l'hôte la tient. La réserve est refaite plutôt que
+        /// corrigée : c'est sa valeur qui a raison, et un client qui rattraperait l'écart par
+        /// soustraction accumulerait ses erreurs.
+        /// </summary>
+        public void ApplyStructure(float current)
+        {
+            _structure = new HealthPool(_maxStructure);
+            _structure.TakeDamage(_maxStructure - current);
+        }
+
+        private void OnEnable()
+        {
+            NetMessageRelay.Listen(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+        }
+
+        private void Announce()
+        {
+            if (NetworkAuthority.IsOffline)
+            {
+                return;
+            }
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)LevelStateAspect.PvCharrette);
+            writer.WriteQuantized(Structure.Current, StructureScale);
+            NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
+        }
+
+        /// <summary>
+        /// Un aspect qu'on ne connaît pas est simplement passé : sa longueur est écrite devant lui
+        /// par le canal, et l'ignorer ne décale rien des messages qui le suivent dans le paquet.
+        /// </summary>
+        private void OnLevelStateReceived(NetMessage message)
+        {
+            if (NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if ((LevelStateAspect)reader.ReadByte() != LevelStateAspect.PvCharrette)
+            {
+                return;
+            }
+
+            float current = reader.ReadQuantized(StructureScale);
+
+            if (reader.IsIntact)
+            {
+                ApplyStructure(current);
+            }
         }
     }
 }
