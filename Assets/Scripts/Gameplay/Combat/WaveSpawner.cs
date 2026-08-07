@@ -35,6 +35,13 @@ namespace Donjon.Gameplay.Combat
         /// <summary>Nombre d'ennemis encore debout.</summary>
         public int AliveCount => _spawned.Count;
 
+        /// <summary>
+        /// Ceux qui sont encore debout, un par un. Le compte ne suffit pas à tout le monde : le
+        /// convoi a besoin de savoir non pas combien il en reste, mais où ils sont — un assaillant
+        /// au contact de la charrette l'arrête, et c'est la distance qui le dit.
+        /// </summary>
+        public IReadOnlyList<GameObject> Alive => _spawned;
+
         /// <summary>Vrai tant qu'une fournée est en cours.</summary>
         public bool HasWave { get; private set; }
 

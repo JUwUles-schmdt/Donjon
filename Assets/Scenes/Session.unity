@@ -1383,6 +1383,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.NetworkLauncher
   _inputSource: {fileID: 0}
+  _mainMenuSceneName: MainMenu
   _spawner: {fileID: 0}
 --- !u!114 &797056954
 MonoBehaviour:
@@ -3531,7 +3532,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 3
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 1
   m_linkedTextComponent: {fileID: 0}

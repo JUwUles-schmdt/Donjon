@@ -14,5 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Levels.LevelDefinition
   _id: menage
   _displayName: "M\xE9nage au ch\xE2teau"
+  _description: Effacer cinq taches dans une cave, au balai, avant la fin du minuteur.
   _difficulty: 0
   _sceneName: Cleaning

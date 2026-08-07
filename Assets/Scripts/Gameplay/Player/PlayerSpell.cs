@@ -85,6 +85,12 @@ namespace Donjon.Gameplay.Player
             }
         }
 
+        /// <summary>
+        /// Secondes qu'il reste à attendre. La proportion suffit à remplir un arc, pas à écrire un
+        /// chiffre : « 3 » se lit d'un coup d'œil là où un arc à moitié plein demande d'estimer.
+        /// </summary>
+        public float CooldownRemaining => Mathf.Max(0f, _readyAtTime - Time.time);
+
         private void Awake()
         {
             _weapon = GetComponent<PlayerWeapon>();
@@ -106,10 +112,8 @@ namespace Donjon.Gameplay.Player
             // et reviendrait invulnérable : le tour se termine avec le composant.
             End();
 
-            if (_spellAction != null)
-            {
-                _spellAction.action.Disable();
-            }
+            // L'action reste allumée : elle est partagée par tous les avatars de cette machine, et
+            // l'éteindre avec l'un d'eux retirait son tour à celui qu'on pilote.
         }
 
         private void Update()
@@ -135,7 +139,14 @@ namespace Donjon.Gameplay.Player
         {
             // Un panneau ouvert prend la main : cliquer droit dans le shop ne doit pas faire
             // s'élancer le joueur derrière l'interface.
+            //
+            // Et seul l'avatar piloté ici répond à la touche : les copies des coéquipiers vivent sur
+            // cette machine et lisaient la même, si bien qu'un clic droit déclenchait quatre tours à
+            // la fois — quatre parades, quatre ruées, chacune chez son propriétaire.
+            // Et qui tient la barre ou le canon ne lance rien : ses deux mains sont prises, et une
+            // parade tenue au gouvernail couvrait un joueur que rien ne pouvait plus atteindre.
             return Time.time >= _readyAtTime
+                   && (_movement == null || _movement.IsLocalPlayer && !_movement.IsControlLocked)
                    && _health != null
                    && !_health.IsDowned
                    && !UI.InteractablePanel.IsAnyOpen;

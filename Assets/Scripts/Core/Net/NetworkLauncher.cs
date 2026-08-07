@@ -29,6 +29,9 @@ namespace Donjon.Core.Net
         [Tooltip("Ce qui relève les intentions de cette machine. Posé sur la même amorce.")]
         [SerializeField] private LocalInputSource _inputSource;
 
+        [Tooltip("La scène où sont renvoyés les joueurs quand la partie se ferme sous eux.")]
+        [SerializeField] private string _mainMenuSceneName = "MainMenu";
+
         [Tooltip("Ce qui fait naître les avatars. Posé sur la même amorce.")]
         [SerializeField] private PlayerSpawner _spawner;
 
@@ -121,6 +124,7 @@ namespace Donjon.Core.Net
             // partie emporterait le jeu entier.
             await _runner.Shutdown(false);
             AbandonRunner(GetComponent<NetworkSceneManagerDefault>());
+            _hasEnteredPlay = false;
             SessionCode = string.Empty;
             SetStatus(NetworkStatus.Hors, string.Empty);
         }
@@ -135,6 +139,13 @@ namespace Donjon.Core.Net
 
             _isStarting = true;
             SetStatus(NetworkStatus.Connexion, mode == GameMode.Host ? "Ouverture de la partie…" : "Connexion…");
+
+            // L'amorce est nettoyée de ce qu'une tentative précédente y a laissé, et tout de suite
+            // plutôt qu'à la fin de l'image : la destruction ordinaire d'Unity est différée, et un
+            // code mal recopié laissait donc son simulateur mort en place. La tentative suivante en
+            // ajoutait un second par-dessus, Fusion refusait de démarrer sur une machine qui en
+            // portait déjà un, et l'écran donnait l'impression de ne plus lire le champ.
+            CleanUpRunnerComponents();
 
             _runner = gameObject.AddComponent<NetworkRunner>();
             _runner.AddCallbacks(this);
@@ -204,9 +215,45 @@ namespace Donjon.Core.Net
         private void AbandonRunner(NetworkSceneManagerDefault sceneManager)
         {
             GameSession.Instance?.EndNetworkSession();
-            Destroy(sceneManager);
-            Destroy(_runner);
             _runner = null;
+            CleanUpRunnerComponents();
+        }
+
+        /// <summary>
+        /// Retire de l'amorce les simulateurs morts qu'une tentative précédente y a laissés.
+        ///
+        /// Sur-le-champ et non à la fin de l'image : c'est la seule façon de garantir qu'une
+        /// nouvelle tentative parte d'une amorce vierge, quel que soit l'ordre dans lequel Fusion a
+        /// annoncé l'arrêt de la précédente.
+        ///
+        /// Un simulateur encore en marche n'y touche pas, et le garde est indispensable : détruire
+        /// un <see cref="NetworkRunner"/> vivant lui fait fermer sa connexion — c'est le
+        /// « DisconnectByClientLogic » du journal — et coupe la partie sous les joueurs.
+        /// </summary>
+        private void CleanUpRunnerComponents()
+        {
+            foreach (NetworkRunner runner in GetComponents<NetworkRunner>())
+            {
+                if (runner == null || runner.IsRunning || runner == _runner)
+                {
+                    continue;
+                }
+
+                DestroyImmediate(runner);
+            }
+
+            // Le gestionnaire de scènes ne part qu'avec le dernier simulateur : c'est lui qui porte
+            // le chargement en cours, et le retirer sous une partie vivante laisserait les clients
+            // sans moyen de suivre l'hôte.
+            if (GetComponent<NetworkRunner>() != null)
+            {
+                return;
+            }
+
+            foreach (NetworkSceneManagerDefault manager in GetComponents<NetworkSceneManagerDefault>())
+            {
+                DestroyImmediate(manager);
+            }
         }
 
         /// <summary>
@@ -279,18 +326,66 @@ namespace Donjon.Core.Net
             _spawner?.DespawnFor(runner, player);
         }
 
+        /// <summary>
+        /// L'hôte a fermé la partie, ou la connexion est tombée.
+        ///
+        /// La partie s'arrête pour tout le monde, et il n'y a pas moyen de faire autrement en l'état :
+        /// c'est l'hôte qui simule, et son départ emporte le monde avec lui. Ce qu'on peut faire, et
+        /// qui n'était pas fait, c'est de raccompagner proprement — le niveau est abandonné, le menu
+        /// principal se charge, et l'écran dit pourquoi. Sans cela l'équipe restait dans un niveau
+        /// mort, à jouer contre des ennemis que plus personne ne simulait.
+        /// </summary>
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
         {
+            Debug.LogWarning($"{nameof(NetworkLauncher)} : déconnecté de l'hôte ({reason}).");
+
             GameSession.Instance?.EndNetworkSession();
+            Flow.GameFlowController.Instance?.AbandonLevel();
             SetStatus(NetworkStatus.Hors, "L'hôte a quitté la partie.");
+
+            // Le retour au menu ne vaut que pour qui était en jeu. Une déconnexion survenue avant
+            // d'y entrer — un salon quitté depuis l'écran de session — n'a aucune raison de recharger
+            // une scène : celle où l'on se trouve est déjà la bonne, et la recharger sous une partie
+            // qui démarre est le meilleur moyen d'en casser une deuxième.
+            if (_hasEnteredPlay && !string.IsNullOrEmpty(_mainMenuSceneName))
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadScene(_mainMenuSceneName);
+            }
         }
 
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
         {
+            Debug.LogWarning($"{nameof(NetworkLauncher)} : simulateur arrêté ({shutdownReason}).");
+
+            // L'arrêt d'un simulateur qui n'est plus le nôtre ne regarde plus personne : celui d'une
+            // tentative ratée peut être annoncé après qu'une nouvelle a démarré, et il emporterait
+            // alors la partie qui vient de s'ouvrir.
+            if (_runner != null && runner != _runner)
+            {
+                return;
+            }
+
             GameSession.Instance?.EndNetworkSession();
+
+            // Le simulateur et son gestionnaire de scènes sont retirés de l'amorce, et pas seulement
+            // oubliés. Un arrêt qui ne vient pas de nous — l'hôte qui ferme, une connexion perdue —
+            // les laissait accrochés là, morts, et la partie suivante en ajoutait un second.
             _runner = null;
+            CleanUpRunnerComponents();
+
+            // La partie suivante repart de l'écran de session : sans cette remise à zéro, le premier
+            // joueur à rejoindre recevrait un avatar posé sur cet écran-là, qu'aucun niveau n'a
+            // encore remplacé.
+            _hasEnteredPlay = false;
             SessionCode = string.Empty;
-            SetStatus(NetworkStatus.Hors, string.Empty);
+
+            // Un échec déjà annoncé garde son message : c'est lui qui dit au joueur que son code
+            // n'existe pas. L'arrêt qui suit le remplaçait par du vide, et l'écran redevenait muet
+            // au moment précis où il avait quelque chose à dire.
+            if (Status != NetworkStatus.Echec)
+            {
+                SetStatus(NetworkStatus.Hors, string.Empty);
+            }
         }
 
         public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason)
@@ -340,8 +435,13 @@ namespace Donjon.Core.Net
         {
         }
 
+        /// <summary>
+        /// Un message hors simulation arrive. C'est par là que passent les gestes des joueurs : le
+        /// lanceur ne les comprend pas, il les remet au relais qui saura à quel avatar les donner.
+        /// </summary>
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ArraySegment<byte> data)
         {
+            AvatarGestureRelay.Dispatch(runner, player, key, data);
         }
 
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress)

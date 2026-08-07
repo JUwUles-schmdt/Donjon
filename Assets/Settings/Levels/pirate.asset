@@ -14,5 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Levels.LevelDefinition
   _id: pirate
   _displayName: Haute mer
+  _description: "Mener le navire \xE0 bon port sous le feu des chaloupes, puis abattre
+    ce qui garde l'arriv\xE9e."
   _difficulty: 1
   _sceneName: Pirate

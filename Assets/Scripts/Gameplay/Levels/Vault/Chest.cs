@@ -13,8 +13,9 @@ namespace Donjon.Gameplay.Levels.Vault
     /// le reste du plan ne servirait plus à rien. Tiré à l'ouverture, chaque coffre est un pari,
     /// et le détour qu'on fait pour l'atteindre en est un aussi.
     ///
-    /// Il ne se referme jamais. Ce qui a été pris est pris — c'est ce qui fait qu'explorer plus
-    /// loin vaut mieux que revenir sur ses pas.
+    /// Il ne se referme jamais et ne se repartage pas : vidé, il disparaît de la salle. Ce qui a
+    /// été pris est pris — c'est ce qui fait qu'explorer plus loin vaut mieux que revenir sur ses
+    /// pas — et il ne disparaît que pour celui qui l'a ouvert, chacun faisant sa propre récolte.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class Chest : MonoBehaviour
@@ -23,18 +24,19 @@ namespace Donjon.Gameplay.Levels.Vault
         [SerializeField] private InputActionReference _interactAction;
 
         [Header("Aspect")]
-        [Tooltip("Ce qui change de couleur une fois le coffre vidé.")]
+        [Tooltip("La caisse, qui s'efface une fois le coffre vidé.")]
         [SerializeField] private Renderer _lid;
-
-        [SerializeField] private Color _openedColor = new Color(0.28f, 0.26f, 0.24f);
 
         [Header("UI")]
         [SerializeField] private GameObject _promptUI;
 
-        private static readonly int s_baseColor = Shader.PropertyToID("_BaseColor");
+        [Tooltip("Ce qui montre la trouvaille au-dessus du couvercle, à l'ouverture.")]
+        [SerializeField] private UI.LootPopup _popup;
+
+        [Tooltip("Les symboles des trouvailles, dans l'ordre de PowerUpKind.")]
+        [SerializeField] private Sprite[] _lootIcons = new Sprite[6];
 
         private PlayerPowerUps _playerInRange;
-        private MaterialPropertyBlock _block;
         private bool _isOpened;
 
         /// <summary>Émis à l'ouverture, avec ce qui en est sorti.</summary>
@@ -63,13 +65,26 @@ namespace Donjon.Gameplay.Levels.Vault
         {
             PlayerPowerUps player = other.GetComponentInParent<PlayerPowerUps>();
 
-            if (player == null || _isOpened)
+            // Seul l'avatar de cette machine ouvre les coffres qu'elle affiche. Sans ce garde, le
+            // passage d'un coéquipier posait l'invite sur l'écran de tout le monde, et la touche
+            // d'interaction — qui est locale — vidait un coffre au profit de celui qui passait.
+            if (player == null || _isOpened || !IsLocal(player))
             {
                 return;
             }
 
             _playerInRange = player;
             ShowPrompt(true);
+        }
+
+        /// <summary>
+        /// Vrai pour l'avatar piloté sur cette machine. Un avatar sans déplacement n'est pas un
+        /// avatar réseau — scène ouverte seule dans l'éditeur, test — et compte pour local.
+        /// </summary>
+        private static bool IsLocal(PlayerPowerUps player)
+        {
+            PlayerMovement movement = player.GetComponent<PlayerMovement>();
+            return movement == null || movement.IsLocalPlayer;
         }
 
         private void OnTriggerExit(Collider other)
@@ -95,26 +110,53 @@ namespace Donjon.Gameplay.Levels.Vault
 
             PowerUpKind found = (PowerUpKind)UnityEngine.Random.Range(0, Enum.GetValues(typeof(PowerUpKind)).Length);
             _playerInRange.Collect(found);
-            Paint(_openedColor);
+            ShowLoot(found);
+            Consume();
 
             Opened?.Invoke(this, found);
         }
 
         /// <summary>
-        /// Teinte le couvercle sans toucher au matériau : il est partagé par tous les coffres, et
-        /// l'écrire ici les ouvrirait tous d'un coup.
+        /// Retire le coffre de la salle une fois vidé : la caisse disparaît et l'approche ne
+        /// déclenche plus rien. Seul le panneau de la trouvaille reste, le temps de se lire.
+        ///
+        /// Il ne disparaît que pour celui qui l'a ouvert, et c'est la règle du dédale : chacun fait
+        /// sa propre récolte, sur son propre écran. Deux coéquipiers qui passent par le même couloir
+        /// y trouvent chacun leur coffre, et ne se volent rien — s'ils devaient se partager dix
+        /// coffres, le dédale se jouerait à courir plus vite que les siens plutôt qu'à s'y orienter,
+        /// et le premier à s'égarer perdrait deux fois.
         /// </summary>
-        private void Paint(Color color)
+        private void Consume()
         {
-            if (_lid == null)
+            if (_lid != null)
+            {
+                _lid.gameObject.SetActive(false);
+            }
+
+            // La zone d'approche s'éteint plutôt que l'objet entier : le panneau de la trouvaille
+            // est un enfant de ce coffre, et l'éteindre l'emporterait avant qu'on ait pu le lire.
+            Collider reach = GetComponent<Collider>();
+
+            if (reach != null)
+            {
+                reach.enabled = false;
+            }
+        }
+
+        /// <summary>
+        /// Fait sortir la trouvaille du coffre : son symbole et son nom, au-dessus du couvercle.
+        /// </summary>
+        private void ShowLoot(PowerUpKind found)
+        {
+            if (_popup == null)
             {
                 return;
             }
 
-            _block ??= new MaterialPropertyBlock();
-            _lid.GetPropertyBlock(_block);
-            _block.SetColor(s_baseColor, color);
-            _lid.SetPropertyBlock(_block);
+            int index = (int)found;
+            Sprite icon = _lootIcons != null && index >= 0 && index < _lootIcons.Length ? _lootIcons[index] : null;
+
+            _popup.Show(icon, PowerUpVisuals.ColorOf(found), PlayerPowerUps.NameOf(found));
         }
 
         private void ShowPrompt(bool visible)

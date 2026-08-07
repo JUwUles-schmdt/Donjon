@@ -1,3 +1,4 @@
+using Donjon.Core.Flow;
 using Donjon.Core.Net;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -66,6 +67,11 @@ namespace Donjon.UI
 
         private void OnMenuClicked()
         {
+            // Le niveau qu'on quitte n'a pas eu lieu : ni réussite, ni échec, et rien à verser. La
+            // boucle traverse les changements de scène, et sans cet abandon elle garderait pour
+            // toujours ce niveau-là pour niveau en cours.
+            GameFlowController.Instance?.AbandonLevel();
+
             NetworkLauncher.Instance?.Quitter();
             SceneManager.LoadScene(_mainMenuSceneName);
         }

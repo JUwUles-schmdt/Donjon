@@ -121,6 +121,9 @@ namespace Donjon.Editor
             BuildStation(ArmoryRackName, new Vector3(0f, 1f, 7f), new Vector3(4f, 2f, 0.5f), ui.Armory, Palette.ArmoryRack);
             BuildStation(QuestBoardName, new Vector3(-6f, 1f, 0f), new Vector3(0.4f, 2f, 3f), ui.QuestBoard, Palette.QuestBoard);
 
+            // Le hub est une carte comme les autres, et on y tombait du bord comme ailleurs.
+            LevelSceneBuilder.EncloseGround();
+
             return Save(scene, path);
         }
 
@@ -139,6 +142,7 @@ namespace Donjon.Editor
             UiBuilder.BuildPlayerHud();
 
             LevelSceneBuilder.BuildContent(sceneName, player);
+            PlaceSpawnPoint(player);
 
             return Save(scene, path);
         }
@@ -162,7 +166,7 @@ namespace Donjon.Editor
             // Le lanceur va jusqu'à porter le runner sur cet objet, et c'est voulu : l'amorce
             // survit aux changements de scène, la connexion aussi. Posée ailleurs, elle tomberait
             // à l'entrée dans le hub.
-            EnsureComponent<NetworkLauncher>(bootstrap);
+            NetworkLauncher launcher = EnsureComponent<NetworkLauncher>(bootstrap);
 
             // Les intentions du joueur et la création des avatars vivent sur la même amorce, et
             // pour la même raison qu'elle : elles doivent survivre au changement de scène. Le
@@ -192,6 +196,7 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(
                 flow, "_weaponCatalog", CatalogBuilder.Load<WeaponCatalog>(CatalogBuilder.WeaponCatalogPath));
             EditorSerialization.SetString(flow, "_hubSceneName", HubSceneName);
+            EditorSerialization.SetString(launcher, "_mainMenuSceneName", MainMenuSceneName);
         }
 
         /// <summary>
@@ -223,14 +228,18 @@ namespace Donjon.Editor
             }
 
             player.transform.SetPositionAndRotation(s_playerSpawn, Quaternion.identity);
+            PlaceSpawnPoint(player);
 
-            // Le repère d'apparition reste dans la scène quand l'avatar la quitte : en partie, il
-            // n'y a plus d'avatar posé, et c'est lui qui dit à l'hôte où poser les siens. Il est
-            // posé là où le niveau a placé le sien, si bien que les deux façons de jouer partent
-            // du même endroit sans tenir deux listes de coordonnées.
-            GameObject spawnPoint = FindOrCreate(PlayerSpawnPointName);
-            spawnPoint.transform.SetPositionAndRotation(player.transform.position, player.transform.rotation);
-            EnsureComponent<PlayerSpawnPoint>(spawnPoint);
+            // Cet exemplaire-ci, et lui seul, doit s'effacer quand une partie en ligne prend la
+            // main. Le marquer ici plutôt que sur le prefab est ce qui distingue le posé du créé :
+            // les avatars que l'hôte fait naître sortent du même prefab, et un marquage porté par
+            // celui-ci les aurait fait se retirer à leur propre naissance.
+            SceneAvatar placed = player.GetComponent<SceneAvatar>();
+
+            if (placed != null)
+            {
+                EditorSerialization.SetBool(placed, "_isSceneCopy", true);
+            }
 
             // L'avatar porte sa propre caméra : celle laissée par un montage antérieur ferait
             // doublon, avec deux AudioListener actifs et un avertissement à chaque lancement.
@@ -300,6 +309,30 @@ namespace Donjon.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, path);
             return path;
+        }
+
+        /// <summary>
+        /// Pose le repère d'apparition là où se trouve l'avatar.
+        ///
+        /// Le repère reste dans la scène quand l'avatar la quitte : en partie en ligne, il n'y a
+        /// plus d'avatar posé, et c'est lui qui dit à l'hôte où créer les siens. Les deux façons de
+        /// jouer partent ainsi du même endroit sans tenir deux listes de coordonnées.
+        ///
+        /// D'où le second appel, après le montage du niveau : plusieurs niveaux déplacent l'avatar
+        /// chez eux — sur le plateau de la charrette, dans la case d'entrée du dédale — et le repère
+        /// serait sinon resté au point de départ commun, c'est-à-dire à côté du convoi et hors du
+        /// dédale.
+        /// </summary>
+        private static void PlaceSpawnPoint(GameObject player)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            GameObject spawnPoint = FindOrCreate(PlayerSpawnPointName);
+            spawnPoint.transform.SetPositionAndRotation(player.transform.position, player.transform.rotation);
+            EnsureComponent<PlayerSpawnPoint>(spawnPoint);
         }
 
         private static void EnsureCamera()

@@ -170,7 +170,8 @@ namespace Donjon.Gameplay.Levels.Pirate
             GameObject ball = Instantiate(_ballTemplate, _muzzle.position, _muzzle.rotation);
             ball.name = "CannonBall";
             ball.SetActive(true);
-            ball.GetComponent<CannonBall>()?.Launch(AimDirection(), _gunner.gameObject, _damage, true);
+            // La coque qui porte la pièce est écartée du contact : le boulet part de son bordé.
+            ball.GetComponent<CannonBall>()?.Launch(AimDirection(), _gunner.gameObject, _damage, true, transform.root);
         }
 
         private void Release()

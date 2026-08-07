@@ -30,6 +30,7 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private readonly Collider[] _hits = new Collider[8];
         private GameObject _shooter;
+        private Transform _hull;
         private float _expiresAt;
         private bool _fromPlayer;
 
@@ -40,10 +41,16 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// La provenance suit le coup jusqu'à sa cible : c'est elle qui décidera de le refuser. Un
         /// boulet de l'équipe ne touche ni ses coéquipiers ni sa propre coque, un boulet ennemi
         /// touche les deux.
+        ///
+        /// La coque à ignorer est celle du bateau qui tire, et elle est reçue à part du tireur. Le
+        /// canon de poupe naît à un mètre du bordé de son propre navire : le boulet trouvait cette
+        /// coque dans son rayon de contact dès la première image, l'entamait, et se détruisait sur
+        /// place. La pièce ne tirait plus rien — elle sabordait le navire à chaque coup.
         /// </summary>
-        public void Launch(Vector3 direction, GameObject shooter, float damage, bool fromPlayer)
+        public void Launch(Vector3 direction, GameObject shooter, float damage, bool fromPlayer, Transform hull = null)
         {
             _shooter = shooter;
+            _hull = hull;
             _damage = damage;
             _fromPlayer = fromPlayer;
             _expiresAt = Time.time + _lifeSeconds;
@@ -72,7 +79,9 @@ namespace Donjon.Gameplay.Levels.Pirate
             {
                 Collider hit = _hits[i];
 
-                if (hit == null || (_shooter != null && hit.transform.IsChildOf(_shooter.transform)))
+                if (hit == null
+                    || _shooter != null && hit.transform.IsChildOf(_shooter.transform)
+                    || _hull != null && hit.transform.IsChildOf(_hull))
                 {
                     continue;
                 }

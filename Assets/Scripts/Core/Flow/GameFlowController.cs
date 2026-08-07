@@ -225,6 +225,12 @@ namespace Donjon.Core.Flow
             _currentController = controller;
             _currentController.Finished += OnLevelFinished;
 
+            // Un client n'a jamais demandé ce niveau : c'est l'hôte qui l'a lancé, et sa boucle à
+            // lui ne sait donc pas dans quoi elle vient d'entrer. Elle le reconnaît à la scène.
+            // Sans cela, le niveau démarrait sans définition chez tout le monde sauf l'hôte : ni
+            // bandeau d'issue, ni décompte de retour, et une machine qui se croyait au hub.
+            _currentLevel ??= FindLevelByScene(_sceneLoader?.CurrentSceneName);
+
             GameSession session = GameSession.Instance;
             ReportPlayerReady(session?.LocalPlayer?.Id ?? "local");
         }
@@ -262,13 +268,21 @@ namespace Donjon.Core.Flow
         }
 
         /// <summary>
-        /// Combien de joueurs doivent répondre. Hors partie en ligne, l'équipe se réduit à cette
-        /// machine : rien à attendre de personne.
+        /// Combien de joueurs doivent répondre : cette machine, et elle seule.
+        ///
+        /// L'attente comptait les connectés, et c'était une attente qu'aucune réponse ne pouvait
+        /// satisfaire : chaque machine ne signale son chargement qu'à sa propre boucle, et rien ne
+        /// porte encore ce signal sur le réseau. L'hôte restait donc devant un niveau figé pendant
+        /// les vingt secondes du garde-fou, à chaque lancement, avant de démarrer sans les autres.
+        ///
+        /// Attendre cette seule machine n'est pas un pis-aller : le changement de scène passe déjà
+        /// par le simulateur, qui emmène tout le monde. Le jour où le chargement des uns devra
+        /// vraiment retenir les autres, c'est un RPC qu'il faudra, et <see cref="ReportPlayerReady"/>
+        /// est déjà écrite pour le recevoir.
         /// </summary>
         private static int ExpectedPlayerCount()
         {
-            GameSession session = GameSession.Instance;
-            return session == null || !session.IsNetworked ? 1 : session.Players.Count;
+            return 1;
         }
 
         private void Update()
@@ -324,14 +338,7 @@ namespace Donjon.Core.Flow
                 }
             }
 
-            _currentLevel = null;
-            _readiness.Clear();
-
-            if (_currentController != null)
-            {
-                _currentController.Finished -= OnLevelFinished;
-                _currentController = null;
-            }
+            ClearLevelState();
 
             LastOutcome = outcome;
             LastReward = granted;
@@ -352,14 +359,47 @@ namespace Donjon.Core.Flow
         }
 
         /// <summary>
+        /// Abandonne le niveau en cours sans issue ni récompense : ni réussite, ni échec, il n'a
+        /// pas eu lieu.
+        ///
+        /// C'est ce que fait le menu d'échappement quand on le quitte pour le menu principal. La
+        /// boucle survit aux changements de scène, elle : sans cet abandon, le niveau qu'on venait
+        /// de quitter restait le niveau en cours, et le tableau de quêtes de la partie suivante
+        /// refusait tout — « un niveau est déjà en cours » — jusqu'à ce qu'on ferme le jeu.
+        /// </summary>
+        public void AbandonLevel()
+        {
+            ClearLevelState();
+        }
+
+        /// <summary>
         /// Entre dans le hub et y retire une offre. Appelé par l'écran de session au démarrage,
         /// et à chaque retour de niveau.
+        ///
+        /// Le niveau en cours y est oublié quoi qu'il arrive : être au hub, c'est n'être dans aucun
+        /// niveau. Le dire ici plutôt que sur chaque chemin qui y mène est ce qui garantit qu'aucun
+        /// détour — un abandon, une reprise, un chemin qu'on n'a pas encore écrit — ne puisse
+        /// ramener l'équipe au hub en lui laissant un niveau sur les bras.
         /// </summary>
         public void LoadHub()
         {
             EnsureConfigured();
+            ClearLevelState();
             _sceneLoader?.LoadScene(_hubSceneName);
             RollNewOffer();
+        }
+
+        private void ClearLevelState()
+        {
+            _currentLevel = null;
+            _readiness.Clear();
+            _isReturning = false;
+
+            if (_currentController != null)
+            {
+                _currentController.Finished -= OnLevelFinished;
+                _currentController = null;
+            }
         }
 
         private void ReturnToHub()
@@ -387,6 +427,29 @@ namespace Donjon.Core.Flow
 
             CurrentOffer = _offerGenerator.Generate();
             OfferChanged?.Invoke(CurrentOffer);
+        }
+
+        /// <summary>
+        /// Retrouve dans le catalogue le niveau qui se joue dans cette scène. Rend null pour le hub
+        /// et pour toute scène qui n'est pas un niveau, ce qui est la bonne réponse : on n'y est
+        /// dans aucun.
+        /// </summary>
+        private LevelDefinition FindLevelByScene(string sceneName)
+        {
+            if (string.IsNullOrEmpty(sceneName) || _levelCatalog == null)
+            {
+                return null;
+            }
+
+            foreach (LevelDefinition level in _levelCatalog.Levels)
+            {
+                if (level != null && level.SceneName == sceneName)
+                {
+                    return level;
+                }
+            }
+
+            return null;
         }
 
         private void EnsureConfigured()

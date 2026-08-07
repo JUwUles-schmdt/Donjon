@@ -14,5 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Levels.LevelDefinition
   _id: colisee
   _displayName: "Le colis\xE9e"
+  _description: Cinq vagues d'assaillants venus des autres niveaux, puis un gardien.
   _difficulty: 2
   _sceneName: Colosseum

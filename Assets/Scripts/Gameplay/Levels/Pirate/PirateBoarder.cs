@@ -36,6 +36,9 @@ namespace Donjon.Gameplay.Levels.Pirate
         [Header("Marche")]
         [SerializeField] private float _moveSpeed = 3f;
 
+        [Tooltip("Largeur du corps, dont il s'écarte des murs. À grandir avec le modèle qui la porte.")]
+        [SerializeField] private float _bodyRadius = 0.5f;
+
         [Header("Coup")]
         [SerializeField] private float _damagePerHit = 9f;
         [SerializeField] private float _secondsBetweenHits = 1.8f;
@@ -155,8 +158,10 @@ namespace Donjon.Gameplay.Levels.Pirate
                 float step = _moveSpeed * Time.deltaTime;
 
                 // Le décor l'arrête : sur un pont il n'y en a guère, mais le même pirate sert de
-                // brigand au convoi et de spadassin dans l'arène, où les murs comptent.
-                if (!ObstacleProbe.IsBlocked(transform, direction, step))
+                // brigand au convoi, de spadassin dans l'arène et de géant dans le dédale, où les
+                // murs comptent. Le géant s'en écarte de plus loin : à la largeur d'un homme, il
+                // aurait enfoncé les épaules dans la pierre à chaque virage d'un couloir.
+                if (!ObstacleProbe.IsBlocked(transform, direction, step, _bodyRadius))
                 {
                     transform.position += direction * step;
                 }

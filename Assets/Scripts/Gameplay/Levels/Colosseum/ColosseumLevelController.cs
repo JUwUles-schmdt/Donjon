@@ -49,6 +49,19 @@ namespace Donjon.Gameplay.Levels.Colosseum
 
         public int WaveCount => _waveCount;
 
+        /// <summary>
+        /// Vagues qu'il reste à repousser avant le gardien, celle en cours comprise. C'est le seul
+        /// chiffre que l'arène doive à l'équipe : elle n'a ni minuteur ni objectif à ramasser, et
+        /// sans lui rien ne dit si l'on est au début d'une épreuve ou à la fin.
+        /// </summary>
+        public int WavesRemaining => Mathf.Max(0, _waveCount - _wavesDone);
+
+        /// <summary>Assaillants encore debout dans la piste.</summary>
+        public int EnemiesStanding => _spawner == null ? 0 : _spawner.AliveCount;
+
+        /// <summary>Vrai pendant le répit qui sépare deux vagues.</summary>
+        public bool IsBreathing => _isWaitingForWave;
+
         /// <summary>Vrai une fois le gardien entré.</summary>
         public bool IsBossFight => _isBossFight;
 

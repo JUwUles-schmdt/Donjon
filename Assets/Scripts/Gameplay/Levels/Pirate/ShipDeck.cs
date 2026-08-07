@@ -18,6 +18,13 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private readonly List<PlayerMovement> _aboard = new List<PlayerMovement>();
 
+        /// <summary>
+        /// Les assaillants qui ont pris pied sur le pont. Le navire s'arrête tant qu'il en reste un,
+        /// et c'est le pont qui le sait : c'est lui, et rien d'autre dans le niveau, qui distingue
+        /// ce qui est monté à bord de ce qui flotte encore autour.
+        /// </summary>
+        private readonly List<PirateBoarder> _boarders = new List<PirateBoarder>();
+
         private void OnTriggerEnter(Collider other)
         {
             PlayerMovement player = other.GetComponentInParent<PlayerMovement>();
@@ -26,10 +33,24 @@ namespace Donjon.Gameplay.Levels.Pirate
             {
                 _aboard.Add(player);
             }
+
+            PirateBoarder boarder = other.GetComponentInParent<PirateBoarder>();
+
+            if (boarder != null && !_boarders.Contains(boarder))
+            {
+                _boarders.Add(boarder);
+            }
         }
 
         private void OnTriggerExit(Collider other)
         {
+            PirateBoarder boarder = other.GetComponentInParent<PirateBoarder>();
+
+            if (boarder != null)
+            {
+                _boarders.Remove(boarder);
+            }
+
             PlayerMovement player = other.GetComponentInParent<PlayerMovement>();
 
             if (player == null)
@@ -45,6 +66,23 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private void Update()
         {
+            // Un assaillant abattu s'éteint sans quitter le volume : le compte se fait donc sur ce
+            // qui est encore debout, faute de quoi le navire resterait à l'arrêt pour un mort.
+            for (int i = _boarders.Count - 1; i >= 0; i--)
+            {
+                if (_boarders[i] == null || !_boarders[i].isActiveAndEnabled)
+                {
+                    _boarders.RemoveAt(i);
+                }
+            }
+
+            // L'abordage se constate là où le navire est simulé : ailleurs, le pont ne voit que des
+            // copies d'assaillants, et le compte n'y voudrait rien dire.
+            if (_ship != null && _ship.HasAuthority)
+            {
+                _ship.SetBoarded(_boarders.Count > 0);
+            }
+
             Vector3 velocity = _ship == null ? Vector3.zero : _ship.Velocity;
 
             // Parcouru à l'envers : un avatar détruit en cours de niveau se retire de la liste

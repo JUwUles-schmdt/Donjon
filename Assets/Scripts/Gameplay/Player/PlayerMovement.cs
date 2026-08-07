@@ -60,6 +60,62 @@ namespace Donjon.Gameplay.Player
         private bool _isRidingPlatform;
         private Vector3 _knockback;
 
+        /// <summary>Vitesse verticale en partie : la pesanteur y est intégrée à la main.</summary>
+        private float _fallSpeed;
+
+        /// <summary>La touche de saut du pas précédent, pour ne sauter qu'au moment où elle s'enfonce.</summary>
+        private bool _wasJumpPressed;
+
+        /// <summary>
+        /// L'intention de déplacement telle qu'elle arrive, avant tout verrou.
+        ///
+        /// C'est par elle que le gouvernail est piloté en partie : le pilote est immobilisé à son
+        /// poste, son déplacement est donc à zéro, mais ce qu'il demande continue d'arriver chez
+        /// l'hôte par le chemin ordinaire des intentions. Le navire n'a ainsi besoin d'aucun message
+        /// à lui.
+        /// </summary>
+        public Vector2 RawMoveIntent { get; private set; }
+
+        /// <summary>
+        /// La touche d'interaction, telle qu'elle arrive de la machine du joueur. C'est par elle que
+        /// l'hôte sait qu'un client prend la barre : les postes du navire sont des objets du monde,
+        /// et c'est l'hôte qui décide qui les tient.
+        /// </summary>
+        public bool InteractHeld { get; private set; }
+
+        // L'état que le pas de simulation modifie tient dans des champs ordinaires, et non dans de
+        // l'état répliqué.
+        //
+        // Ce n'est pas un raccourci : dans cette version de Fusion, une propriété [Networked] écrite
+        // dans une assembly de jeu produit un accès au champ interne `NetworkBehaviour.Ptr`, que
+        // rien n'autorise depuis chez nous — l'accès échoue à l'exécution, au premier pas de
+        // simulation. Fusion n'en emploie elle-même aucune dans sa partie Unity.
+        //
+        // Ces champs suffisent parce que seul l'hôte simule les avatars : il est le seul à les
+        // écrire, et ce que les autres machines doivent en voir — la position et le cap — voyage
+        // par le NetworkTransform.
+
+        private float Yaw
+        {
+            get => _yaw;
+            set => _yaw = value;
+        }
+
+        private float FallSpeed
+        {
+            get => _fallSpeed;
+            set => _fallSpeed = value;
+        }
+
+        private bool JumpHeld
+        {
+            get => _wasJumpPressed;
+            set => _wasJumpPressed = value;
+        }
+
+        private CapsuleCollider _body;
+        private readonly RaycastHit[] _sweep = new RaycastHit[8];
+
         /// <summary>Un joueur à terre est immobilisé jusqu'à ce qu'un coéquipier le relève.</summary>
         private bool IsDowned => _health != null && _health.IsDowned;
 
@@ -79,6 +135,15 @@ namespace Donjon.Gameplay.Player
         {
             _isControlLocked = locked;
         }
+
+        /// <summary>
+        /// Vrai quand le joueur tient un poste — la barre, le canon — et non plus ses jambes.
+        ///
+        /// Ce n'est pas qu'une affaire de déplacement : à la barre, on ne saute pas, on ne frappe
+        /// pas et on ne lance pas son tour. Le pilote sautait par-dessus le bastingage sans lâcher
+        /// le gouvernail, et donnait des coups d'épée dans le vide en manœuvrant.
+        /// </summary>
+        public bool IsControlLocked => _isControlLocked;
 
         /// <summary>
         /// Le déplacement du support sur lequel le joueur se tient, ajouté au sien.
@@ -152,6 +217,7 @@ namespace Donjon.Gameplay.Player
         {
             _rigidbody = GetComponent<Rigidbody>();
             _rigidbody.freezeRotation = true;
+            _body = GetComponent<CapsuleCollider>();
             _yaw = transform.eulerAngles.y;
             _health = GetComponent<PlayerHealth>();
 
@@ -203,9 +269,16 @@ namespace Donjon.Gameplay.Player
         }
 
         /// <summary>
-        /// L'avatar vient de naître du réseau. Son corps physique est rendu cinématique partout où
-        /// il n'est qu'une copie : le simulateur y écrit la position venue de l'hôte, et une
-        /// physique locale qui continuerait de le pousser se disputerait chaque image avec elle.
+        /// L'avatar vient de naître du réseau. Son corps physique devient cinématique — sur toutes
+        /// les machines, y compris celle qui fait autorité.
+        ///
+        /// En partie, un avatar ne se déplace plus par la physique d'Unity mais par sa position,
+        /// écrite au pas de simulation. Les deux ne peuvent pas cohabiter : la physique tourne à sa
+        /// propre cadence et le réseau à la sienne, si bien que la position répliquée arrivait par
+        /// à-coups entre deux pas de physique qui la contredisaient — d'où des coéquipiers qui
+        /// avançaient par saccades et un avatar à soi qui répondait avec un aller-retour de retard.
+        /// Le déplacement écrit au tick est prédit chez celui qui le pilote et interpolé chez les
+        /// autres, ce qui est exactement ce qu'on veut voir.
         /// </summary>
         public override void Spawned()
         {
@@ -213,8 +286,12 @@ namespace Donjon.Gameplay.Player
 
             if (_rigidbody != null)
             {
-                _rigidbody.isKinematic = !HasStateAuthority;
+                _rigidbody.isKinematic = true;
             }
+
+            // Le cap de départ est celui de la position d'apparition. Chez les autres machines, il
+            // arrivera par la rotation répliquée.
+            _yaw = transform.eulerAngles.y;
         }
 
         /// <summary>
@@ -223,6 +300,23 @@ namespace Donjon.Gameplay.Player
         /// </summary>
         public override void FixedUpdateNetwork()
         {
+            // Seul l'hôte simule les avatars, y compris ceux des autres.
+            //
+            // C'est une correction d'une correction : j'avais laissé chaque machine simuler le sien
+            // pour qu'il réponde sans attendre. Un client n'a pourtant pas le droit d'écrire l'état
+            // répliqué d'un objet dont il n'a que l'autorité d'entrée — il n'en a que l'usage — et
+            // sa tentative interrompait le pas de simulation à la première ligne. Les clients ne
+            // pouvaient plus jouer du tout.
+            //
+            // Le prix est un aller-retour de latence sur ses propres gestes, la position revenant de
+            // l'hôte. C'est le comportement d'un jeu où l'hôte fait autorité, et il est correct ; le
+            // rendre instantané demande de la prédiction, c'est-à-dire de rejouer chez le client les
+            // pas non encore confirmés — un chantier à part, à faire pour de bon ou pas du tout.
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+
             if (!GetInput(out PlayerNetworkInput input))
             {
                 // Pas d'intentions pour ce pas : celles du pas précédent ne sont pas rejouées, ce
@@ -231,23 +325,146 @@ namespace Donjon.Gameplay.Player
                 return;
             }
 
+            float delta = Runner.DeltaTime;
+
+            // Ce que le joueur demande, avant le verrou : c'est ce que lit le gouvernail chez
+            // l'hôte pour manœuvrer, un pilote étant précisément un joueur immobilisé.
+            RawMoveIntent = input.Move;
+            InteractHeld = input.IsPressed(PlayerNetworkInput.InteractBit);
+
             _moveInput = IsDowned || _isControlLocked ? Vector2.zero : input.Move;
 
             Transform checkPoint = _groundCheck != null ? _groundCheck : transform;
             _isGrounded = Physics.CheckSphere(checkPoint.position, _groundCheckRadius, _groundLayer);
 
-            _yaw += input.Look.x * _mouseSensitivity;
+            Yaw += input.Look.x * _mouseSensitivity;
             _pitch = Mathf.Clamp(_pitch - input.Look.y * _mouseSensitivity, _minPitch, _maxPitch);
 
-            if (input.IsPressed(PlayerNetworkInput.JumpBit) && _isGrounded && !IsDowned)
+            // Le saut part au moment où la touche s'enfonce, et pas tant qu'elle est tenue. Les
+            // intentions du réseau disent l'état d'un bouton, non son changement : une touche gardée
+            // enfoncée relançait l'élan à chacun des soixante-quatre pas de la seconde, et l'on
+            // partait dans le ciel.
+            bool jumpPressed = input.IsPressed(PlayerNetworkInput.JumpBit);
+            bool jumpStarted = jumpPressed && !JumpHeld;
+            JumpHeld = jumpPressed;
+
+            float fall = FallSpeed;
+
+            if (_isGrounded && fall <= 0f)
             {
-                _rigidbody.AddForce(Vector3.up * _jumpForce, ForceMode.Impulse);
+                // Une petite adhérence vers le bas plutôt que zéro : elle plaque l'avatar sur les
+                // pentes et les plateformes au lieu de le laisser flotter d'un pas sur l'autre.
+                fall = -2f;
             }
 
-            _knockback *= Mathf.Exp(-_knockbackDamping * Runner.DeltaTime);
+            if (jumpStarted && _isGrounded && !IsDowned && !_isControlLocked)
+            {
+                fall = _jumpForce;
+            }
 
-            _rigidbody.MoveRotation(Quaternion.Euler(0f, _yaw, 0f));
-            Move();
+            fall += Physics.gravity.y * delta;
+            _knockback *= Mathf.Exp(-_knockbackDamping * delta);
+
+            // Le cap est écrit dans la rotation, qui est répliquée : c'est lui qui décide de la
+            // direction du pas, et les deux machines doivent partir du même.
+            transform.rotation = Quaternion.Euler(0f, Yaw, 0f);
+
+            FallSpeed = fall;
+
+            Vector3 direction = transform.right * _moveInput.x + transform.forward * _moveInput.y;
+            Vector3 velocity = direction * _moveSpeed + _platformVelocity + _knockback + Vector3.up * fall;
+
+            // Le glissement peut encore couper la chute : c'est lui qui sait qu'on vient de poser
+            // le pied sur quelque chose, et il l'écrit à son tour.
+            Glide(velocity * delta);
+        }
+
+        /// <summary>
+        /// Déplace l'avatar en le faisant glisser le long de ce qu'il rencontre.
+        ///
+        /// Écrire la position sans rien demander à personne ferait traverser les murs : le corps est
+        /// cinématique en partie, et plus rien ne l'arrête. Le pas est donc balayé en avant — une
+        /// capsule poussée dans le vide — puis rejoué sur ce qui reste après un contact, projeté le
+        /// long de la surface. Deux passes suffisent : la première arrête le pas, la seconde le
+        /// laisse filer le long du mur au lieu de s'y coller.
+        /// </summary>
+        private void Glide(Vector3 motion)
+        {
+            const float Skin = 0.02f;
+
+            for (int pass = 0; pass < 2 && motion.sqrMagnitude > 0.000001f; pass++)
+            {
+                float distance = motion.magnitude;
+                Vector3 direction = motion / distance;
+
+                if (!TryHit(direction, distance + Skin, out RaycastHit hit))
+                {
+                    transform.position += motion;
+                    return;
+                }
+
+                float travelled = Mathf.Max(0f, hit.distance - Skin);
+                transform.position += direction * travelled;
+
+                // Ce qui restait du pas est rabattu sur la surface : c'est ce qui fait qu'on longe
+                // un mur pris de biais au lieu de s'y arrêter net.
+                Vector3 remaining = motion - direction * travelled;
+                motion = Vector3.ProjectOnPlane(remaining, hit.normal);
+
+                if (Vector3.Dot(Vector3.up, hit.normal) > 0.5f)
+                {
+                    FallSpeed = Mathf.Max(FallSpeed, 0f);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Le balayage du corps dans une direction, en ignorant ce qui n'arrête personne : les
+        /// volumes de déclenchement, et l'avatar lui-même.
+        /// </summary>
+        private bool TryHit(Vector3 direction, float distance, out RaycastHit hit)
+        {
+            hit = default;
+
+            if (_body == null)
+            {
+                return false;
+            }
+
+            float radius = _body.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.z);
+            float half = Mathf.Max(radius, _body.height * 0.5f * transform.lossyScale.y);
+            Vector3 center = transform.position + _body.center;
+            Vector3 top = center + Vector3.up * (half - radius);
+            Vector3 bottom = center - Vector3.up * (half - radius);
+
+            int count = Physics.CapsuleCastNonAlloc(
+                top,
+                bottom,
+                radius,
+                direction,
+                _sweep,
+                distance,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+
+            float best = float.MaxValue;
+            bool found = false;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (_sweep[i].collider == null
+                    || _sweep[i].collider.transform.IsChildOf(transform)
+                    || _sweep[i].distance >= best)
+                {
+                    continue;
+                }
+
+                best = _sweep[i].distance;
+                hit = _sweep[i];
+                found = true;
+            }
+
+            return found;
         }
 
         private void OnEnable()
@@ -269,10 +486,11 @@ namespace Donjon.Gameplay.Player
         private void OnDisable()
         {
             _jumpAction.action.performed -= OnJumpPerformed;
-            _moveAction.action.Disable();
-            _jumpAction.action.Disable();
-            _lookAction.action.Disable();
 
+            // Les actions ne sont pas éteintes : elles sont partagées par tous les avatars présents
+            // sur cette machine. En partie, la copie d'un coéquipier qui s'en va — ou qu'une scène
+            // emporte — coupait le déplacement, le saut et la vue de celui qu'on pilote, et plus
+            // rien ne les rallumait.
             if (_isLocalPlayer)
             {
                 Cursor.lockState = CursorLockMode.None;
@@ -372,8 +590,9 @@ namespace Donjon.Gameplay.Player
         private void OnJumpPerformed(InputAction.CallbackContext context)
         {
             // En réseau, le saut voyage dans les intentions : le prendre aussi ici le ferait partir
-            // deux fois sur la machine qui pilote cet avatar.
-            if (IsNetworked || !_isGrounded || IsDowned)
+            // deux fois sur la machine qui pilote cet avatar. Et qui tient un poste ne saute pas :
+            // on ne quitte pas la barre en sautant, on la lâche.
+            if (IsNetworked || !_isGrounded || IsDowned || _isControlLocked)
             {
                 return;
             }

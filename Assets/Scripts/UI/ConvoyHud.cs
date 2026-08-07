@@ -29,6 +29,9 @@ namespace Donjon.UI
         [Header("Vagues")]
         [SerializeField] private TMP_Text _waveLabel;
 
+        [Tooltip("Ce qui s'allume quand la charrette est tenue à l'arrêt.")]
+        [SerializeField] private TMP_Text _holdLabel;
+
         private void Update()
         {
             if (_level == null)
@@ -54,6 +57,14 @@ namespace Donjon.UI
             if (_waveLabel != null)
             {
                 _waveLabel.text = _level.WaveNumber > 0 ? $"Vague {_level.WaveNumber}" : string.Empty;
+            }
+
+            // Le repère cesse d'avancer quand la charrette est bloquée, mais une jauge qui ne bouge
+            // plus se lit aussi bien comme une panne d'affichage. Le dire évite de chercher pourquoi
+            // la route n'avance plus, et désigne du même coup ce qu'il faut faire.
+            if (_holdLabel != null)
+            {
+                _holdLabel.gameObject.SetActive(_level.IsHeld);
             }
         }
     }

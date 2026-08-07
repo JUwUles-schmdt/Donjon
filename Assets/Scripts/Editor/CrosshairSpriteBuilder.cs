@@ -1,5 +1,3 @@
-using System.IO;
-using UnityEditor;
 using UnityEngine;
 
 namespace Donjon.Editor
@@ -47,22 +45,7 @@ namespace Donjon.Editor
 
         private static Sprite Build(string path, System.Func<float, float, float> coverage)
         {
-            if (!File.Exists(path))
-            {
-                EditorFolders.Ensure(SpritesFolder);
-                File.WriteAllBytes(path, Render(coverage).EncodeToPNG());
-                AssetDatabase.ImportAsset(path);
-            }
-
-            ConfigureAsSprite(path);
-            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-
-            if (sprite == null)
-            {
-                Debug.LogError($"Montage : le sprite {path} n'a pas pu être chargé, le viseur restera invisible.");
-            }
-
-            return sprite;
+            return SpriteFile.Ensure(path, () => Render(coverage));
         }
 
         /// <summary>
@@ -107,24 +90,5 @@ namespace Donjon.Editor
             return Mathf.Clamp01((radius - distance) / 1.5f);
         }
 
-        /// <summary>
-        /// Règle l'import. Un PNG arrive par défaut en texture ordinaire : affecté à une
-        /// <see cref="UnityEngine.UI.Image"/> tel quel, il ne s'y écrit tout simplement pas.
-        /// </summary>
-        private static void ConfigureAsSprite(string path)
-        {
-            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
-
-            if (importer == null || importer.textureType == TextureImporterType.Sprite)
-            {
-                return;
-            }
-
-            importer.textureType = TextureImporterType.Sprite;
-            importer.spriteImportMode = SpriteImportMode.Single;
-            importer.alphaIsTransparency = true;
-            importer.mipmapEnabled = false;
-            importer.SaveAndReimport();
-        }
     }
 }

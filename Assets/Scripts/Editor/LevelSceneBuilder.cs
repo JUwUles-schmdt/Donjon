@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Donjon.Core.Economy;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Levels.Alien;
@@ -53,12 +54,80 @@ namespace Donjon.Editor
                     BuildColosseum();
                     break;
                 case CatalogBuilder.VaultScene:
-                    BuildVault();
+                    BuildVault(player);
                     break;
                 default:
                     Debug.LogWarning($"LevelSceneBuilder : aucun contenu connu pour la scène {sceneName}, elle restera vide.");
                     break;
             }
+
+            // La mer fait exception, et elle seule : y tomber est la sanction que le niveau pirate
+            // oppose à qui quitte le pont, et l'entourer d'un mur reviendrait à la retirer.
+            if (sceneName != CatalogBuilder.PirateScene)
+            {
+                EncloseGround();
+            }
+        }
+
+        /// <summary>Hauteur de l'enceinte. Au-delà de tout saut, et sans plafond au-dessus de la tête.</summary>
+        private const float BoundaryHeight = 8f;
+
+        private const float BoundaryThickness = 1f;
+
+        /// <summary>
+        /// Entoure le sol de la scène de quatre murs.
+        ///
+        /// Le sol de chaque niveau s'arrête quelque part, et jusqu'ici rien n'empêchait d'aller
+        /// jusqu'au bord puis de tomber dans le vide — d'où l'on ne revient pas, et où le niveau
+        /// continue sans nous. Les niveaux qui ont déjà leurs propres cloisons ne s'en trouvent pas
+        /// changés : l'enceinte se pose au bord du sol, c'est-à-dire derrière elles.
+        ///
+        /// Les murs suivent les dimensions du sol plutôt que celles du niveau. C'est ce qui permet
+        /// de n'écrire cette clôture qu'une fois : chaque niveau étire déjà son sol à sa mesure, et
+        /// une enceinte qui le suit est bonne pour tous, y compris pour ceux qu'on ajoutera.
+        /// </summary>
+        public static void EncloseGround()
+        {
+            GameObject ground = Find(SceneBuilder.GroundObjectName);
+            MeshFilter mesh = ground == null ? null : ground.GetComponent<MeshFilter>();
+
+            if (mesh == null || mesh.sharedMesh == null)
+            {
+                Debug.LogWarning("LevelSceneBuilder : sol introuvable ou sans maillage, la scène restera ouverte sur le vide.");
+                return;
+            }
+
+            // Les dimensions se calculent depuis le maillage et son échelle, et non depuis les
+            // bornes du collisionneur : celles-ci ne sont mises à jour qu'après un tour de boucle,
+            // et le montage écrit tout dans la même image.
+            Vector3 scale = ground.transform.localScale;
+            Vector3 size = mesh.sharedMesh.bounds.size;
+            Vector3 center = ground.transform.position;
+
+            float halfX = size.x * scale.x * 0.5f;
+            float halfZ = size.z * scale.z * 0.5f;
+            float y = center.y + BoundaryHeight * 0.5f;
+
+            // Posés en dedans d'une demi-épaisseur : à cheval sur le bord, ils laisseraient une
+            // bande de sol de l'autre côté, où l'on se tiendrait hors de l'enceinte.
+            float x = halfX - BoundaryThickness * 0.5f;
+            float z = halfZ - BoundaryThickness * 0.5f;
+
+            Vector3 alongX = new Vector3(halfX * 2f, BoundaryHeight, BoundaryThickness);
+            Vector3 alongZ = new Vector3(BoundaryThickness, BoundaryHeight, halfZ * 2f);
+
+            BuildBoundary("BoundaryNorth", new Vector3(center.x, y, center.z + z), alongX);
+            BuildBoundary("BoundarySouth", new Vector3(center.x, y, center.z - z), alongX);
+            BuildBoundary("BoundaryEast", new Vector3(center.x + x, y, center.z), alongZ);
+            BuildBoundary("BoundaryWest", new Vector3(center.x - x, y, center.z), alongZ);
+        }
+
+        private static void BuildBoundary(string name, Vector3 position, Vector3 scale)
+        {
+            GameObject wall = EnsurePrimitive(name, PrimitiveType.Cube, position);
+            wall.transform.rotation = Quaternion.identity;
+            wall.transform.localScale = scale;
+            MaterialBuilder.Paint(wall, "Boundary", Palette.Boundary);
         }
 
         /// <summary>Épaisseur d'une tache : de quoi la voir sans qu'elle fasse trébucher.</summary>
@@ -83,7 +152,7 @@ namespace Donjon.Editor
             CleaningLevelController controller = EnsureComponent<CleaningLevelController>(root);
             EditorSerialization.SetFloat(controller, "_timeLimitSeconds", 120f);
 
-            BuildCave();
+            List<Vector3> rooms = BuildCave();
 
             // Rechargé après l'ouverture de la scène, jamais avant : voir CatalogBuilder.Load.
             WeaponDefinition broom = CatalogBuilder.Load<WeaponDefinition>(CatalogBuilder.BroomPath);
@@ -105,7 +174,12 @@ namespace Donjon.Editor
                 // compterait parmi les zones à nettoyer et le niveau ne finirait jamais.
                 DestroyByName($"DustPile{i + 1}");
 
-                GameObject stain = EnsurePrimitive($"DustStain{i + 1}", PrimitiveType.Cylinder, spots[i] + Vector3.up * (DustStainThickness * 0.5f));
+                // Les taches sont distribuées salle par salle plutôt que semées dans la première :
+                // une cave qui s'est étendue demande alors d'aller voir dans l'autre pièce, ce qui
+                // est la seule chose que ces salles supplémentaires peuvent demander.
+                Vector3 spot = rooms[i % rooms.Count] + spots[i];
+
+                GameObject stain = EnsurePrimitive($"DustStain{i + 1}", PrimitiveType.Cylinder, spot + Vector3.up * (DustStainThickness * 0.5f));
                 stain.transform.localScale = new Vector3(2.6f, DustStainThickness, 2.6f);
                 MaterialBuilder.Paint(stain, "DustPile", Palette.DustPile);
 
@@ -130,32 +204,186 @@ namespace Donjon.Editor
         /// Les torches ne sont pas un ornement : sous un plafond, la lumière directionnelle de la
         /// scène ne descend plus jusqu'au sol, et une cave sans torche est une cave noire.
         /// </summary>
-        private static void BuildCave()
+        /// <summary>Largeur d'un passage percé entre deux salles.</summary>
+        private const float CaveDoorWidth = 5f;
+
+        /// <summary>Chance qu'un côté de la première salle ouvre sur une autre.</summary>
+        private const float CaveRoomChance = 0.10f;
+
+        /// <summary>Ce que chaque salle de plus retire à cette chance. Le creusement s'éteint de lui-même.</summary>
+        private const float CaveRoomFalloff = 0.01f;
+
+        /// <summary>Nombre de salles au-delà duquel on arrête, quoi que disent les tirages.</summary>
+        private const int CaveRoomLimit = 12;
+
+        /// <summary>
+        /// Creuse la cave et rend le centre de chacune de ses salles, la première en tête.
+        ///
+        /// Elle n'a plus une salle mais un nombre tiré au sort. Chaque côté d'une salle peut ouvrir
+        /// sur une voisine, et chaque voisine peut à son tour en ouvrir d'autres, avec une chance
+        /// qui décroît d'un point à chaque génération : le creusement s'éteint donc de lui-même, sans
+        /// qu'aucune limite arbitraire n'ait à l'arrêter — et la plupart des visites ne donnent
+        /// qu'une salle ou deux, ce qui fait de la grande cave une trouvaille plutôt qu'une norme.
+        ///
+        /// Ce que cela change au jeu : ce qu'on vient chercher — les taches, les rats — est réparti
+        /// entre les salles, si bien qu'un niveau de deux salles demande de trouver la seconde avant
+        /// de pouvoir le finir. Le minuteur, lui, ne change pas.
+        /// </summary>
+        private static List<Vector3> BuildCave()
         {
             GameObject cave = FindOrCreate("Cave");
             cave.transform.position = Vector3.zero;
 
-            GameObject ground = Find(SceneBuilder.GroundObjectName);
+            // Tout ce qui est sous la cave a été creusé par un tirage précédent : le plan n'étant
+            // pas le même d'un montage à l'autre, ce qui reste en place serait un mur au milieu du
+            // vide ou une cloison en travers d'un passage.
+            ClearChildren(cave.transform);
 
-            if (ground != null)
+            List<Vector2Int> cells = PlanCaveRooms();
+            HashSet<Vector2Int> rooms = new HashSet<Vector2Int>(cells);
+
+            float span = CaveHalfSize * 2f;
+            float wallY = CaveHeight * 0.5f;
+
+            StretchCaveGround(cells, span);
+
+            HashSet<string> built = new HashSet<string>();
+
+            for (int i = 0; i < cells.Count; i++)
             {
-                // Le sol commun devient celui de la cave : il déborde à peine des murs, ce qui
-                // suffit à ne pas laisser voir le vide par une jointure.
-                ground.transform.localScale = new Vector3(CaveHalfSize * 0.22f, 1f, CaveHalfSize * 0.22f);
-                MaterialBuilder.Paint(ground, "CaveFloor", Palette.CaveFloor);
+                Vector2Int cell = cells[i];
+                Vector3 center = CaveRoomCenter(cell, span);
+
+                BuildCaveBlock(cave.transform, $"Ceiling{i}", center + Vector3.up * CaveHeight, new Vector3(span, 0.6f, span));
+                BuildCavePillars(cave.transform, i, center);
+
+                foreach (Vector2Int step in s_caveDirections)
+                {
+                    Vector2Int neighbour = cell + step;
+
+                    // Le mur entre deux salles appartient aux deux : il n'est bâti qu'une fois, à
+                    // la demande de la première qui le réclame.
+                    string key = CaveWallKey(cell, neighbour);
+
+                    if (!built.Add(key))
+                    {
+                        continue;
+                    }
+
+                    BuildCaveWall(cave.transform, key, center, step, span, wallY, rooms.Contains(neighbour));
+                }
             }
 
-            float wallY = CaveHeight * 0.5f;
-            float span = CaveHalfSize * 2f;
+            List<Vector3> centers = new List<Vector3>(cells.Count);
 
-            BuildCaveBlock(cave.transform, "WallNorth", new Vector3(0f, wallY, CaveHalfSize), new Vector3(span, CaveHeight, 1f));
-            BuildCaveBlock(cave.transform, "WallSouth", new Vector3(0f, wallY, -CaveHalfSize), new Vector3(span, CaveHeight, 1f));
-            BuildCaveBlock(cave.transform, "WallEast", new Vector3(CaveHalfSize, wallY, 0f), new Vector3(1f, CaveHeight, span));
-            BuildCaveBlock(cave.transform, "WallWest", new Vector3(-CaveHalfSize, wallY, 0f), new Vector3(1f, CaveHeight, span));
-            BuildCaveBlock(cave.transform, "Ceiling", new Vector3(0f, CaveHeight, 0f), new Vector3(span, 0.6f, span));
+            foreach (Vector2Int cell in cells)
+            {
+                centers.Add(CaveRoomCenter(cell, span));
+            }
 
-            // Quatre piliers, décalés du centre : ils coupent la vue sans jamais enfermer, et ce
-            // sont eux qui obligent à faire le tour de la salle pour la vider.
+            return centers;
+        }
+
+        private static readonly Vector2Int[] s_caveDirections =
+        {
+            new Vector2Int(0, 1),
+            new Vector2Int(0, -1),
+            new Vector2Int(1, 0),
+            new Vector2Int(-1, 0)
+        };
+
+        /// <summary>
+        /// Tire le plan des salles : la première à l'origine, puis de proche en proche.
+        ///
+        /// Le parcours se fait en largeur et non en profondeur, pour que la chance décroisse avec
+        /// l'éloignement de la première salle et non avec l'ordre des tirages — une cave qui
+        /// s'étend doit s'essouffler en s'éloignant, quelle que soit la branche empruntée.
+        /// </summary>
+        private static List<Vector2Int> PlanCaveRooms()
+        {
+            List<Vector2Int> rooms = new List<Vector2Int> { Vector2Int.zero };
+            HashSet<Vector2Int> taken = new HashSet<Vector2Int> { Vector2Int.zero };
+            Queue<KeyValuePair<Vector2Int, int>> pending = new Queue<KeyValuePair<Vector2Int, int>>();
+            pending.Enqueue(new KeyValuePair<Vector2Int, int>(Vector2Int.zero, 0));
+
+            while (pending.Count > 0 && rooms.Count < CaveRoomLimit)
+            {
+                KeyValuePair<Vector2Int, int> current = pending.Dequeue();
+                float chance = CaveRoomChance - CaveRoomFalloff * current.Value;
+
+                if (chance <= 0f)
+                {
+                    continue;
+                }
+
+                foreach (Vector2Int step in s_caveDirections)
+                {
+                    Vector2Int next = current.Key + step;
+
+                    if (taken.Contains(next) || Random.value > chance || rooms.Count >= CaveRoomLimit)
+                    {
+                        continue;
+                    }
+
+                    taken.Add(next);
+                    rooms.Add(next);
+                    pending.Enqueue(new KeyValuePair<Vector2Int, int>(next, current.Value + 1));
+                }
+            }
+
+            return rooms;
+        }
+
+        /// <summary>
+        /// Un mur de salle, percé d'un passage quand une voisine se trouve derrière. Le passage est
+        /// laissé ouvert plutôt que porté par une porte : on doit voir de la salle qu'on nettoie
+        /// qu'il en existe une autre, sans avoir à s'en approcher pour le découvrir.
+        /// </summary>
+        private static void BuildCaveWall(
+            Transform parent,
+            string name,
+            Vector3 center,
+            Vector2Int step,
+            float span,
+            float wallY,
+            bool open)
+        {
+            Vector3 outward = new Vector3(step.x, 0f, step.y);
+            Vector3 along = new Vector3(step.y, 0f, step.x);
+            Vector3 middle = center + outward * (span * 0.5f) + Vector3.up * wallY;
+
+            Vector3 thickness = new Vector3(
+                Mathf.Abs(outward.x) + Mathf.Abs(along.x) * span,
+                CaveHeight,
+                Mathf.Abs(outward.z) + Mathf.Abs(along.z) * span);
+
+            if (!open)
+            {
+                BuildCaveBlock(parent, name, middle, thickness);
+                return;
+            }
+
+            // Le passage est laissé au milieu : deux tronçons de part et d'autre, chacun de la
+            // moitié de ce qui reste.
+            float side = (span - CaveDoorWidth) * 0.5f;
+
+            Vector3 piece = new Vector3(
+                Mathf.Abs(outward.x) + Mathf.Abs(along.x) * side,
+                CaveHeight,
+                Mathf.Abs(outward.z) + Mathf.Abs(along.z) * side);
+
+            float offset = (span - side) * 0.5f;
+
+            BuildCaveBlock(parent, $"{name}A", middle + along * offset, piece);
+            BuildCaveBlock(parent, $"{name}B", middle - along * offset, piece);
+        }
+
+        /// <summary>
+        /// Les quatre piliers d'une salle, décalés du centre : ils coupent la vue sans jamais
+        /// enfermer, et ce sont eux qui obligent à faire le tour de la salle pour la vider.
+        /// </summary>
+        private static void BuildCavePillars(Transform parent, int room, Vector3 center)
+        {
             Vector3[] pillars =
             {
                 new Vector3(-7f, 0f, 6f),
@@ -166,13 +394,71 @@ namespace Donjon.Editor
 
             for (int i = 0; i < pillars.Length; i++)
             {
+                Vector3 foot = center + pillars[i];
+
                 BuildCaveBlock(
-                    cave.transform,
-                    $"Pillar{i + 1}",
-                    pillars[i] + Vector3.up * (CaveHeight * 0.5f),
+                    parent,
+                    $"Pillar{room}_{i + 1}",
+                    foot + Vector3.up * (CaveHeight * 0.5f),
                     new Vector3(1.6f, CaveHeight, 1.6f));
 
-                BuildTorch(cave.transform, $"Torch{i + 1}", pillars[i] + new Vector3(0f, CaveHeight * 0.62f, 0f));
+                BuildTorch(parent, $"Torch{room}_{i + 1}", foot + new Vector3(0f, CaveHeight * 0.62f, 0f));
+            }
+        }
+
+        /// <summary>Étend le sol commun sous toutes les salles creusées, d'un mur à l'autre.</summary>
+        private static void StretchCaveGround(List<Vector2Int> cells, float span)
+        {
+            int minX = int.MaxValue;
+            int maxX = int.MinValue;
+            int minZ = int.MaxValue;
+            int maxZ = int.MinValue;
+
+            foreach (Vector2Int cell in cells)
+            {
+                minX = Mathf.Min(minX, cell.x);
+                maxX = Mathf.Max(maxX, cell.x);
+                minZ = Mathf.Min(minZ, cell.y);
+                maxZ = Mathf.Max(maxZ, cell.y);
+            }
+
+            // Une unité de débord : les murs font une unité d'épaisseur et sont posés à cheval sur
+            // le bord des salles, il leur faut donc de quoi reposer.
+            float width = (maxX - minX + 1) * span + 2f;
+            float depth = (maxZ - minZ + 1) * span + 2f;
+            Vector3 center = new Vector3((minX + maxX) * 0.5f * span, 0f, (minZ + maxZ) * 0.5f * span);
+
+            StretchGround(center, new Vector3(width * 0.1f, 1f, depth * 0.1f));
+
+            GameObject ground = Find(SceneBuilder.GroundObjectName);
+
+            if (ground != null)
+            {
+                MaterialBuilder.Paint(ground, "CaveFloor", Palette.CaveFloor);
+            }
+        }
+
+        private static Vector3 CaveRoomCenter(Vector2Int cell, float span)
+        {
+            return new Vector3(cell.x * span, 0f, cell.y * span);
+        }
+
+        /// <summary>
+        /// Le nom d'un mur, le même vu de ses deux côtés : celui de la plus petite des deux salles
+        /// qu'il sépare, et l'axe qu'il barre.
+        /// </summary>
+        private static string CaveWallKey(Vector2Int cell, Vector2Int neighbour)
+        {
+            Vector2Int low = new Vector2Int(Mathf.Min(cell.x, neighbour.x), Mathf.Min(cell.y, neighbour.y));
+            return cell.x == neighbour.x ? $"WallH_{low.x}_{low.y}" : $"WallV_{low.x}_{low.y}";
+        }
+
+        /// <summary>Vide un objet de tout ce qu'un montage antérieur lui a accroché.</summary>
+        private static void ClearChildren(Transform parent)
+        {
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                Object.DestroyImmediate(parent.GetChild(i).gameObject);
             }
         }
 
@@ -247,7 +533,7 @@ namespace Donjon.Editor
             RatHuntLevelController controller = EnsureComponent<RatHuntLevelController>(root);
             EditorSerialization.SetFloat(controller, "_timeLimitSeconds", 150f);
 
-            BuildCave();
+            List<Vector3> rooms = BuildCave();
 
             Vector3[] burrows =
             {
@@ -262,7 +548,12 @@ namespace Donjon.Editor
 
             for (int i = 0; i < burrows.Length; i++)
             {
-                GameObject rat = EnsurePrimitive($"Rat{i + 1}", PrimitiveType.Capsule, burrows[i]);
+                // Un terrier par salle, à tour de rôle : les rats ne fuient que dans la leur — leur
+                // secteur fait douze unités, une salle en fait trente — et une cave étendue oblige
+                // donc à les chasser pièce par pièce plutôt qu'en tournant au même endroit.
+                Vector3 burrow = rooms[i % rooms.Count] + burrows[i];
+
+                GameObject rat = EnsurePrimitive($"Rat{i + 1}", PrimitiveType.Capsule, burrow);
                 rat.transform.localScale = new Vector3(0.5f, 0.35f, 0.5f);
                 MaterialBuilder.Paint(rat, "Rat", Palette.Rat);
 
@@ -289,15 +580,34 @@ namespace Donjon.Editor
         /// cases ne soit pas le même deux fois, et c'est ce qui distingue ce niveau d'un décor
         /// qu'on apprend par cœur à la deuxième visite.
         /// </summary>
-        private static void BuildVault()
+        private static void BuildVault(GameObject player)
         {
             GameObject root = EnsureRoot();
             VaultLevelController controller = EnsureComponent<VaultLevelController>(root);
 
-            // Un sol qui déborde largement le dédale : ses murs naissent en jeu, et rien ne doit
-            // manquer sous eux quel que soit le plan tiré.
+            // Le sol s'arrête exactement au bord du dédale, et c'est ce qui interdit d'en faire le
+            // tour. Il débordait de neuf unités : le pourtour du dédale est percé de deux trous —
+            // l'entrée à un coin, la sortie au coin opposé — et cette marge les reliait par
+            // l'extérieur. On sortait par l'entrée, on longeait le mur, on rentrait par la sortie,
+            // et le plan tout entier était contourné en dix secondes.
+            //
+            // Le plan primitif mesure dix unités : son échelle vaut le dixième du côté voulu.
+            // L'enceinte que pose le montage vient alors se plaquer contre le pourtour et boucher
+            // ces deux trous, ce qui est sans conséquence : l'équipe est déposée dans la case
+            // d'entrée, et c'est le trésor du fond qui marque désormais la sortie.
             float side = VaultMazeSide * AlienMazeCell;
-            StretchGround(new Vector3(side * 0.5f, 0f, side * 0.5f), new Vector3(side * 0.12f, 1f, side * 0.12f));
+            StretchGround(new Vector3(side * 0.5f, 0f, side * 0.5f), new Vector3(side * 0.1f, 1f, side * 0.1f));
+
+            // L'avatar est posé dans la case d'entrée, et non à l'origine de la scène. Depuis que le
+            // sol s'arrête au bord du dédale, cette origine est son coin exact : l'avatar y attendait
+            // le départ du niveau à cheval sur le vide, et tombait avant que le dédale n'existe.
+            // C'est le contrôleur qui le replacera ensuite, l'entrée n'étant creusée qu'en jeu.
+            if (player != null)
+            {
+                player.transform.SetPositionAndRotation(
+                    new Vector3(AlienMazeCell * 0.5f, 1.2f, AlienMazeCell * 0.5f),
+                    Quaternion.identity);
+            }
 
             GameObject mazeRoot = FindOrCreate("VaultMaze");
             mazeRoot.transform.position = Vector3.zero;
@@ -317,7 +627,213 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(controller, "_maze", maze);
             EditorSerialization.SetReference(controller, "_chestTemplate", BuildChestTemplate());
             EditorSerialization.SetInt(controller, "_chestCount", 10);
-            EditorSerialization.SetFloat(controller, "_exitReach", 3.5f);
+            EditorSerialization.SetReference(controller, "_beastTemplate", BuildVaultBeastTemplate());
+            EditorSerialization.SetInt(controller, "_beastCount", 4);
+
+            // Trois cases de dédale : de quoi s'enfoncer dans le plan avant d'en croiser un.
+            EditorSerialization.SetFloat(controller, "_beastSafeDistance", AlienMazeCell * 3f);
+            EditorSerialization.SetReference(controller, "_treasureTemplate", BuildVaultTreasureTemplate());
+            EditorSerialization.SetReference(controller, "_minotaur", BuildMinotaur());
+            EditorSerialization.SetFloat(controller, "_minotaurDelaySeconds", 2f);
+        }
+
+        /// <summary>
+        /// Le minotaure : ce qui attendait au bout du dédale.
+        ///
+        /// C'est l'alien sous une autre peau, et le réemploi est ici plus qu'une économie. Ce boss
+        /// s'endurcit contre l'arme qui le frappe et se dérobe à mi-combat : dans une salle nue,
+        /// sans mur derrière quoi souffler, c'est exactement ce qui oblige à dépenser l'actif qu'on
+        /// a gardé en réserve tout le dédale. Un adversaire qu'on abat en tapant toujours pareil
+        /// aurait rendu les coffres décoratifs.
+        ///
+        /// Plus grand et plus dur que le gardien du colisée : celui-là termine une descente entière,
+        /// pas cinq vagues, et l'équipe arrive devant lui chargée de ce qu'elle a trouvé.
+        /// </summary>
+        private static AdaptiveAlien BuildMinotaur()
+        {
+            GameObject go = EnsurePrimitive("Minotaur", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
+            go.transform.localScale = new Vector3(2.6f, 2.6f, 2.6f);
+            MaterialBuilder.Paint(go, "Minotaur", Palette.Minotaur);
+
+            EnsureComponent<EnemyTelegraph>(go);
+
+            // Les cornes, à hauteur de tête et de part et d'autre : c'est tout ce qui le distingue
+            // d'une capsule, et c'est assez pour qu'on sache de loin ce qui vient d'entrer.
+            BuildHorn(go.transform, "HornLeft", -1f);
+            BuildHorn(go.transform, "HornRight", 1f);
+
+            AdaptiveAlien alien = EnsureComponent<AdaptiveAlien>(go);
+            EditorSerialization.SetFloat(alien, "_maxHealth", 420f);
+            EditorSerialization.SetFloat(alien, "_adaptationPerHit", 0.035f);
+            EditorSerialization.SetFloat(alien, "_maxResistance", 0.65f);
+
+            AlienBossPattern pattern = EnsureComponent<AlienBossPattern>(go);
+            EditorSerialization.SetFloat(pattern, "_moveSpeed", 3.8f);
+            EditorSerialization.SetFloat(pattern, "_meleeTelegraphSeconds", 0.75f);
+            EditorSerialization.SetFloat(pattern, "_meleeDamage", 24f);
+            EditorSerialization.SetFloat(pattern, "_meleeRange", 5f);
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenMelee", 2.8f);
+
+            // Il ne saute pas : une bête d'une tonne qui s'envole n'est pas ce qu'on attend d'un
+            // minotaure, et il lui reste sa charge, qui va bien mieux à des cornes. Ce qu'il perd
+            // en portée, il le regagne au sol.
+            EditorSerialization.SetBool(pattern, "_canLeap", false);
+            EditorSerialization.SetBool(pattern, "_slamOnMiss", true);
+            EditorSerialization.SetFloat(pattern, "_slamTelegraphSeconds", 0.5f);
+            EditorSerialization.SetFloat(pattern, "_slamDamage", 20f);
+            EditorSerialization.SetFloat(pattern, "_slamRadius", 7f);
+            EditorSerialization.SetFloat(pattern, "_slamKnockback", 14f);
+
+            // Sa charge revient souvent : c'est devenu son seul moyen de rattraper qui s'éloigne.
+            EditorSerialization.SetFloat(pattern, "_secondsBetweenRushes", 7f);
+            EditorSerialization.SetReference(pattern, "_shockwave", VfxBuilder.BuildShockwave(go.transform, -0.95f, 5.5f));
+
+            UiBuilder.BuildAlienHud(alien, pattern, "MINOTAURE");
+
+            go.SetActive(false);
+            return alien;
+        }
+
+        /// <summary>Une corne : un cube posé de biais sur la tempe, dans le repère du corps.</summary>
+        private static void BuildHorn(Transform parent, string name, float side)
+        {
+            GameObject horn = EnsurePrimitiveChild(parent, name, PrimitiveType.Cube);
+            horn.transform.localPosition = new Vector3(side * 0.42f, 0.62f, 0f);
+            horn.transform.localRotation = Quaternion.Euler(0f, 0f, side * -35f);
+            horn.transform.localScale = new Vector3(0.5f, 0.14f, 0.14f);
+            RemoveCollider(horn);
+            MaterialBuilder.Paint(horn, "MinotaurHorn", Palette.MinotaurHorn);
+        }
+
+        /// <summary>
+        /// Le géant du dédale : une masse qui arpente les couloirs.
+        ///
+        /// Il a sa propre conduite, et il n'y avait pas moyen d'y couper. Celle des brigands marche
+        /// droit sur le plus proche, ce qui va très bien sur un pont de navire et ne veut rien dire
+        /// dans un plan à angles droits : le géant poussait contre un mur pour rejoindre quelqu'un
+        /// qui se trouvait deux couloirs plus loin. <see cref="MazeStalker"/> le fait avancer de
+        /// case en case et ne le lance qu'à vue.
+        ///
+        /// Lent, il ne rattrape pas qui l'a vu venir ; large, il ne se contourne pas dans un couloir
+        /// de cinq unités ; solide, il ne s'abat pas en passant. Les trois ensemble font de lui un
+        /// mur qui avance, et un dédale a déjà assez de murs pour qu'on sache ce que cela coûte.
+        ///
+        /// Il ne monte pas la garde et ne tient rien : il rôde. Un géant posté devant le trésor
+        /// n'aurait rien ajouté au plan, il aurait juste ajouté un combat à la fin.
+        /// </summary>
+        private static GameObject BuildVaultBeastTemplate()
+        {
+            GameObject beast = EnsurePrimitive("VaultBeastTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
+            beast.transform.localScale = new Vector3(2.4f, 2.4f, 2.4f);
+            MaterialBuilder.Paint(beast, "VaultBeast", Palette.VaultBeast);
+
+            EnsureComponent<EnemyTelegraph>(beast);
+            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(beast), "_maxHealth", 150f);
+
+            // Ce qu'un montage antérieur lui avait donné doit partir : deux conduites sur le même
+            // corps le feraient avancer deux fois, chacune vers un endroit différent.
+            RemoveComponent<PirateBoarder>(beast);
+
+            MazeStalker component = EnsureComponent<MazeStalker>(beast);
+            EditorSerialization.SetFloat(component, "_cellSize", AlienMazeCell);
+            EditorSerialization.SetFloat(component, "_patrolSpeed", 2.2f);
+            EditorSerialization.SetFloat(component, "_chaseSpeed", 3.4f);
+            EditorSerialization.SetFloat(component, "_bodyRadius", 1.4f);
+
+            // Il voit loin, mais seulement en ligne droite : dans un dédale, cela revient à voir
+            // jusqu'au bout de son couloir et pas un pas au-delà.
+            EditorSerialization.SetFloat(component, "_sightRange", 22f);
+            EditorSerialization.SetFloat(component, "_memorySeconds", 3f);
+            EditorSerialization.SetFloat(component, "_damagePerHit", 22f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 2.2f);
+
+            // Sa portée tient compte de sa taille : mesurée entre les centres, celle d'un homme le
+            // laisserait frapper depuis l'intérieur de sa propre carcasse.
+            EditorSerialization.SetFloat(component, "_range", 3.6f);
+
+            // Son coup s'annonce longtemps : c'est ce qui laisse le temps de reculer d'un couloir,
+            // et donc ce qui fait de lui un obstacle plutôt qu'une sanction.
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.8f);
+
+            beast.SetActive(false);
+            return beast;
+        }
+
+        /// <summary>
+        /// Fait d'un objet du décor un objet du réseau : sa position et son cap voyagent, et l'hôte
+        /// en fait autorité.
+        ///
+        /// Réservé à ce qui bouge et qui porte du monde. Un mur n'a rien à répliquer ; un véhicule
+        /// sur lequel se tient l'équipe, si — sans quoi le pont n'est pas au même endroit d'une
+        /// machine à l'autre, et les passagers tombent à l'eau chez les uns pendant qu'ils marchent
+        /// tranquillement chez les autres.
+        /// </summary>
+        private static void MakeNetworked(GameObject go)
+        {
+            EnsureComponent<Fusion.NetworkObject>(go);
+            EnsureComponent<Fusion.NetworkTransform>(go);
+        }
+
+        /// <summary>Retire un composant qu'un montage antérieur avait posé et qui n'a plus lieu d'être.</summary>
+        private static void RemoveComponent<T>(GameObject go) where T : Component
+        {
+            T component = go.GetComponent<T>();
+
+            if (component != null)
+            {
+                Object.DestroyImmediate(component);
+            }
+        }
+
+        /// <summary>
+        /// Le trésor du fond : un coffre monumental posé sur la case de sortie, et sa lueur.
+        ///
+        /// La lumière n'est pas un ornement. Le dédale est une grille de couloirs identiques où
+        /// toutes les directions se valent ; une lueur dorée au bout de l'un d'eux est la seule
+        /// chose qui puisse distinguer la bonne, et elle le fait sans rien dire ni rien afficher.
+        /// </summary>
+        private static GameObject BuildVaultTreasureTemplate()
+        {
+            GameObject treasure = EnsurePrimitive("VaultTreasureTemplate", PrimitiveType.Cube, new Vector3(0f, -50f, 0f));
+            treasure.transform.localScale = new Vector3(3.2f, 2.2f, 2.4f);
+            MaterialBuilder.Paint(treasure, "Chest", Palette.Chest);
+
+            // Le couvercle est décrit dans le repère du coffre, qui est étiré : ses proportions y
+            // sont celles d'un cube, et c'est l'étirement de la caisse qui les rend justes.
+            GameObject lid = EnsurePrimitiveChild(treasure.transform, "Lid", PrimitiveType.Cube);
+            lid.transform.localPosition = new Vector3(0f, 0.62f, 0f);
+            lid.transform.localScale = new Vector3(1.06f, 0.3f, 1.06f);
+            RemoveCollider(lid);
+            MaterialBuilder.Paint(lid, "TreasureLid", Palette.TreasureLid);
+
+            GameObject glow = FindOrCreateChild(treasure.transform, "Glow");
+            glow.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+
+            Light light = EnsureComponent<Light>(glow);
+            light.type = LightType.Point;
+            light.color = Palette.Torch;
+            light.range = 22f;
+            light.intensity = 3.2f;
+            light.shadows = LightShadows.None;
+
+            treasure.SetActive(false);
+            return treasure;
+        }
+
+        /// <summary>Rend un enfant du nom demandé, créé à partir d'une primitive s'il manque.</summary>
+        private static GameObject EnsurePrimitiveChild(Transform parent, string name, PrimitiveType type)
+        {
+            Transform existing = parent.Find(name);
+
+            if (existing != null)
+            {
+                return existing.gameObject;
+            }
+
+            GameObject child = GameObject.CreatePrimitive(type);
+            child.name = name;
+            child.transform.SetParent(parent, false);
+            return child;
         }
 
         /// <summary>
@@ -327,10 +843,26 @@ namespace Donjon.Editor
         /// </summary>
         private static GameObject BuildChestTemplate()
         {
-            GameObject chest = EnsurePrimitive("ChestTemplate", PrimitiveType.Cube, new Vector3(0f, -50f, 0f));
-            chest.transform.localScale = new Vector3(1.1f, 0.8f, 0.8f);
-            MaterialBuilder.Paint(chest, "Chest", Palette.Chest);
-            RemoveCollider(chest);
+            // La caisse est un enfant, et le coffre lui-même n'est plus qu'un point sans forme ni
+            // échelle. C'est ce qui permet à la trouvaille de faire face à la caméra au-dessus du
+            // couvercle : un panneau qui tourne sous un parent étiré en large se déforme à chaque
+            // pas qu'on fait autour de lui.
+            GameObject chest = FindOrCreate("ChestTemplate");
+            chest.transform.position = new Vector3(0f, -50f, 0f);
+            chest.transform.rotation = Quaternion.identity;
+            chest.transform.localScale = Vector3.one;
+            StripMesh(chest);
+
+            // Seule la boîte de l'ancien cube s'en va, et pas n'importe quel collisionneur : la
+            // sphère d'approche posée juste après est celle dont le coffre déclare avoir besoin, et
+            // Unity refuse — à juste titre — de retirer ce qu'un composant exige.
+            RemoveComponent<BoxCollider>(chest);
+
+            GameObject box = EnsurePrimitiveChild(chest.transform, "Box", PrimitiveType.Cube);
+            box.transform.localPosition = Vector3.zero;
+            box.transform.localScale = new Vector3(1.1f, 0.8f, 0.8f);
+            RemoveCollider(box);
+            MaterialBuilder.Paint(box, "Chest", Palette.Chest);
 
             SphereCollider reach = EnsureComponent<SphereCollider>(chest);
             reach.isTrigger = true;
@@ -338,10 +870,42 @@ namespace Donjon.Editor
 
             Chest component = EnsureComponent<Chest>(chest);
             EditorSerialization.SetReference(component, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
-            EditorSerialization.SetReference(component, "_lid", chest.GetComponent<Renderer>());
+            EditorSerialization.SetReference(component, "_lid", box.GetComponent<Renderer>());
+            EditorSerialization.SetReference(component, "_popup", UiBuilder.BuildLootPopup(chest.transform));
+
+            // Une invite, comme la barre et le canon en ont une : le coffre était muet, et rien ne
+            // disait qu'il s'ouvrait. Elle est partagée par les dix coffres du dédale — on n'en
+            // approche jamais deux à la fois, et chaque exemplaire recopié garde ce même renvoi.
+            EditorSerialization.SetReference(
+                component,
+                "_promptUI",
+                UiBuilder.BuildStationPrompt("ChestPrompt", "E — Ouvrir le coffre", 120f));
+            EditorSerialization.SetArray(component, "_lootIcons", PowerUpIconBuilder.BuildAll());
 
             chest.SetActive(false);
             return chest;
+        }
+
+        /// <summary>
+        /// Retire la forme d'un objet qu'un montage antérieur avait fait naître primitive. Sans
+        /// cela, une caisse déplacée dans un enfant laisserait la précédente sur le parent, et le
+        /// coffre en aurait deux, l'une dans l'autre.
+        /// </summary>
+        private static void StripMesh(GameObject go)
+        {
+            MeshRenderer renderer = go.GetComponent<MeshRenderer>();
+
+            if (renderer != null)
+            {
+                Object.DestroyImmediate(renderer);
+            }
+
+            MeshFilter filter = go.GetComponent<MeshFilter>();
+
+            if (filter != null)
+            {
+                Object.DestroyImmediate(filter);
+            }
         }
 
         /// <summary>Demi-côté de l'arène du colisée, qui sert de mesure à tout le reste.</summary>
@@ -367,15 +931,14 @@ namespace Donjon.Editor
         /// est toujours prenable de dos, et c'est ce qui oblige à tourner avec la vague plutôt qu'à
         /// tenir un point.
         ///
-        /// Les gradins ne sont que du décor, sans collisionneur : ce qui retient l'équipe est la
-        /// muraille, et des marches solides autour d'elle ne serviraient qu'à s'y percher pour
-        /// regarder les vagues d'en haut.
+        /// Elle n'a rien autour d'elle. Les trois anneaux de gradins qui la ceignaient sont partis :
+        /// ils ne servaient qu'à être vus, on ne pouvait ni y monter ni s'en servir, et ils
+        /// enfermaient la piste dans une cuvette qui la faisait paraître plus étroite qu'elle n'est.
         /// </summary>
         private static float[] BuildArena(Transform parent)
         {
             float[] gateAngles = { 45f, 135f, 225f, 315f };
 
-            BuildArenaStands(parent);
             BuildArenaFloor(parent);
             BuildArenaWall(parent, gateAngles);
 
@@ -386,28 +949,6 @@ namespace Donjon.Editor
 
             BuildArenaBraziers(parent);
             return gateAngles;
-        }
-
-        /// <summary>
-        /// Les gradins : trois anneaux de plus en plus hauts en s'éloignant du sable. Empilés du
-        /// plus large au plus étroit, ils donnent des marches qui descendent vers la piste.
-        /// </summary>
-        private static void BuildArenaStands(Transform parent)
-        {
-            float[] radii = { ArenaFightRadius + 12f, ArenaFightRadius + 8f, ArenaFightRadius + 4f };
-            float[] heights = { 6f, 4f, 2f };
-
-            for (int i = 0; i < radii.Length; i++)
-            {
-                GameObject tier = EnsurePrimitive($"ArenaTier{i + 1}", PrimitiveType.Cylinder, new Vector3(0f, heights[i] * 0.5f, 0f));
-                tier.transform.SetParent(parent, true);
-                tier.transform.localScale = new Vector3(radii[i] * 2f, heights[i] * 0.5f, radii[i] * 2f);
-
-                // Le collisionneur d'un cylindre aplati reste une capsule, c'est-à-dire un dôme :
-                // laissé là, il poserait une bulle invisible par-dessus toute l'arène.
-                RemoveCollider(tier);
-                MaterialBuilder.Paint(tier, "ArenaStands", Palette.ArenaStands);
-            }
         }
 
         /// <summary>Le sable : un disque posé sur le sol, sans relief et sans collisionneur.</summary>
@@ -451,9 +992,7 @@ namespace Donjon.Editor
                     "ArenaWall",
                     Palette.ArenaWall);
 
-                // Tourné pour présenter sa longueur au cercle : posé droit, il ferait un mur
-                // hérissé de coins au lieu d'une courbe.
-                block.transform.rotation = Quaternion.Euler(0f, -angle, 0f);
+                block.transform.rotation = Tangent(angle);
             }
         }
 
@@ -473,7 +1012,7 @@ namespace Donjon.Editor
                     "ArenaGate",
                     Palette.ArenaGate);
 
-                post.transform.rotation = Quaternion.Euler(0f, -angle, 0f);
+                post.transform.rotation = Tangent(angle + side);
             }
 
             GameObject lintel = BuildBlock(
@@ -484,13 +1023,31 @@ namespace Donjon.Editor
                 "ArenaGate",
                 Palette.ArenaGate);
 
-            lintel.transform.rotation = Quaternion.Euler(0f, -angle, 0f);
+            lintel.transform.rotation = Tangent(angle);
         }
 
         /// <summary>
-        /// Les braseros du pourtour. Le colisée est à ciel ouvert, mais la muraille et les gradins
-        /// portent une ombre franche sur le sable : sans eux, la moitié de la piste se joue dans le
-        /// noir selon l'heure qu'indique la lumière de la scène.
+        /// L'orientation d'un bloc posé le long du cercle : sa longueur suit la courbe, son
+        /// épaisseur pointe vers le centre.
+        ///
+        /// <para>
+        /// C'est le quart de tour qui manquait, et le signe qui était faux. <see cref="OnCircle"/>
+        /// mesure ses angles depuis l'axe des z vers celui des x, comme un relèvement : une rotation
+        /// de cet angle oriente donc vers le point, c'est-à-dire le long du rayon. Un mur, lui, doit
+        /// être perpendiculaire au rayon. La muraille du colisée était tournée de l'angle opposé,
+        /// sans le quart de tour : ses segments partaient en épis, la piste fuyait entre eux, et
+        /// seuls ceux du nord et du sud tombaient juste par symétrie.
+        /// </para>
+        /// </summary>
+        private static Quaternion Tangent(float degrees)
+        {
+            return Quaternion.Euler(0f, degrees + 90f, 0f);
+        }
+
+        /// <summary>
+        /// Les braseros du pourtour. Le colisée est à ciel ouvert, mais sa muraille porte une ombre
+        /// franche sur le sable : sans eux, la moitié de la piste se joue dans le noir selon l'heure
+        /// qu'indique la lumière de la scène.
         /// </summary>
         private static void BuildArenaBraziers(Transform parent)
         {
@@ -557,6 +1114,13 @@ namespace Donjon.Editor
                 DestroyByName(wall);
             }
 
+            // Les gradins d'un montage antérieur s'en vont avec eux : trois anneaux de trente-deux
+            // unités de rayon qu'aucun montage ne repose désormais, et que rien n'irait retirer.
+            foreach (string tier in new[] { "ArenaTier1", "ArenaTier2", "ArenaTier3" })
+            {
+                DestroyByName(tier);
+            }
+
             float[] gateAngles = BuildArena(arena.transform);
 
             // Les portes par lesquelles entrent les vagues : quatre, aux quatre points de la
@@ -593,6 +1157,8 @@ namespace Donjon.Editor
             EditorSerialization.SetInt(controller, "_firstWaveSize", 3);
             EditorSerialization.SetInt(controller, "_waveGrowth", 2);
             EditorSerialization.SetFloat(controller, "_breathSeconds", 4f);
+
+            UiBuilder.BuildColosseumHud(controller);
         }
 
         /// <summary>La garde d'échecs de l'arène : elle charge, et rien d'autre.</summary>
@@ -701,7 +1267,7 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(pattern, "_secondsBetweenRushes", 11f);
             EditorSerialization.SetReference(pattern, "_shockwave", VfxBuilder.BuildShockwave(go.transform, -0.95f, 5.5f));
 
-            UiBuilder.BuildAlienHud(alien, pattern);
+            UiBuilder.BuildAlienHud(alien, pattern, "LE GARDIEN");
 
             go.SetActive(false);
             return alien;
@@ -723,7 +1289,10 @@ namespace Donjon.Editor
             GameObject root = EnsureRoot();
             ConvoyLevelController controller = EnsureComponent<ConvoyLevelController>(root);
 
-            StretchGround(new Vector3(0f, 0f, ConvoyRouteLength * 0.5f), new Vector3(4f, 1f, 28f));
+            // La route déborde l'arrivée d'une trentaine d'unités : c'est de là que naissent les
+            // assaillants de la dernière vague, et le sol doit aller jusque-là sous peine de les
+            // voir apparaître au-dessus du vide.
+            StretchGround(new Vector3(0f, 0f, ConvoyRouteLength * 0.5f), new Vector3(4f, 1f, 32f));
 
             GameObject cart = EnsurePrimitive("Cart", PrimitiveType.Cube, new Vector3(0f, 0.5f, 0f));
             cart.transform.localScale = new Vector3(6f, 1.5f, 10f);
@@ -732,6 +1301,7 @@ namespace Donjon.Editor
             MaterialBuilder.Paint(cart, "Cart", Palette.Cart);
 
             ShipController cartController = EnsureComponent<ShipController>(cart);
+            MakeNetworked(cart);
 
             // Lente : c'est une charrette, et l'équipe doit avoir le temps de se battre dessus.
             // Trois unites par seconde : au pas d un attelage, et surtout assez lent pour qu on
@@ -763,17 +1333,30 @@ namespace Donjon.Editor
             RemoveCollider(finish);
             MaterialBuilder.Paint(finish, "FinishZone", Palette.FinishZone);
 
-            // Les assaillants naissent devant la charrette, jamais dessus : posés sur le plateau,
-            // ils apparaîtraient au contact et frapperaient avant d'avoir été vus.
+            // Les postes d'embuscade sont accrochés à la charrette, et c'est ce qui fait qu'ils sont
+            // toujours devant elle : posés dans la scène, ils restaient aux vingt premiers mètres de
+            // la route, et toutes les vagues passées ce point naissaient derrière l'attelage — on ne
+            // les voyait jamais arriver, on les découvrait en train de cogner.
             GameObject spawnerRoot = FindOrCreate("ConvoyAmbush");
-            spawnerRoot.transform.position = Vector3.zero;
+            spawnerRoot.transform.SetParent(cart.transform, false);
+            spawnerRoot.transform.localPosition = Vector3.zero;
+            spawnerRoot.transform.localRotation = Quaternion.identity;
             WaveSpawner spawner = EnsureComponent<WaveSpawner>(spawnerRoot);
+
+            // Devant, et assez loin pour qu'on ait le temps de les voir venir. La charrette avance à
+            // trois unités par seconde et eux à trois virgule six : ces vingt-cinq unités d'avance
+            // laissent une dizaine de secondes avant la rencontre, de face et à découvert.
+            //
+            // Les postes sont donnés en repère local d'un cube étiré six fois en large et dix fois
+            // en long : ils sont donc divisés d'autant, sans quoi la mise à l'échelle du plateau les
+            // enverrait à cent unités sur les côtés.
+            Vector3 scale = cart.transform.localScale;
 
             Transform[] posts =
             {
-                BuildAmbushPost(spawnerRoot.transform, "PostLeft", new Vector3(-9f, 1.1f, 12f)),
-                BuildAmbushPost(spawnerRoot.transform, "PostRight", new Vector3(9f, 1.1f, 12f)),
-                BuildAmbushPost(spawnerRoot.transform, "PostFront", new Vector3(0f, 1.1f, 16f))
+                BuildAmbushPost(spawnerRoot.transform, "PostLeft", Localize(new Vector3(-7f, 0.6f, 25f), scale)),
+                BuildAmbushPost(spawnerRoot.transform, "PostRight", Localize(new Vector3(7f, 0.6f, 25f), scale)),
+                BuildAmbushPost(spawnerRoot.transform, "PostFront", Localize(new Vector3(0f, 0.6f, 30f), scale))
             };
 
             EditorSerialization.SetArray(spawner, "_spawnPoints", posts);
@@ -793,12 +1376,29 @@ namespace Donjon.Editor
         /// <summary>
         /// Un poste d'embuscade, rattaché à la charrette : les vagues naissent devant elle où
         /// qu'elle soit rendue, et non à trois endroits fixes de la route qu'elle aurait dépassés.
+        ///
+        /// Les assaillants naissent à hauteur d'homme et non au sol : rien ne les fait tomber — ils
+        /// écrivent leur position sans passer par la physique — et celle qu'on leur donne au départ
+        /// est celle qu'ils garderont tout le niveau.
         /// </summary>
         private static Transform BuildAmbushPost(Transform parent, string name, Vector3 offset)
         {
             GameObject post = FindOrCreateChild(parent, name);
             post.transform.localPosition = offset;
             return post.transform;
+        }
+
+        /// <summary>
+        /// Convertit un écart voulu en unités du monde vers le repère d'un parent mis à l'échelle.
+        /// Une primitive étirée transmet son étirement à ses enfants : posé tel quel sous un plateau
+        /// dix fois plus long, un écart de trente unités en emmène trois cents.
+        /// </summary>
+        private static Vector3 Localize(Vector3 offset, Vector3 parentScale)
+        {
+            return new Vector3(
+                parentScale.x == 0f ? 0f : offset.x / parentScale.x,
+                parentScale.y == 0f ? 0f : offset.y / parentScale.y,
+                parentScale.z == 0f ? 0f : offset.z / parentScale.z);
         }
 
         /// <summary>
@@ -832,7 +1432,7 @@ namespace Donjon.Editor
         }
 
         /// <summary>Distance à parcourir jusqu'à l'arrivée, en unités.</summary>
-        private const float PirateRouteLength = 260f;
+        private const float PirateRouteLength = 900f;
 
         /// <summary>Hauteur du pont au-dessus de la ligne d'eau.</summary>
         private const float PirateDeckHeight = 1.5f;
@@ -858,6 +1458,10 @@ namespace Donjon.Editor
             // Un simple repère à la surface : avec son collider, il ferait trébucher l'équipe à l'arrivée.
             RemoveCollider(finish);
             MaterialBuilder.Paint(finish, "FinishZone", Palette.FinishZone);
+
+            // La boussole est montée après l'arrivée, parce qu'elle la montre : c'est le seul
+            // repère d'une mer où l'on ne voit plus le bord.
+            BuildShipCompass(ship.transform, finish.transform);
 
             EditorSerialization.SetReference(controller, "_ship", ship.transform);
             EditorSerialization.SetReference(controller, "_finishZone", finish.transform);
@@ -888,7 +1492,11 @@ namespace Donjon.Editor
         /// </summary>
         private static void BuildSea()
         {
-            StretchGround(new Vector3(0f, 0f, PirateRouteLength * 0.5f), new Vector3(24f, 1f, 32f));
+            // La mer suit la route au lieu d'une taille écrite en dur : trois cents unités de large,
+            // et cent de rab au-delà de l'arrivée pour que l'horizon ne soit jamais un bord.
+            StretchGround(
+                new Vector3(0f, 0f, PirateRouteLength * 0.5f),
+                new Vector3(30f, 1f, PirateRouteLength * 0.1f + 10f));
 
             GameObject ground = Find(SceneBuilder.GroundObjectName);
 
@@ -896,6 +1504,10 @@ namespace Donjon.Editor
             {
                 EnsureComponent<LethalWater>(ground);
                 MaterialBuilder.Paint(ground, "Sea", Palette.Sea);
+
+                // Les bancs de brume vivent sur la mer elle-même : ils vont et viennent tant qu'on
+                // y navigue, et rendent leurs réglages au niveau suivant en s'éteignant avec elle.
+                EnsureComponent<SeaFog>(ground);
             }
         }
 
@@ -910,6 +1522,7 @@ namespace Donjon.Editor
             ship.transform.localScale = new Vector3(9f, 2f, 20f);
             ship.transform.rotation = Quaternion.identity;
             ShipController controller = EnsureComponent<ShipController>(ship);
+            MakeNetworked(ship);
 
             // Le pont compte comme un sol, sans quoi on ne saute pas dessus : la détection
             // d'appui n'interroge que cette couche, et un navire resté sur la couche par défaut
@@ -956,6 +1569,10 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(helmComponent, "_ship", controller);
             EditorSerialization.SetReference(helmComponent, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
             EditorSerialization.SetReference(helmComponent, "_moveAction", PrefabBuilder.FindPlayerAction("Move"));
+            EditorSerialization.SetReference(
+                helmComponent,
+                "_promptUI",
+                UiBuilder.BuildStationPrompt("HelmPrompt", "E — Tenir la barre", 120f));
 
             BuildSternCannon(ship);
 
@@ -1023,6 +1640,51 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(cannon, "_ballTemplate", BuildCannonBallTemplate());
             EditorSerialization.SetFloat(cannon, "_damage", 34f);
             EditorSerialization.SetFloat(cannon, "_secondsBetweenShots", 1.6f);
+            EditorSerialization.SetReference(
+                cannon,
+                "_promptUI",
+                UiBuilder.BuildStationPrompt("CannonPrompt", "E — Servir le canon", 180f));
+        }
+
+        /// <summary>
+        /// La boussole du bord, posée près de la barre : un cadran et une aiguille qui montre
+        /// l'arrivée, avec la distance qui reste écrite dessous.
+        ///
+        /// Elle vit sur un support qui annule l'échelle de la coque, comme le canon. Un cadran posé
+        /// directement sur un cube étiré neuf fois en large et vingt fois en long se déformerait à
+        /// chaque tour d'aiguille, l'échelle d'un parent s'appliquant après la rotation de l'enfant.
+        /// </summary>
+        private static void BuildShipCompass(Transform ship, Transform finish)
+        {
+            Vector3 hull = ship.localScale;
+
+            GameObject mount = FindOrCreateChild(ship, "CompassMount");
+            mount.transform.localPosition = new Vector3(0.1f, 0.62f, 0.27f);
+            mount.transform.localRotation = Quaternion.identity;
+            mount.transform.localScale = new Vector3(1f / hull.x, 1f / hull.y, 1f / hull.z);
+
+            GameObject dial = EnsurePrimitiveChild(mount.transform, "CompassDial", PrimitiveType.Cylinder);
+            dial.transform.localPosition = Vector3.zero;
+            dial.transform.localScale = new Vector3(1.3f, 0.06f, 1.3f);
+            RemoveCollider(dial);
+            MaterialBuilder.Paint(dial, "CompassDial", Palette.CompassDial);
+
+            // L'aiguille est un nœud vide posé au centre du cadran : c'est lui que la boussole fait
+            // pivoter, et la barre rouge n'est que son enfant, décalée vers l'avant. Faire tourner
+            // la barre elle-même la ferait pivoter autour de son milieu, comme une hélice.
+            GameObject needle = FindOrCreateChild(mount.transform, "CompassNeedle");
+            needle.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+
+            GameObject bar = EnsurePrimitiveChild(needle.transform, "NeedleBar", PrimitiveType.Cube);
+            bar.transform.localPosition = new Vector3(0f, 0f, 0.28f);
+            bar.transform.localScale = new Vector3(0.1f, 0.05f, 0.9f);
+            RemoveCollider(bar);
+            MaterialBuilder.Paint(bar, "CompassNeedle", Palette.CompassNeedle);
+
+            ShipCompass compass = EnsureComponent<ShipCompass>(mount);
+            EditorSerialization.SetReference(compass, "_needle", needle.transform);
+            EditorSerialization.SetReference(compass, "_target", finish);
+            EditorSerialization.SetReference(compass, "_distanceLabel", UiBuilder.BuildCompassLabel(mount.transform));
         }
 
         /// <summary>
@@ -1072,23 +1734,27 @@ namespace Donjon.Editor
         /// qui n'a qu'un canon doit alors choisir laquelle traiter, et accepter d'encaisser l'autre.
         /// C'est ce qui fait monter la traversée sans avoir à durcir une seule chaloupe.
         /// </summary>
+        /// <summary>Nombre de canonnières semées le long de la route.</summary>
+        private const int PirateSkiffCount = 26;
+
         private static void BuildSkiffs(PirateLevelController controller, Transform target)
         {
-            Vector3[] posts =
+            // Les postes sont calculés sur la longueur de la route et non écrits un par un : celle-ci
+            // a quadruplé, et une liste de coordonnées les aurait toutes laissées entassées dans le
+            // premier quart, avec quatre cents unités de mer vide derrière.
+            //
+            // Une par côté en alternance, l'écart au cap variant d'un poste à l'autre : deux files
+            // parallèles se longeraient sans jamais obliger à choisir un bord.
+            Vector3[] posts = new Vector3[PirateSkiffCount];
+
+            for (int i = 0; i < posts.Length; i++)
             {
-                new Vector3(-22f, 1f, 45f),
-                new Vector3(24f, 1f, 72f),
-                new Vector3(-26f, 1f, 96f),
-                new Vector3(26f, 1f, 118f),
-                new Vector3(-24f, 1f, 140f),
-                new Vector3(22f, 1f, 152f),
-                new Vector3(-20f, 1f, 176f),
-                new Vector3(25f, 1f, 190f),
-                new Vector3(-27f, 1f, 212f),
-                new Vector3(21f, 1f, 226f),
-                new Vector3(-18f, 1f, 244f),
-                new Vector3(23f, 1f, 250f)
-            };
+                float along = Mathf.Lerp(0.12f, 0.97f, i / (float)(posts.Length - 1));
+                float side = i % 2 == 0 ? -1f : 1f;
+                float offset = 18f + i % 5 * 3f;
+
+                posts[i] = new Vector3(side * offset, 1f, PirateRouteLength * along);
+            }
 
             for (int i = 0; i < posts.Length; i++)
             {
@@ -1184,12 +1850,16 @@ namespace Donjon.Editor
         /// </summary>
         private static void BuildBoardingSkiffs(PirateLevelController controller, ShipController ship, GameObject boarderTemplate)
         {
-            Vector3[] posts =
+            // Six abordages répartis sur toute la traversée, et non trois entassés au début : le
+            // navire s'arrête à chacun le temps qu'on dégage le pont, et c'est ce qui rythme une
+            // route devenue longue.
+            Vector3[] posts = new Vector3[6];
+
+            for (int i = 0; i < posts.Length; i++)
             {
-                new Vector3(16f, 1f, 78f),
-                new Vector3(-20f, 1f, 128f),
-                new Vector3(22f, 1f, 182f)
-            };
+                float along = Mathf.Lerp(0.18f, 0.92f, i / (float)(posts.Length - 1));
+                posts[i] = new Vector3(i % 2 == 0 ? 18f : -20f, 1f, PirateRouteLength * along);
+            }
 
             for (int i = 0; i < posts.Length; i++)
             {
@@ -1648,8 +2318,9 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(pattern, "_meleeRange", 4f);
             EditorSerialization.SetFloat(pattern, "_secondsBetweenMelee", 3f);
 
+            // La durée du bond n'est plus un chiffre mais deux — la montée et la chute — et elles
+            // sont réglées plus bas. Le montage écrivait encore l'ancien, qui n'existe plus.
             EditorSerialization.SetFloat(pattern, "_leapTelegraphSeconds", 1.1f);
-            EditorSerialization.SetFloat(pattern, "_leapSeconds", 0.9f);
             EditorSerialization.SetFloat(pattern, "_leapHeight", 5f);
             EditorSerialization.SetFloat(pattern, "_leapDamage", 26f);
             EditorSerialization.SetFloat(pattern, "_leapImpactRadius", 4.5f);
@@ -1664,7 +2335,9 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(pattern, "_rushDamage", 34f);
             EditorSerialization.SetFloat(pattern, "_secondsBetweenRushes", 11f);
 
-            EditorSerialization.SetFloat(pattern, "_recoverySeconds", 1.2f);
+            // L'ouverture qu'il laissait après chaque coup n'existe plus : il reprend sa traque
+            // sur-le-champ, et le moment de le frapper se trouve désormais dans le délai de réemploi
+            // de ses capacités. Le montage réglait encore un temps de récupération disparu.
 
             // Le bond monte d'abord et ne choisit qu'ensuite : c'est le temps de la montée qui
             // laisse à l'équipe de quoi se disperser, et celui de la chute qui punit ceux qui sont
@@ -1684,7 +2357,7 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(controller, "_pattern", pattern);
             EditorSerialization.SetFloat(controller, "_huntStartsAtRatio", 0.6f);
 
-            UiBuilder.BuildAlienHud(alien, pattern);
+            UiBuilder.BuildAlienHud(alien, pattern, "ALIEN");
         }
 
         /// <summary>
@@ -1908,12 +2581,14 @@ namespace Donjon.Editor
             // chacun un. Au-delà, la première salle deviendrait la plus dure du niveau.
             EditorSerialization.SetInt(piece, "_cloneBudget", 2);
 
-            // Chaque coup s'annonce avant de partir, et laisse une ouverture après lui : ces trois
-            // délais sont ce qui rend une salle jouable autrement qu'en reculant. Les raccourcir ne
-            // rend pas les pièces plus dures, seulement plus injustes.
+            // Chaque coup s'annonce avant de partir : ces deux délais sont ce qui rend une salle
+            // jouable autrement qu'en reculant. Les raccourcir ne rend pas les pièces plus dures,
+            // seulement plus injustes.
+            //
+            // L'ouverture qu'elles laissaient après leur coup a disparu du composant, mais pas du
+            // montage, qui réglait encore un temps de récupération que plus personne ne lisait.
             EditorSerialization.SetFloat(piece, "_telegraphSeconds", 0.5f);
             EditorSerialization.SetFloat(piece, "_abilityTelegraphSeconds", 0.7f);
-            EditorSerialization.SetFloat(piece, "_recoverySeconds", 0.7f);
 
             EditorSerialization.SetFloat(piece, "_teleportDistance", 2.5f);
             EditorSerialization.SetFloat(piece, "_chargeRange", 14f);
@@ -1979,12 +2654,25 @@ namespace Donjon.Editor
         {
             foreach (GameObject go in Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                // Les objets de prefab ouverts ailleurs et les assets ne sont pas de la scène :
-                // sans ce garde, un modèle de prefab du même nom serait pris pour l'objet cherché.
-                if (go.name == name && go.scene.IsValid())
+                if (go.name != name || !go.scene.IsValid())
                 {
-                    return go;
+                    // Les objets de prefab ouverts ailleurs et les assets ne sont pas de la scène :
+                    // sans ce garde, un modèle de prefab du même nom serait pris pour l'objet cherché.
+                    continue;
                 }
+
+                // Ce qui vit dans une interface n'est jamais un objet du décor. Le repère de la
+                // charrette sur le bandeau de route s'appelait « Cart » comme la charrette
+                // elle-même : au second montage, le décor a retrouvé le repère avant l'attelage, et
+                // lui a posé le pilote, la structure et l'échelle du plateau. La charrette du monde
+                // n'avançait plus, les assaillants naissaient à des postes accrochés au bandeau, et
+                // la route en haut de l'écran avait disparu sous un cube de six unités de large.
+                if (go.GetComponent<RectTransform>() != null)
+                {
+                    continue;
+                }
+
+                return go;
             }
 
             return null;

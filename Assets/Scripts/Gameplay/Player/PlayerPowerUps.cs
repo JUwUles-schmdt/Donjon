@@ -1,6 +1,9 @@
 using System;
 using Donjon.Core.Combat;
+using Donjon.Core.Economy;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
+using Fusion;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -14,6 +17,12 @@ namespace Donjon.Gameplay.Player
     /// dépenser quoi que ce soit, et l'on arriverait au bout avec un inventaire dont on n'aurait
     /// jamais eu à décider. À une place, chaque coffre ouvert pose une question — garder ce qu'on
     /// a, ou prendre ce qu'on voit.
+    ///
+    /// L'actif ne se consomme pas : il revient après quelques secondes, indéfiniment. Une trouvaille
+    /// à usage unique se gardait pour un moment idéal qui n'arrivait jamais, et l'on finissait le
+    /// niveau sans l'avoir dépensée. Rendue au bout de trois secondes, elle change de nature : ce
+    /// n'est plus une réserve à protéger mais un outil qu'on emploie, et la question devient
+    /// laquelle des six on veut avoir sous la main pour la suite.
     ///
     /// Rien n'est rendu à la fin : les effets vivent sur l'avatar, qui traverse les niveaux, et
     /// c'est le retour au hub qui le remet d'aplomb.
@@ -31,6 +40,9 @@ namespace Donjon.Gameplay.Player
         [SerializeField] private float _cleaverBonus = 6f;
 
         [Header("Actifs")]
+        [Tooltip("Délai avant de pouvoir redépenser l'actif tenu.")]
+        [SerializeField] private float _activeCooldownSeconds = 3f;
+
         [Tooltip("Part des points de vie maximum que la panacée rend.")]
         [SerializeField, Range(0.1f, 1f)] private float _panaceaRatio = 0.5f;
 
@@ -44,20 +56,88 @@ namespace Donjon.Gameplay.Player
 
         private readonly Collider[] _hits = new Collider[24];
 
+        /// <summary>
+        /// Combien de fois chaque passif a été ramassé.
+        ///
+        /// Tenu alors que les effets, eux, sont appliqués une fois pour toutes sur les composants de
+        /// l'avatar : un passif ne se lit nulle part une fois posé — la vitesse d'un joueur ne dit
+        /// pas d'où elle vient — et sans ce compte il n'y aurait aucun moyen de montrer à l'équipe
+        /// ce que ses coffres lui ont donné.
+        /// </summary>
+        private readonly int[] _passives = new int[3];
+
         private PlayerHealth _health;
         private PlayerMovement _movement;
         private PlayerWeapon _weapon;
+
+        /// <summary>L'objet réseau de l'avatar, ou null pour un avatar posé par le montage.</summary>
+        private NetworkObject _object;
         private bool _hasActive;
         private PowerUpKind _active;
+        private float _activeReadyAt;
 
-        /// <summary>Émis quand l'actif tenu change, ou qu'il est dépensé.</summary>
-        public event Action<PlayerPowerUps> ActiveChanged;
+        /// <summary>Émis quand ce que porte le joueur change : une trouvaille ramassée, un actif dépensé.</summary>
+        public event Action<PlayerPowerUps> Changed;
 
         /// <summary>Vrai quand le joueur tient un actif prêt à être dépensé.</summary>
         public bool HasActive => _hasActive;
 
         /// <summary>L'actif tenu. N'a de sens que si <see cref="HasActive"/> est vrai.</summary>
         public PowerUpKind Active => _active;
+
+        /// <summary>Vrai quand l'actif tenu peut repartir maintenant.</summary>
+        public bool IsActiveReady => _hasActive && Time.time >= _activeReadyAt;
+
+        /// <summary>Secondes restantes avant de pouvoir le redépenser.</summary>
+        public float ActiveCooldownRemaining => Mathf.Max(0f, _activeReadyAt - Time.time);
+
+        /// <summary>L'avancement du délai, de 0 au moment où l'actif part à 1 quand il est rendu.</summary>
+        public float ActiveCooldownProgress
+        {
+            get
+            {
+                if (_activeCooldownSeconds <= 0f)
+                {
+                    return 1f;
+                }
+
+                return Mathf.Clamp01(1f - ActiveCooldownRemaining / _activeCooldownSeconds);
+            }
+        }
+
+        /// <summary>Vrai dès que le joueur a ramassé quoi que ce soit dans un coffre.</summary>
+        public bool CarriesAnything
+        {
+            get
+            {
+                if (_hasActive)
+                {
+                    return true;
+                }
+
+                foreach (int count in _passives)
+                {
+                    if (count > 0)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>Vrai pour les trois trouvailles qui s'appliquent d'elles-mêmes et pour de bon.</summary>
+        public static bool IsPassive(PowerUpKind kind)
+        {
+            return kind == PowerUpKind.Vigueur || kind == PowerUpKind.Celerite || kind == PowerUpKind.Tranchoir;
+        }
+
+        /// <summary>Combien de fois ce passif a été ramassé. Toujours zéro pour un actif, qui ne s'empile pas.</summary>
+        public int CountOf(PowerUpKind kind)
+        {
+            return IsPassive(kind) ? _passives[(int)kind] : 0;
+        }
 
         /// <summary>
         /// Ramasse une trouvaille. Un passif s'applique tout de suite et pour de bon ; un actif
@@ -82,9 +162,19 @@ namespace Donjon.Gameplay.Player
                 default:
                     _hasActive = true;
                     _active = kind;
-                    ActiveChanged?.Invoke(this);
+
+                    // Une trouvaille sort du coffre prête à servir : hériter du délai de celle
+                    // qu'elle remplace punirait d'avoir ouvert un coffre au mauvais moment.
+                    _activeReadyAt = 0f;
                     break;
             }
+
+            if (IsPassive(kind))
+            {
+                _passives[(int)kind]++;
+            }
+
+            Changed?.Invoke(this);
         }
 
         /// <summary>Le nom d'une trouvaille, tel qu'on l'annonce au joueur qui vient de l'ouvrir.</summary>
@@ -107,11 +197,43 @@ namespace Donjon.Gameplay.Player
             }
         }
 
+        /// <summary>
+        /// Ce que fait une trouvaille, avec les chiffres qui seront réellement appliqués.
+        ///
+        /// La phrase est construite ici et non écrite dans l'interface : les valeurs sont réglables
+        /// dans l'inspecteur, et une description figée ailleurs annoncerait tôt ou tard autre chose
+        /// que ce que le coffre donne.
+        /// </summary>
+        public string Describe(PowerUpKind kind)
+        {
+            switch (kind)
+            {
+                case PowerUpKind.Vigueur:
+                    return $"Passif — {_vigourBonus:0} points de vie maximum en plus, rendus sur-le-champ.";
+
+                case PowerUpKind.Celerite:
+                    return $"Passif — le pas s'allonge de {_celerityBonus:0.#} unité par seconde.";
+
+                case PowerUpKind.Tranchoir:
+                    return $"Passif — chaque coup porte {_cleaverBonus:0} dégâts de plus, quelle que soit l'arme.";
+
+                case PowerUpKind.Panacee:
+                    return $"Actif ({_activeCooldownSeconds:0} s) — rend {_panaceaRatio * 100f:0} % des points de vie maximum. Ne relève pas un joueur à terre.";
+
+                case PowerUpKind.Souffle:
+                    return $"Actif ({_activeCooldownSeconds:0} s) — {_blastDamage:0} dégâts à tout ce qui se trouve à moins de {_blastRadius:0} unités, et les repousse.";
+
+                default:
+                    return $"Actif ({_activeCooldownSeconds:0} s) — une ruée dans la direction où l'on marche, qui traverse un couloir entier.";
+            }
+        }
+
         private void Awake()
         {
             _health = GetComponent<PlayerHealth>();
             _movement = GetComponent<PlayerMovement>();
             _weapon = GetComponent<PlayerWeapon>();
+            _object = GetComponent<NetworkObject>();
         }
 
         private void OnEnable()
@@ -121,10 +243,14 @@ namespace Donjon.Gameplay.Player
                 _powerAction.action.Enable();
                 _powerAction.action.performed += OnPowerPerformed;
             }
+
+            AvatarGestureRelay.Received += OnGestureReceived;
         }
 
         private void OnDisable()
         {
+            AvatarGestureRelay.Received -= OnGestureReceived;
+
             if (_powerAction != null)
             {
                 _powerAction.action.performed -= OnPowerPerformed;
@@ -135,12 +261,19 @@ namespace Donjon.Gameplay.Player
         {
             // Rien ne se dépense à terre : un joueur au sol attend qu'on le relève, et laisser sa
             // panacée le remettre debout retirerait à la relève sa raison d'être.
-            if (!_hasActive || _health == null || _health.IsDowned || UI.InteractablePanel.IsAnyOpen)
+            //
+            // Et rien ne se dépense pour un coéquipier : sa copie vit sur cette machine et écoute la
+            // même touche, si bien qu'une pression vidait l'actif des quatre joueurs d'un coup.
+            if (!IsActiveReady
+                || _movement != null && !_movement.IsLocalPlayer
+                || _health == null
+                || _health.IsDowned
+                || UI.InteractablePanel.IsAnyOpen)
             {
                 return;
             }
 
-            _hasActive = false;
+            _activeReadyAt = Time.time + _activeCooldownSeconds;
 
             switch (_active)
             {
@@ -157,7 +290,22 @@ namespace Donjon.Gameplay.Player
                     break;
             }
 
-            ActiveChanged?.Invoke(this);
+            Changed?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Le souffle d'un coéquipier vient d'être annoncé. Seule l'onde est rejouée ici : sur
+        /// cette machine, ce souffle-là ne frappe rien — les ennemis qu'il a écartés sont ceux de
+        /// la machine qui l'a lancé.
+        /// </summary>
+        private void OnGestureReceived(int playerId, AvatarGesture gesture)
+        {
+            if (gesture.Kind != AvatarGestureKind.Souffle || !AvatarGestureRelay.IsGestureOf(_object, playerId))
+            {
+                return;
+            }
+
+            _blastVfx?.Play();
         }
 
         /// <summary>
@@ -167,6 +315,12 @@ namespace Donjon.Gameplay.Player
         private void Blast()
         {
             _blastVfx?.Play();
+
+            // L'onde s'annonce, les dégâts non : ceux-ci restent frappés là où ils l'étaient, sur
+            // les ennemis que cette machine simule. Ce qui voyage est ce qui se voit.
+            AvatarGestureRelay.Announce(
+                _object,
+                new AvatarGesture(AvatarGestureKind.Souffle, WeaponType.Epee, WeaponSpell.Aucun, 0f, 0f));
 
             int count = Physics.OverlapSphereNonAlloc(transform.position, _blastRadius, _hits, ~0, QueryTriggerInteraction.Ignore);
 

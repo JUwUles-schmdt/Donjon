@@ -57,6 +57,11 @@ namespace Donjon.Editor
             Apply(target, fieldName, property => property.enumValueIndex = value);
         }
 
+        public static void SetColor(Object target, string fieldName, Color value)
+        {
+            Apply(target, fieldName, property => property.colorValue = value);
+        }
+
         /// <summary>
         /// Remplace le contenu d'une liste de valeurs d'énumération. Distincte de
         /// <see cref="SetArray"/>, qui n'écrit que des références : une énumération n'est pas un

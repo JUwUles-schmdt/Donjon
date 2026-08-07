@@ -11,10 +11,15 @@ namespace Donjon.Gameplay.Levels.Vault
     /// Niveau du pool difficile : ressortir d'un dédale immense, en s'y équipant de ce qu'on y
     /// trouve.
     ///
-    /// Il n'y a rien à abattre pour en sortir, et c'est ce qui le distingue des trois autres
+    /// Rien n'est à abattre pour en atteindre le fond, et c'est ce qui le distingue des trois autres
     /// difficiles : ce qu'il oppose à l'équipe est le plan lui-même. Un dédale de quinze cases de
     /// côté ne se retient pas, se retraverse mal, et sépare une équipe qui se disperse — trois
     /// choses qu'aucun combat n'avait encore demandées.
+    ///
+    /// Le trésor du fond n'est pas la sortie, c'est l'appât : l'atteindre fait tomber les murs et
+    /// lâche le minotaure dans la salle nue qu'ils laissent. Le niveau se joue donc en deux temps
+    /// qui ne demandent pas la même chose — traverser sans se perdre, puis se battre à découvert
+    /// avec ce que les coffres ont donné en chemin.
     ///
     /// Les coffres sont ce qui rend l'exploration payante plutôt que perdue. Sans eux, s'écarter du
     /// chemin le plus court n'aurait aucune raison d'être, et le niveau se jouerait en longeant un
@@ -23,6 +28,11 @@ namespace Donjon.Gameplay.Levels.Vault
     ///
     /// Le dédale est creusé à chaque visite : c'est le même générateur que la chasse de l'alien, et
     /// pour la même raison — un plan dessiné une fois s'apprend, et ne se perd plus.
+    ///
+    /// Des géants y rôdent, et ils ne gardent rien. Ils sont trop lents pour rattraper qui les voit
+    /// venir et trop larges pour qu'on les contourne dans un couloir : les croiser ne demande pas de
+    /// se battre, cela demande de faire demi-tour, c'est-à-dire de refaire du chemin. C'est la seule
+    /// chose qu'un dédale puisse vraiment coûter, et ils sont là pour la faire payer.
     /// </summary>
     public class VaultLevelController : LevelController
     {
@@ -35,17 +45,46 @@ namespace Donjon.Gameplay.Levels.Vault
         [Tooltip("Nombre de coffres semés dans le dédale.")]
         [SerializeField] private int _chestCount = 8;
 
+        [Header("Géants")]
+        [Tooltip("Le géant à recopier, tenu éteint dans la scène.")]
+        [SerializeField] private GameObject _beastTemplate;
+
+        [Tooltip("Nombre de géants lâchés dans le dédale.")]
+        [SerializeField] private int _beastCount = 4;
+
+        [Tooltip("Cases de dédale à laisser libres autour de l'entrée : de quoi ne pas naître au contact.")]
+        [SerializeField] private float _beastSafeDistance = 18f;
+
         [Header("Objectif")]
-        [Tooltip("Distance à laquelle la sortie est considérée atteinte.")]
-        [SerializeField] private float _exitReach = 3.5f;
+        [Tooltip("Le trésor posé à la sortie, recopié à chaque plan tiré.")]
+        [SerializeField] private GameObject _treasureTemplate;
+
+        // La distance à laquelle la sortie compte pour atteinte n'est pas réglée ici : c'est le
+        // dédale qui la porte, et lui seul qui répond à la question. Ce niveau en gardait une copie
+        // que personne ne lisait — deux réglages pour une même mesure, dont l'un pouvait mentir.
+
+        [Header("Minotaure")]
+        [Tooltip("Ce qui attendait au bout. Éteint jusqu'à ce que le dédale tombe.")]
+        [SerializeField] private AdaptiveAlien _minotaur;
+
+        [Tooltip("Temps laissé entre la chute des murs et l'entrée du minotaure.")]
+        [SerializeField] private float _minotaurDelaySeconds = 2f;
 
         private readonly List<GameObject> _chests = new List<GameObject>();
+        private readonly List<GameObject> _beasts = new List<GameObject>();
+        private GameObject _treasure;
+        private Vector3 _arenaCenter;
+        private float _minotaurEntersAt;
         private int _chestsOpened;
+        private bool _isMinotaurFight;
 
         /// <summary>Coffres ouverts depuis le début de la descente.</summary>
         public int ChestsOpened => _chestsOpened;
 
         public int ChestCount => _chests.Count;
+
+        /// <summary>Vrai une fois les murs tombés, quand il ne reste que le minotaure.</summary>
+        public bool IsMinotaurFight => _isMinotaurFight;
 
         protected override void OnLevelStarted()
         {
@@ -57,28 +96,76 @@ namespace Donjon.Gameplay.Levels.Vault
             }
 
             _chestsOpened = 0;
+            _isMinotaurFight = false;
+
+            if (_minotaur != null)
+            {
+                // Il attend hors jeu : posé éveillé, il traverserait les murs du dédale — rien ne
+                // l'y retient — et viendrait chercher l'équipe au premier couloir.
+                _minotaur.gameObject.SetActive(false);
+                _minotaur.Defeated += OnMinotaurDefeated;
+            }
+
             _maze.Generate(Random.Range(int.MinValue, int.MaxValue));
+            PlaceTreasure();
             ScatterChests();
+            ScatterBeasts();
             MovePlayersToEntrance();
         }
 
         protected override void OnLevelFinished(LevelOutcome outcome)
         {
-            foreach (GameObject chest in _chests)
+            Clear(_chests);
+            Clear(_beasts);
+
+            if (_treasure != null)
             {
-                if (chest != null)
+                Destroy(_treasure);
+                _treasure = null;
+            }
+
+            if (_minotaur != null)
+            {
+                _minotaur.Defeated -= OnMinotaurDefeated;
+            }
+
+            _maze?.Clear();
+        }
+
+        private void Clear(List<GameObject> spawned)
+        {
+            foreach (GameObject go in spawned)
+            {
+                if (go != null)
                 {
-                    Destroy(chest);
+                    Destroy(go);
                 }
             }
 
-            _chests.Clear();
-            _maze?.Clear();
+            spawned.Clear();
         }
 
         private void Update()
         {
-            if (!IsRunning || _maze == null || !_maze.IsBuilt)
+            if (!IsRunning)
+            {
+                return;
+            }
+
+            if (_isMinotaurFight)
+            {
+                // L'entrée est retardée de quelques secondes : les murs viennent de tomber, la
+                // salle apparaît d'un coup, et il faut ce temps-là pour comprendre où l'on est
+                // avant d'avoir à s'en servir.
+                if (_minotaur != null && !_minotaur.gameObject.activeSelf && Time.time >= _minotaurEntersAt)
+                {
+                    ReleaseMinotaur();
+                }
+
+                return;
+            }
+
+            if (_maze == null || !_maze.IsBuilt)
             {
                 return;
             }
@@ -87,10 +174,67 @@ namespace Donjon.Gameplay.Levels.Vault
             {
                 if (player != null && !player.IsDowned && _maze.HasReachedExit(player.transform.position))
                 {
-                    ReportSuccess();
+                    BeginMinotaurFight();
                     return;
                 }
             }
+        }
+
+        /// <summary>
+        /// Abat le dédale et annonce le minotaure.
+        ///
+        /// Le trésor n'était pas la sortie, il était l'appât. Atteindre le fond fait tomber les
+        /// murs d'un coup : les quatre-vingt-dix unités de couloirs deviennent une salle nue, et ce
+        /// qu'on a passé le niveau à éviter n'a soudain plus rien derrière quoi se cacher. C'est le
+        /// même retournement que la muraille du colisée, à ceci près qu'ici c'est le niveau qui
+        /// disparaît, et non l'adversaire qui entre.
+        ///
+        /// Les géants s'en vont avec les murs. Quatre montagnes lentes dans un couloir sont un
+        /// obstacle ; les mêmes en terrain découvert autour d'un boss ne seraient qu'une mêlée
+        /// confuse, et le dernier temps du niveau appartient au minotaure.
+        /// </summary>
+        private void BeginMinotaurFight()
+        {
+            _isMinotaurFight = true;
+            _arenaCenter = _maze.ExitPosition;
+
+            Clear(_beasts);
+            Clear(_chests);
+            _maze.Clear();
+
+            if (_minotaur == null)
+            {
+                // Un dédale sans minotaure se gagne à la sortie plutôt que de rester ouvert : mieux
+                // vaut un niveau qui s'achève trop tôt qu'un niveau dont on ne sort pas.
+                Debug.LogWarning($"{nameof(VaultLevelController)} : aucun minotaure monté, la sortie suffit à gagner.");
+                ReportSuccess();
+                return;
+            }
+
+            _minotaurEntersAt = Time.time + _minotaurDelaySeconds;
+        }
+
+        /// <summary>
+        /// Lâche le minotaure au milieu de ce qui fut le dédale.
+        ///
+        /// Au centre et non sur l'équipe : il faut qu'il vienne, et qu'on le voie venir. Ses points
+        /// de vie suivent l'effectif comme partout ailleurs, et se fixent à son entrée — c'est le
+        /// moment où l'on sait combien d'équipiers ont survécu au plan pour l'accueillir.
+        /// </summary>
+        private void ReleaseMinotaur()
+        {
+            Vector3 center = _maze != null
+                ? (_maze.EntrancePosition + _arenaCenter) * 0.5f
+                : _arenaCenter;
+
+            _minotaur.transform.position = center + Vector3.up * _minotaur.transform.localScale.y;
+            _minotaur.gameObject.SetActive(true);
+            _minotaur.ApplyTeamScaling();
+        }
+
+        private void OnMinotaurDefeated(AdaptiveAlien minotaur)
+        {
+            ReportSuccess();
         }
 
         /// <summary>
@@ -129,6 +273,73 @@ namespace Donjon.Gameplay.Levels.Vault
                 }
 
                 _chests.Add(chest);
+            }
+        }
+
+        /// <summary>
+        /// Pose le trésor à la sortie.
+        ///
+        /// Le dédale s'achevait sur une case vide : on en sortait sans savoir qu'on y était, et
+        /// rien, de loin, ne distinguait la bonne direction d'une autre. Le trésor est ce repère —
+        /// une masse d'or qui éclaire son couloir et qu'on aperçoit deux tournants avant d'y être.
+        /// Il ne se ramasse pas et ne s'ouvre pas : l'atteindre est déjà l'objectif du niveau, et
+        /// lui demander un geste de plus ne ferait qu'ajouter une touche à presser sur une victoire
+        /// déjà acquise.
+        /// </summary>
+        private void PlaceTreasure()
+        {
+            if (_treasureTemplate == null)
+            {
+                Debug.LogWarning($"{nameof(VaultLevelController)} : aucun trésor monté, la sortie ne se verra pas.");
+                return;
+            }
+
+            _treasure = Instantiate(_treasureTemplate, _maze.ExitPosition, Quaternion.identity);
+            _treasure.name = "Trésor";
+            _treasure.SetActive(true);
+        }
+
+        /// <summary>
+        /// Lâche les géants dans les cases du dédale, loin de l'entrée.
+        ///
+        /// Loin, parce qu'un géant né dans le premier couloir prendrait l'équipe avant qu'elle
+        /// n'ait vu à quoi elle a affaire — et parce que le dédale doit d'abord se laisser explorer
+        /// pour que le tomber dessus signifie quelque chose.
+        /// </summary>
+        private void ScatterBeasts()
+        {
+            if (_beastTemplate == null || _beastCount <= 0)
+            {
+                return;
+            }
+
+            List<Vector3> cells = new List<Vector3>();
+
+            foreach (Vector3 cell in _maze.CellCenters())
+            {
+                if (Vector3.Distance(cell, _maze.EntrancePosition) >= _beastSafeDistance)
+                {
+                    cells.Add(cell);
+                }
+            }
+
+            int count = Mathf.Min(_beastCount, cells.Count);
+
+            for (int i = 0; i < count; i++)
+            {
+                int index = Random.Range(0, cells.Count);
+
+                // Le géant est posé à mi-hauteur de son corps : rien ne le fait tomber — il écrit sa
+                // position sans passer par la physique — et celle qu'on lui donne est définitive.
+                GameObject beast = Instantiate(
+                    _beastTemplate,
+                    cells[index] + Vector3.up * _beastTemplate.transform.localScale.y,
+                    Quaternion.identity);
+
+                beast.name = $"Géant {i + 1}";
+                beast.SetActive(true);
+                cells.RemoveAt(index);
+                _beasts.Add(beast);
             }
         }
 

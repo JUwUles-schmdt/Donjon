@@ -14,5 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Levels.LevelDefinition
   _id: alien
   _displayName: "Chasse \xE0 l'alien"
+  _description: "Un boss qui s'endurcit contre ce qui le frappe, et qui se d\xE9robe
+    \xE0 mi-combat."
   _difficulty: 2
   _sceneName: Alien

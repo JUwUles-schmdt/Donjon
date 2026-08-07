@@ -204,7 +204,9 @@ namespace Donjon.Gameplay.Levels.Pirate
             GameObject ball = Instantiate(_ballTemplate, _muzzle.position, _muzzle.rotation);
             ball.name = "SkiffCannonBall";
             ball.SetActive(true);
-            ball.GetComponent<CannonBall>()?.Launch(Scatter(AimDirection()), gameObject, _damagePerShot, false);
+            // La chaloupe s'écarte du contact comme le navire : elle tire, elle aussi, depuis son
+            // propre bord.
+            ball.GetComponent<CannonBall>()?.Launch(Scatter(AimDirection()), gameObject, _damagePerShot, false, transform.root);
         }
 
         /// <summary>

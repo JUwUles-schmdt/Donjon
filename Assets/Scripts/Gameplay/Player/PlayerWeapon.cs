@@ -30,6 +30,7 @@ namespace Donjon.Gameplay.Player
         [SerializeField] private LayerMask _targetLayers = ~0;
 
         private PlayerHealth _health;
+        private PlayerMovement _movement;
         private ProgressionState _progression;
         private SessionPlayer _sessionPlayer;
         private WeaponDefinition _levelWeapon;
@@ -219,6 +220,7 @@ namespace Donjon.Gameplay.Player
         private void Awake()
         {
             _health = GetComponent<PlayerHealth>();
+            _movement = GetComponent<PlayerMovement>();
         }
 
         private void OnEnable()
@@ -235,8 +237,23 @@ namespace Donjon.Gameplay.Player
             if (_attackAction != null)
             {
                 _attackAction.action.performed -= OnAttackPerformed;
-                _attackAction.action.Disable();
             }
+
+            // L'action n'est pas éteinte, et c'est délibéré : elle est partagée par tous les avatars
+            // de cette machine. En partie, un coéquipier qui s'en va — ou une scène qui se ferme —
+            // emportait avec lui l'attaque de celui qui reste, sans plus rien pour la rallumer.
+        }
+
+        /// <summary>
+        /// Vrai quand cet avatar est celui qu'on pilote ici.
+        ///
+        /// Toutes les copies d'une partie vivent sur chaque machine, et toutes écoutent la même
+        /// touche : sans cette question, une pression faisait frapper les quatre à la fois, chacune
+        /// à l'endroit où se trouve son coéquipier.
+        /// </summary>
+        private bool IsLocalAvatar()
+        {
+            return _movement == null || _movement.IsLocalPlayer;
         }
 
         /// <summary>Rattache l'arme à la progression de l'équipe, d'où viennent les paliers.</summary>
@@ -253,6 +270,11 @@ namespace Donjon.Gameplay.Player
 
         private void OnAttackPerformed(InputAction.CallbackContext context)
         {
+            if (!IsLocalAvatar())
+            {
+                return;
+            }
+
             TryAttack();
         }
 
@@ -263,6 +285,13 @@ namespace Donjon.Gameplay.Player
         public bool TryAttack()
         {
             if (_health != null && _health.IsDowned)
+            {
+                return false;
+            }
+
+            // Qui tient un poste ne se sert pas de son arme : le pilote donnait des coups d'épée
+            // dans le vide en manœuvrant, et le servant du canon en doublait chacun de ses boulets.
+            if (_movement != null && _movement.IsControlLocked)
             {
                 return false;
             }

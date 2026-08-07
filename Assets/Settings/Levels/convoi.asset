@@ -14,5 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Levels.LevelDefinition
   _id: convoi
   _displayName: Le convoi
+  _description: Une charrette qui avance seule, et des brigands qui viennent la casser.
   _difficulty: 1
   _sceneName: Convoy

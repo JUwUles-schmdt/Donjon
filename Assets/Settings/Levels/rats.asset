@@ -14,5 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Levels.LevelDefinition
   _id: rats
   _displayName: Cave aux rats
+  _description: "Sept b\xEAtes qui d\xE9talent. Il faut les rattraper avant de les
+    frapper."
   _difficulty: 0
   _sceneName: RatHunt

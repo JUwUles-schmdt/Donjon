@@ -14,6 +14,12 @@ namespace Donjon.Editor
     {
         // --- Décor commun ---
         public static readonly Color Ground = new Color(0.28f, 0.32f, 0.26f);
+
+        /// <summary>
+        /// L'enceinte qui ferme chaque carte. Sombre et sans caractère à dessein : elle marque le
+        /// bout du monde, et rien de ce qui s'y joue ne s'y passe.
+        /// </summary>
+        public static readonly Color Boundary = new Color(0.16f, 0.16f, 0.18f);
         public static readonly Color Player = new Color(0.95f, 0.82f, 0.35f);
 
         // --- Armes : trois matières, partagées par les trois armes ---
@@ -110,6 +116,27 @@ namespace Donjon.Editor
         /// <summary>Le coffre : doré, il se repère au bout d'un couloir sombre.</summary>
         public static readonly Color Chest = new Color(0.78f, 0.62f, 0.24f);
 
+        /// <summary>Le couvercle du trésor du fond, plus clair que la caisse : il attrape la lueur.</summary>
+        public static readonly Color TreasureLid = new Color(0.95f, 0.83f, 0.42f);
+
+        /// <summary>
+        /// Le géant du dédale : sourd et terreux, presque la couleur des murs. Il doit se confondre
+        /// avec eux d'assez loin pour qu'on le prenne d'abord pour un cul-de-sac.
+        /// </summary>
+        public static readonly Color VaultBeast = new Color(0.3f, 0.26f, 0.3f);
+
+        /// <summary>Le cadran de la boussole : un laiton mat, lisible sous la brume.</summary>
+        public static readonly Color CompassDial = new Color(0.72f, 0.63f, 0.38f);
+
+        /// <summary>L'aiguille, rouge : la seule chose du pont qu'on doive trouver d'un coup d'œil.</summary>
+        public static readonly Color CompassNeedle = new Color(0.85f, 0.22f, 0.2f);
+
+        /// <summary>Le minotaure : brun sombre et chaud, la seule masse vivante d'une salle nue.</summary>
+        public static readonly Color Minotaur = new Color(0.42f, 0.2f, 0.16f);
+
+        /// <summary>Ses cornes, en os clair : c'est à elles qu'on le reconnaît de loin.</summary>
+        public static readonly Color MinotaurHorn = new Color(0.88f, 0.85f, 0.74f);
+
         public static readonly Color Brigand = new Color(0.5f, 0.28f, 0.3f);
 
         /// <summary>La muraille de l'arène : plus claire que celle du vaisseau, on y voit ce qui entre.</summary>
@@ -117,9 +144,6 @@ namespace Donjon.Editor
 
         /// <summary>Le sable de la piste, sur lequel toute silhouette se détache.</summary>
         public static readonly Color ArenaSand = new Color(0.72f, 0.62f, 0.42f);
-
-        /// <summary>Les gradins, plus sombres que la muraille : ils sont derrière, ils reculent.</summary>
-        public static readonly Color ArenaStands = new Color(0.34f, 0.31f, 0.28f);
 
         /// <summary>Les portes tranchent sur la muraille : c'est par là que ça entre.</summary>
         public static readonly Color ArenaGate = new Color(0.6f, 0.34f, 0.2f);
@@ -132,5 +156,9 @@ namespace Donjon.Editor
 
         /// <summary>La cloison du dédale, qui tranche sur le mur : c'est par là qu'il fuira.</summary>
         public static readonly Color AlienDoor = new Color(0.55f, 0.42f, 0.18f);
+
+        // Les couleurs des trouvailles ne sont pas ici : elles vivent dans le jeu
+        // (Donjon.Gameplay.Player.PowerUpVisuals), parce que le butin qui sort d'un coffre et
+        // l'actif affiché sous le viseur sont peints en cours de partie, et non au montage.
     }
 }

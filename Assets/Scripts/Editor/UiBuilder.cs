@@ -4,6 +4,7 @@ using Donjon.Core.Save;
 using Donjon.Core.Session;
 using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
+using Donjon.Gameplay.Levels.Colosseum;
 using Donjon.Gameplay.Levels.Convoy;
 using Donjon.Gameplay.Player;
 using Donjon.UI;
@@ -180,6 +181,268 @@ namespace Donjon.Editor
             BuildCrosshair(canvas.transform);
             BuildOutcomeBanner(canvas.transform);
             BuildPauseMenu(canvas.transform);
+            BuildAbilities(canvas.transform);
+            BuildRoster(canvas.transform);
+        }
+
+        /// <summary>
+        /// Monte le coin des pouvoirs, en bas à droite : l'anneau du tour de l'arme avec les
+        /// secondes qui restent, et à sa gauche l'actif trouvé qu'on tient.
+        ///
+        /// En bas à droite, à l'opposé de la vie : les deux se consultent à des moments différents —
+        /// on regarde sa vie quand on encaisse, ses pouvoirs quand on décide — et les mettre du même
+        /// côté aurait chargé un seul coin de l'écran.
+        /// </summary>
+        private static void BuildAbilities(Transform parent)
+        {
+            GameObject root = CreateChild(parent, "Abilities");
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(1f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(1f, 0f);
+            rect.anchoredPosition = new Vector2(-40f, 40f);
+            rect.sizeDelta = new Vector2(220f, 110f);
+
+            GameObject spell = CreateChild(root.transform, "Spell");
+            RectTransform spellRect = spell.GetComponent<RectTransform>();
+            spellRect.anchorMin = new Vector2(1f, 0f);
+            spellRect.anchorMax = new Vector2(1f, 0f);
+            spellRect.pivot = new Vector2(1f, 0f);
+            spellRect.anchoredPosition = Vector2.zero;
+            spellRect.sizeDelta = new Vector2(104f, 104f);
+
+            // L'anneau creux plutôt qu'un disque : le chiffre s'écrit au milieu, et une jauge qui
+            // tourne autour de lui se lit sans le cacher.
+            GameObject track = CreateChild(spell.transform, "Track");
+            Image trackImage = EnsureImage(track, new Color(0f, 0f, 0f, 0.45f));
+            trackImage.sprite = CrosshairSpriteBuilder.BuildRing();
+            Stretch(track.GetComponent<RectTransform>());
+
+            GameObject fill = CreateChild(spell.transform, "Fill");
+            Image fillImage = EnsureImage(fill, new Color(0.95f, 0.9f, 0.6f, 0.95f));
+            fillImage.sprite = CrosshairSpriteBuilder.BuildRing();
+            Stretch(fill.GetComponent<RectTransform>());
+
+            // Rempli en arc depuis le haut, dans le sens des aiguilles : c'est le sens que prend
+            // n'importe quel compte à rebours, et il n'y a rien à apprendre pour le lire.
+            fillImage.type = Image.Type.Filled;
+            fillImage.fillMethod = Image.FillMethod.Radial360;
+            fillImage.fillOrigin = (int)Image.Origin360.Top;
+            fillImage.fillClockwise = true;
+            fillImage.fillAmount = 1f;
+
+            TMP_Text seconds = CreateLabel(spell.transform, "Seconds", "PRÊT", 22);
+            Stretch(seconds.rectTransform);
+            seconds.alignment = TextAlignmentOptions.Center;
+
+            GameObject power = CreateChild(root.transform, "Power");
+            RectTransform powerRect = power.GetComponent<RectTransform>();
+            powerRect.anchorMin = new Vector2(1f, 0f);
+            powerRect.anchorMax = new Vector2(1f, 0f);
+            powerRect.pivot = new Vector2(1f, 0f);
+            powerRect.anchoredPosition = new Vector2(-116f, 14f);
+            powerRect.sizeDelta = new Vector2(76f, 76f);
+
+            EnsureImage(power, new Color(1f, 1f, 1f, 0.08f));
+
+            GameObject powerIcon = CreateChild(power.transform, "Icon");
+            Image powerImage = EnsureImage(powerIcon, Color.white);
+            RectTransform powerIconRect = powerIcon.GetComponent<RectTransform>();
+            Stretch(powerIconRect);
+            powerIconRect.offsetMin = new Vector2(12f, 12f);
+            powerIconRect.offsetMax = new Vector2(-12f, -12f);
+
+            TMP_Text powerSeconds = CreateLabel(power.transform, "Seconds", string.Empty, 26);
+            Stretch(powerSeconds.rectTransform);
+            powerSeconds.alignment = TextAlignmentOptions.Center;
+            powerSeconds.raycastTarget = false;
+
+            PlayerAbilityHud hud = EnsureComponent<PlayerAbilityHud>(root);
+            EditorSerialization.SetReference(hud, "_cooldownFill", fillImage);
+            EditorSerialization.SetReference(hud, "_cooldownLabel", seconds);
+            EditorSerialization.SetReference(hud, "_powerRoot", power);
+            EditorSerialization.SetReference(hud, "_powerIcon", powerImage);
+            EditorSerialization.SetReference(hud, "_powerCooldownLabel", powerSeconds);
+            EditorSerialization.SetArray(hud, "_powerIcons", PowerUpIconBuilder.BuildAll());
+
+            // Éteint au montage : il n'apparaît qu'à celui qui tient une trouvaille.
+            power.SetActive(false);
+        }
+
+        /// <summary>
+        /// Monte le panneau de tabulation : la composition de l'équipe, et ce que le joueur a trouvé
+        /// dans les coffres.
+        ///
+        /// Posé sur l'ATH comme le menu de pause, et pour la même raison : on veut savoir qui est là
+        /// partout où l'on joue, et un panneau par niveau aurait été cinq panneaux à corriger.
+        /// </summary>
+        private static void BuildRoster(Transform parent)
+        {
+            EnsureEventSystem();
+
+            GameObject panel = EnsurePanel(parent, "RosterPanel", new Vector2(640f, 420f));
+            VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            MakeSelfSizing(panel);
+            layout.spacing = 10f;
+            layout.childAlignment = TextAnchor.UpperCenter;
+
+            CreateLabel(panel.transform, "Title", "ÉQUIPE", TitleSize);
+
+            GameObject rowsRoot = CreateChild(panel.transform, "Rows");
+            EnsureVerticalLayout(rowsRoot).spacing = 4f;
+
+            SessionPlayerRow[] rows = new SessionPlayerRow[GameSession.MaxPlayers];
+
+            for (int i = 0; i < rows.Length; i++)
+            {
+                rows[i] = BuildSessionPlayerRow(rowsRoot.transform, i + 1);
+            }
+
+            TMP_Text status = CreateLabel(panel.transform, "Status", string.Empty, 18);
+
+            // La bulle est créée avant les cases, qui doivent la connaître, et remise au dernier rang
+            // à la fin : dans un canevas, l'ordre des enfants est l'ordre de dessin, et une bulle
+            // posée avant les cases passerait dessous — c'est-à-dire nulle part.
+            GameObject tooltipRoot = CreateChild(panel.transform, "Tooltip");
+            TooltipBubble tooltip = BuildTooltipBubble(tooltipRoot);
+
+            GameObject powerUps = CreateChild(panel.transform, "PowerUps");
+            EnsureVerticalLayout(powerUps).spacing = 6f;
+            CreateLabel(powerUps.transform, "Title", "TROUVAILLES", 20);
+
+            // Les passifs sur une rangée, les actifs sur l'autre : la première dit ce qu'on est
+            // devenu, la seconde ce qu'il reste à dépenser, et les mélanger obligerait à se rappeler
+            // laquelle des six cases répond à laquelle des deux questions.
+            Transform passives = BuildSlotRow(powerUps.transform, "Passives").transform;
+            Transform actives = BuildSlotRow(powerUps.transform, "Actives").transform;
+
+            PowerUpSlot[] slots =
+            {
+                BuildPowerUpSlot(passives, PowerUpKind.Vigueur, tooltip),
+                BuildPowerUpSlot(passives, PowerUpKind.Celerite, tooltip),
+                BuildPowerUpSlot(passives, PowerUpKind.Tranchoir, tooltip),
+                BuildPowerUpSlot(actives, PowerUpKind.Panacee, tooltip),
+                BuildPowerUpSlot(actives, PowerUpKind.Souffle, tooltip),
+                BuildPowerUpSlot(actives, PowerUpKind.Elan, tooltip)
+            };
+
+            CreateLabel(panel.transform, "Hint", "Tab pour refermer", 16).color = new Color(1f, 1f, 1f, 0.55f);
+
+            tooltipRoot.transform.SetAsLastSibling();
+
+            RosterPanel roster = EnsureComponent<RosterPanel>(panel);
+            EditorSerialization.SetArray(roster, "_rows", rows);
+            EditorSerialization.SetReference(roster, "_statusLabel", status);
+            EditorSerialization.SetReference(roster, "_powerUpsSection", powerUps);
+            EditorSerialization.SetArray(roster, "_slots", slots);
+
+            // La touche vit sur le canevas et non sur le panneau : un panneau fermé est éteint, et
+            // ne pourrait pas guetter la touche qui le rallume.
+            RosterToggle toggle = EnsureComponent<RosterToggle>(parent.gameObject);
+            EditorSerialization.SetReference(toggle, "_panel", roster);
+            EditorSerialization.SetReference(toggle, "_rosterAction", PrefabBuilder.FindUiAction("Roster"));
+
+            // Éteint au montage : c'est la tabulation qui l'ouvre, et une scène ouverte dans
+            // l'éditeur ne doit pas s'ouvrir sur la liste des joueurs.
+            panel.SetActive(false);
+        }
+
+        /// <summary>Une rangée de cases, centrée : trois passifs d'un côté, trois actifs de l'autre.</summary>
+        private static GameObject BuildSlotRow(Transform parent, string name)
+        {
+            GameObject row = CreateChild(parent, name);
+            HorizontalLayoutGroup layout = EnsureRowLayout(row, 10f);
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childForceExpandWidth = false;
+            return row;
+        }
+
+        /// <summary>
+        /// Une case de trouvaille : son symbole, sa teinte, et le nombre qu'on en porte.
+        ///
+        /// Le symbole est un enfant de la case et non la case elle-même : c'est le fond qui reçoit
+        /// le survol, et il doit rester sensible sur toute sa surface — y compris dans les coins que
+        /// la figure ne remplit pas.
+        /// </summary>
+        private static PowerUpSlot BuildPowerUpSlot(Transform parent, PowerUpKind kind, TooltipBubble tooltip)
+        {
+            GameObject slot = CreateChild(parent, $"Slot{kind}");
+            EnsureImage(slot, new Color(1f, 1f, 1f, 0.08f));
+            EnsureSize(slot, new Vector2(76f, 76f));
+
+            GameObject icon = CreateChild(slot.transform, "Icon");
+            Image iconImage = EnsureImage(icon, Color.white);
+            iconImage.sprite = PowerUpIconBuilder.Build(kind);
+
+            // La figure ne prend pas le survol : posée par-dessus le fond, elle le lui volerait, et
+            // le survol s'arrêterait au bord du dessin plutôt qu'à celui de la case.
+            iconImage.raycastTarget = false;
+
+            RectTransform iconRect = icon.GetComponent<RectTransform>();
+            Stretch(iconRect);
+            iconRect.offsetMin = new Vector2(12f, 12f);
+            iconRect.offsetMax = new Vector2(-12f, -12f);
+
+            TMP_Text count = CreateLabel(slot.transform, "Count", string.Empty, 17);
+            count.raycastTarget = false;
+            count.alignment = TextAlignmentOptions.BottomRight;
+            RectTransform countRect = count.rectTransform;
+            Stretch(countRect);
+            countRect.offsetMin = new Vector2(0f, 2f);
+            countRect.offsetMax = new Vector2(-6f, 0f);
+
+            PowerUpSlot component = EnsureComponent<PowerUpSlot>(slot);
+            EditorSerialization.SetEnum(component, "_kind", (int)kind);
+            EditorSerialization.SetReference(component, "_icon", iconImage);
+            EditorSerialization.SetReference(component, "_countLabel", count);
+            EditorSerialization.SetReference(component, "_tooltip", tooltip);
+            EditorSerialization.SetColor(component, "_carriedTint", PowerUpIconBuilder.ColorOf(kind));
+
+            return component;
+        }
+
+        /// <summary>
+        /// La bulle des infobulles. Son porteur est retiré de la disposition du panneau : posée dans
+        /// la pile, elle y aurait réservé une ligne vide au milieu des cases, qui aurait grandi et
+        /// rétréci au gré des survols.
+        /// </summary>
+        private static TooltipBubble BuildTooltipBubble(GameObject root)
+        {
+            EnsureComponent<LayoutElement>(root).ignoreLayout = true;
+
+            GameObject bubble = CreateChild(root.transform, "Bubble");
+            EnsureImage(bubble, new Color(0.05f, 0.05f, 0.08f, 0.95f));
+
+            RectTransform bubbleRect = bubble.GetComponent<RectTransform>();
+            bubbleRect.anchorMin = new Vector2(0.5f, 0.5f);
+            bubbleRect.anchorMax = new Vector2(0.5f, 0.5f);
+
+            // Le pivot au bas du milieu : la bulle est posée sur le haut de la case survolée, et
+            // c'est vers le haut qu'elle grandit quand la phrase est longue.
+            bubbleRect.pivot = new Vector2(0.5f, 0f);
+            bubbleRect.sizeDelta = new Vector2(380f, 100f);
+
+            VerticalLayoutGroup layout = EnsureComponent<VerticalLayoutGroup>(bubble);
+            layout.padding = new RectOffset(14, 14, 10, 10);
+            layout.spacing = 4f;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandHeight = false;
+            MakeSelfSizing(bubble);
+
+            TMP_Text title = CreateLabel(bubble.transform, "Title", string.Empty, 19);
+            title.alignment = TextAlignmentOptions.Left;
+
+            TMP_Text body = CreateLabel(bubble.transform, "Body", string.Empty, 16);
+            body.alignment = TextAlignmentOptions.TopLeft;
+
+            TooltipBubble component = EnsureComponent<TooltipBubble>(root);
+            EditorSerialization.SetReference(component, "_bubble", bubbleRect);
+            EditorSerialization.SetReference(component, "_titleLabel", title);
+            EditorSerialization.SetReference(component, "_bodyLabel", body);
+
+            bubble.SetActive(false);
+            return component;
         }
 
         /// <summary>
@@ -298,7 +561,7 @@ namespace Donjon.Editor
         /// moins vite pendant que l'adaptation monte est ce qui fait comprendre qu'il faut
         /// changer de manière de frapper.
         /// </summary>
-        public static void BuildAlienHud(AdaptiveAlien alien, AlienBossPattern pattern)
+        public static void BuildAlienHud(AdaptiveAlien alien, AlienBossPattern pattern, string displayName)
         {
             GameObject canvas = EnsureCanvas("AlienHudCanvas");
 
@@ -320,7 +583,10 @@ namespace Donjon.Editor
             DestroyChild(frame.transform, "AdaptationTrack");
             DestroyChild(frame.transform, "AdaptationLabel");
 
-            CreateAnchoredLabel(frame.transform, "Name", "ALIEN", BodySize, new Vector2(0f, -6f), new Vector2(720f, 28f));
+            // Le nom vient de qui monte le bandeau : le même cadre sert à l'alien de sa chasse, au
+            // gardien de l'arène et au minotaure du dédale, et « ALIEN » écrit en dur les annonçait
+            // tous les trois sous le nom du premier.
+            CreateAnchoredLabel(frame.transform, "Name", displayName, BodySize, new Vector2(0f, -6f), new Vector2(720f, 28f));
 
             Image health = CreateBar(frame.transform, "HealthTrack", new Vector2(0f, -38f), new Vector2(680f, 22f), new Color(0.85f, 0.25f, 0.3f, 0.95f));
 
@@ -337,6 +603,7 @@ namespace Donjon.Editor
             AlienVitalsHud hud = EnsureComponent<AlienVitalsHud>(root);
             EditorSerialization.SetReference(hud, "_alien", alien);
             EditorSerialization.SetReference(hud, "_pattern", pattern);
+            EditorSerialization.SetReference(hud, "_frame", frame);
             EditorSerialization.SetReference(hud, "_healthFill", health);
             EditorSerialization.SetReference(hud, "_slashFill", slash);
             EditorSerialization.SetReference(hud, "_slashLabel", slashLabel);
@@ -444,9 +711,15 @@ namespace Donjon.Editor
             Stretch(travelled.GetComponent<RectTransform>());
             MakeHorizontalFill(travelledImage);
 
+            // Ce repère s'est appelé « Cart » comme la charrette du niveau, et le montage du décor,
+            // qui cherche ses objets par leur nom dans toute la scène, a fini par prendre l'un pour
+            // l'autre. Ce qu'un montage antérieur a laissé sous ce nom est donc retiré : c'est un
+            // hybride, moitié repère d'interface et moitié attelage.
+            DestroyChild(track.transform, "Cart");
+
             // Le repère est fils de la piste et ancré à sa gauche : sa position se lit alors en
             // points depuis le départ, ce qui est exactement ce que la part parcourue donne.
-            GameObject marker = CreateChild(track.transform, "Cart");
+            GameObject marker = CreateChild(track.transform, "CartMarker");
             EnsureImage(marker, new Color(1f, 0.95f, 0.8f, 1f));
 
             RectTransform markerRect = marker.GetComponent<RectTransform>();
@@ -458,12 +731,52 @@ namespace Donjon.Editor
 
             TMP_Text wave = CreateAnchoredLabel(root.transform, "Wave", string.Empty, 20, new Vector2(0f, -22f), new Vector2(1000f, 26f));
 
+            TMP_Text hold = CreateAnchoredLabel(root.transform, "Held", "CONVOI BLOQUÉ", 22, new Vector2(0f, -48f), new Vector2(1000f, 28f));
+            hold.color = new Color(0.95f, 0.55f, 0.3f, 1f);
+            hold.gameObject.SetActive(false);
+
             ConvoyHud hud = EnsureComponent<ConvoyHud>(root);
             EditorSerialization.SetReference(hud, "_level", level);
             EditorSerialization.SetReference(hud, "_track", trackRect);
             EditorSerialization.SetReference(hud, "_marker", markerRect);
             EditorSerialization.SetReference(hud, "_travelled", travelledImage);
             EditorSerialization.SetReference(hud, "_waveLabel", wave);
+            EditorSerialization.SetReference(hud, "_holdLabel", hold);
+        }
+
+        /// <summary>
+        /// Monte le compte des vagues de l'arène : la vague en cours sur son total, et ce qui reste
+        /// debout sous elle.
+        ///
+        /// En haut et au milieu, là où le regard passe déjà en cherchant ce qui entre par les
+        /// portes. Deux lignes plutôt qu'une : le total ne change jamais en cours de vague, alors
+        /// que le compte des assaillants descend à chaque coup porté, et les mêler ferait clignoter
+        /// l'un au rythme de l'autre.
+        /// </summary>
+        public static void BuildColosseumHud(ColosseumLevelController level)
+        {
+            GameObject canvas = EnsureCanvas("ColosseumHudCanvas");
+
+            GameObject root = CreateChild(canvas.transform, "ArenaWaves");
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -24f);
+            rect.sizeDelta = new Vector2(760f, 90f);
+
+            GameObject plate = CreateChild(root.transform, "Plate");
+            EnsureImage(plate, new Color(0f, 0f, 0f, 0.5f));
+            Stretch(plate.GetComponent<RectTransform>());
+
+            TMP_Text wave = CreateAnchoredLabel(plate.transform, "Wave", "VAGUE 1 / 5", 34, new Vector2(0f, -14f), new Vector2(760f, 44f));
+            TMP_Text detail = CreateAnchoredLabel(plate.transform, "Detail", string.Empty, 20, new Vector2(0f, -58f), new Vector2(760f, 28f));
+            detail.color = new Color(1f, 0.9f, 0.7f, 0.9f);
+
+            ColosseumHud hud = EnsureComponent<ColosseumHud>(root);
+            EditorSerialization.SetReference(hud, "_level", level);
+            EditorSerialization.SetReference(hud, "_waveLabel", wave);
+            EditorSerialization.SetReference(hud, "_detailLabel", detail);
         }
 
         /// <summary>
@@ -498,6 +811,82 @@ namespace Donjon.Editor
             ConvoyCartHud hud = EnsureComponent<ConvoyCartHud>(root);
             EditorSerialization.SetReference(hud, "_cart", cart);
             EditorSerialization.SetReference(hud, "_fill", fillImage);
+        }
+
+        /// <summary>
+        /// Monte, au-dessus d'un coffre, le panneau qui montre ce qui en sort.
+        ///
+        /// En espace monde et non sur l'ATH : la trouvaille appartient au coffre qui la donne, et
+        /// affichée au centre de l'écran elle ne dirait pas lequel — ce qui compte quand quatre
+        /// joueurs en ouvrent quatre à la fois.
+        /// </summary>
+        public static LootPopup BuildLootPopup(Transform chest)
+        {
+            GameObject root = CreateChild(chest, "LootPopup");
+
+            Canvas canvas = EnsureComponent<Canvas>(root);
+            canvas.renderMode = RenderMode.WorldSpace;
+
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(260f, 200f);
+            rect.localPosition = new Vector3(0f, 0.9f, 0f);
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.one * 0.01f;
+
+            CanvasGroup group = EnsureComponent<CanvasGroup>(root);
+
+            GameObject icon = CreateChild(root.transform, "Icon");
+            Image iconImage = EnsureImage(icon, Color.white);
+            iconImage.raycastTarget = false;
+
+            RectTransform iconRect = icon.GetComponent<RectTransform>();
+            iconRect.anchorMin = new Vector2(0.5f, 1f);
+            iconRect.anchorMax = new Vector2(0.5f, 1f);
+            iconRect.pivot = new Vector2(0.5f, 1f);
+            iconRect.anchoredPosition = Vector2.zero;
+            iconRect.sizeDelta = new Vector2(130f, 130f);
+
+            TMP_Text label = CreateAnchoredLabel(root.transform, "Name", string.Empty, 42, new Vector2(0f, -140f), new Vector2(260f, 56f));
+            label.raycastTarget = false;
+
+            LootPopup popup = EnsureComponent<LootPopup>(root);
+            EditorSerialization.SetReference(popup, "_icon", iconImage);
+            EditorSerialization.SetReference(popup, "_label", label);
+            EditorSerialization.SetReference(popup, "_group", group);
+
+            // Éteint : c'est l'ouverture du coffre qui l'allume, et un dédale de dix coffres ne doit
+            // pas s'annoncer par dix noms de trouvailles flottant au-dessus des murs.
+            root.SetActive(false);
+            return popup;
+        }
+
+        /// <summary>
+        /// Le cadran de la boussole, en espace monde, posé sur le support qu'on lui donne : la
+        /// distance qui reste jusqu'à l'arrivée, sous l'aiguille.
+        ///
+        /// Sur une traversée de neuf cents unités, sous une brume qui va et vient, l'aiguille dit
+        /// où aller mais pas combien il en reste — et une mer sans fin annoncée se traverse à
+        /// l'aveugle.
+        /// </summary>
+        public static TMP_Text BuildCompassLabel(Transform mount)
+        {
+            GameObject root = CreateChild(mount, "Distance");
+
+            Canvas canvas = EnsureComponent<Canvas>(root);
+            canvas.renderMode = RenderMode.WorldSpace;
+
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(200f, 60f);
+            rect.localPosition = new Vector3(0f, 0.35f, 0f);
+            rect.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            rect.localScale = Vector3.one * 0.006f;
+
+            TMP_Text label = CreateLabel(root.transform, "Value", "0 m", 40);
+            Stretch(label.rectTransform);
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = new Color(0.95f, 0.9f, 0.75f, 1f);
+
+            return label;
         }
 
         /// <summary>
@@ -729,6 +1118,13 @@ namespace Donjon.Editor
             cardsLayout.childForceExpandWidth = true;
             cardsLayout.childControlWidth = true;
 
+            // La rangée mesure ses cartes et leur donne à toutes la hauteur de la plus haute.
+            // Sans cela elle n'annonçait aucune hauteur au panneau : les cartes gardaient les cent
+            // pixels de leur rectangle de départ, leur contenu débordait par le bas sur le statut et
+            // sur le bouton de fermeture, et le panneau se refermait sur trois boîtes vides.
+            cardsLayout.childControlHeight = true;
+            cardsLayout.childForceExpandHeight = true;
+
             LevelOfferCard[] cards =
             {
                 BuildOfferCard(cardsRoot.transform, Difficulty.Facile),
@@ -754,6 +1150,26 @@ namespace Donjon.Editor
         /// L'invite affichée au contact d'un point d'intérêt. Masquée au montage : c'est le point
         /// d'intérêt qui l'affiche quand le joueur entre dans sa zone, et la retire quand il s'éloigne.
         /// </summary>
+        /// <summary>
+        /// Une invite d'approche pour un poste de niveau — la barre, le canon.
+        ///
+        /// Ces deux postes n'en avaient aucune : rien ne disait qu'ils existaient, et il fallait
+        /// presser la touche d'interaction au bon endroit pour découvrir qu'il s'y trouvait
+        /// quelque chose. Le hub annonce ses trois points d'intérêt depuis toujours ; il n'y avait
+        /// pas de raison qu'un navire soit plus avare.
+        ///
+        /// L'ordre des invites sur l'écran est celui de leur montage : la seconde est posée plus
+        /// haut que la première, sans quoi deux postes atteints ensemble s'écriraient l'un sur
+        /// l'autre.
+        /// </summary>
+        public static GameObject BuildStationPrompt(string name, string text, float height)
+        {
+            GameObject canvas = EnsureCanvas("StationPromptCanvas");
+            GameObject prompt = BuildPrompt(canvas.transform, name, text);
+            prompt.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, height);
+            return prompt;
+        }
+
         private static GameObject BuildPrompt(Transform parent, string name, string text)
         {
             GameObject prompt = EnsurePanel(parent, name, new Vector2(420f, 56f));
@@ -1022,6 +1438,14 @@ namespace Donjon.Editor
             label.text = text;
             label.fontSize = size;
             label.alignment = TextAlignmentOptions.Center;
+
+            // Le retour à la ligne est posé ici, et non laissé au réglage par défaut de TMP : une
+            // étiquette montée par script ne le reçoit jamais. TMP ne charge ses réglages par défaut
+            // qu'à l'éveil d'un texte dont la taille de police vaut encore -99 ; la fixer au montage
+            // consomme ce témoin, et le champ garde alors sa valeur de déclaration, qui est NoWrap.
+            // Une phrase de plusieurs lignes s'affichait ainsi sur une seule, débordant sa carte des
+            // deux côtés et recouvrant celles d'à côté.
+            label.textWrappingMode = TextWrappingModes.Normal;
 
             // Le débordement est laissé tel quel ici, et coupé sur les seules cellules de tableau,
             // par AsCell. La coupure de TMP est tout ou rien : un texte qui ne tient pas dans la

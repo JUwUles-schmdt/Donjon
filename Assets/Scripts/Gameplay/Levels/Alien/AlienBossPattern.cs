@@ -37,7 +37,8 @@ namespace Donjon.Gameplay.Levels.Alien
             AnnonceRuee,
             Recul,
             Suspens,
-            Ruee
+            Ruee,
+            AnnonceCoupBas
         }
 
         [Header("Déplacement")]
@@ -49,7 +50,19 @@ namespace Donjon.Gameplay.Levels.Alien
         [SerializeField] private float _meleeRange = 4f;
         [SerializeField] private float _secondsBetweenMelee = 3f;
 
+        [Header("Coup au sol")]
+        [Tooltip("Enchaîne un coup au sol quand la frappe est passée dans le vide.")]
+        [SerializeField] private bool _slamOnMiss;
+
+        [SerializeField] private float _slamTelegraphSeconds = 0.5f;
+        [SerializeField] private float _slamDamage = 20f;
+        [SerializeField] private float _slamRadius = 6.5f;
+        [SerializeField] private float _slamKnockback = 12f;
+
         [Header("Bond")]
+        [Tooltip("Décocher pour un boss qui ne saute pas : il n'aura que sa frappe et sa ruée.")]
+        [SerializeField] private bool _canLeap = true;
+
         [SerializeField] private float _leapTelegraphSeconds = 1.1f;
 
         [Tooltip("Temps de la montée, pendant lequel il n'a encore choisi personne.")]
@@ -117,6 +130,7 @@ namespace Donjon.Gameplay.Levels.Alien
                 {
                     case Action.AnnonceFrappe:
                     case Action.AnnonceBond:
+                    case Action.AnnonceCoupBas:
                     case Action.AnnonceRuee:
                     case Action.Recul:
                     case Action.Suspens:
@@ -205,6 +219,14 @@ namespace Donjon.Gameplay.Levels.Alien
 
                     break;
 
+                case Action.AnnonceCoupBas:
+                    if (Annonce())
+                    {
+                        FrapperLeSol();
+                    }
+
+                    break;
+
                 case Action.Bond:
                     Bondir();
                     break;
@@ -264,7 +286,7 @@ namespace Donjon.Gameplay.Levels.Alien
                 return;
             }
 
-            if (Time.time >= _nextLeapTime)
+            if (_canLeap && Time.time >= _nextLeapTime)
             {
                 _leapFrom = transform.position;
                 _leapTo = cible.transform.position;
@@ -299,6 +321,26 @@ namespace Donjon.Gameplay.Levels.Alien
             PlayerHealth touche = FindPlayerWithin(_meleeRange);
             touche?.TakeDamage(new DamageInfo(_meleeDamage, gameObject, false));
 
+            // Le coup passé dans le vide se rattrape par un coup au sol. S'écarter d'une frappe
+            // annoncée rendait l'esquive gratuite : on reculait d'un pas au dernier moment, et il
+            // ne restait qu'à revenir taper. La riposte fait payer le pas de recul lui-même, et
+            // déplace la question — non plus « quand s'écarter », mais « jusqu'où ».
+            if (touche == null && _slamOnMiss)
+            {
+                Begin(Action.AnnonceCoupBas, _slamTelegraphSeconds);
+                return;
+            }
+
+            Begin(Action.Traque, 0f);
+        }
+
+        /// <summary>
+        /// Le coup au sol : une onde qui part de ses pieds et balaie ce qui l'entoure. Plus large
+        /// que sa frappe et bien plus lente à venir — c'est le prix de sa portée.
+        /// </summary>
+        private void FrapperLeSol()
+        {
+            Ecraser(_slamDamage, _slamRadius, _slamKnockback);
             Begin(Action.Traque, 0f);
         }
 
@@ -354,17 +396,20 @@ namespace Donjon.Gameplay.Levels.Alien
                 return;
             }
 
-            Ecraser();
+            Ecraser(_leapDamage, _leapImpactRadius, _leapKnockback);
             _nextLeapTime = Time.time + _secondsBetweenLeaps;
             Begin(Action.Traque, 0f);
         }
 
         /// <summary>
-        /// L'impact : une onde qui part de son point de chute, frappe et repousse tout ce qu'elle
-        /// rencontre. La projection compte autant que les dégâts — elle défait le rassemblement de
-        /// l'équipe autour du boss, qui est précisément la position d'où elle le frappait.
+        /// L'impact : une onde qui part de ses pieds, frappe et repousse tout ce qu'elle rencontre.
+        /// La projection compte autant que les dégâts — elle défait le rassemblement de l'équipe
+        /// autour du boss, qui est précisément la position d'où elle le frappait.
+        ///
+        /// Les chiffres sont reçus plutôt que lus sur place : la même onde sert à la chute du bond
+        /// et au coup au sol, qui ne portent ni aussi loin ni aussi fort.
         /// </summary>
-        private void Ecraser()
+        private void Ecraser(float damage, float radius, float knockback)
         {
             _shockwave?.Play();
 
@@ -378,15 +423,15 @@ namespace Donjon.Gameplay.Levels.Alien
                 Vector3 delta = player.transform.position - transform.position;
                 delta.y = 0f;
 
-                if (delta.magnitude > _leapImpactRadius)
+                if (delta.magnitude > radius)
                 {
                     continue;
                 }
 
-                player.TakeDamage(new DamageInfo(_leapDamage, gameObject, false));
+                player.TakeDamage(new DamageInfo(damage, gameObject, false));
 
                 Vector3 push = delta.sqrMagnitude <= 0.0001f ? transform.forward : delta.normalized;
-                player.GetComponent<PlayerMovement>()?.ApplyKnockback(push * _leapKnockback);
+                player.GetComponent<PlayerMovement>()?.ApplyKnockback(push * knockback);
             }
         }
 

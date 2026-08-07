@@ -14,5 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Levels.LevelDefinition
   _id: echecs
   _displayName: "Salles d'\xE9checs"
+  _description: "Six salles mur\xE9es, une garde par salle, chacune plus retorse
+    que la pr\xE9c\xE9dente."
   _difficulty: 2
   _sceneName: Chess

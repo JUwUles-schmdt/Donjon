@@ -1,5 +1,7 @@
 using Donjon.Core.Economy;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
+using Fusion;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Player
@@ -15,6 +17,12 @@ namespace Donjon.Gameplay.Player
     /// Chaque arme a son geste, et ce geste dit ce qu'elle est avant même que les chiffres ne le
     /// disent : l'épée taille en diagonale, la rapière se fend droit devant, la massue s'élève puis
     /// s'abat. On reconnaît ce qu'on porte sans lire l'armurerie.
+    ///
+    /// En partie, le geste se voit aussi chez les autres. Ce n'est pas la position de l'arme qui
+    /// voyage mais son annonce, par <see cref="AvatarGestureRelay"/> : au moment où un coup
+    /// s'engage, un message de neuf octets part, et chaque machine rejoue le geste entier chez elle
+    /// depuis le même code. Un coup vu de loin a donc sa vraie forme, sa traînée et sa durée, pour
+    /// le prix d'un message par coup au lieu d'un flux continu.
     /// </summary>
     public class WeaponAnimator : MonoBehaviour
     {
@@ -45,6 +53,20 @@ namespace Donjon.Gameplay.Player
         private PlayerWeapon _weapon;
         private PlayerSpell _spell;
         private WeaponModel[] _models;
+
+        /// <summary>L'objet réseau de l'avatar, ou null pour un avatar posé par le montage.</summary>
+        private NetworkObject _object;
+
+        /// <summary>
+        /// L'arme d'un coéquipier, apprise de ses gestes.
+        ///
+        /// Sans elle, l'arme montrée serait celle du joueur assis devant cet écran : chaque avatar
+        /// tire son type d'arme de la session locale, qui ne connaît que son propriétaire. Un
+        /// coéquipier à la massue balayait donc de l'épée, sur tous les écrans sauf le sien.
+        /// </summary>
+        private WeaponType _remoteWeapon;
+
+        private bool _hasRemoteWeapon;
 
         private Vector3 _restPosition;
         private Quaternion _restRotation;
@@ -81,6 +103,7 @@ namespace Donjon.Gameplay.Player
         {
             _weapon = GetComponentInParent<PlayerWeapon>();
             _spell = GetComponentInParent<PlayerSpell>();
+            _object = GetComponentInParent<NetworkObject>();
             _models = GetComponentsInChildren<WeaponModel>(true);
 
             _restPosition = transform.localPosition;
@@ -105,6 +128,11 @@ namespace Donjon.Gameplay.Player
                 _spell.SpellStarted += OnSpellStarted;
                 _spell.SpellEnded += OnSpellEnded;
             }
+
+            // Tous les avatars écoutent le relais, y compris le sien : chacun ne retient que ce qui
+            // porte son identifiant. Tenir la liste à l'envers — un annuaire des avatars chez le
+            // relais — demanderait de l'entretenir à chaque naissance, mort et changement de scène.
+            AvatarGestureRelay.Received += OnGestureReceived;
         }
 
         private void OnDisable()
@@ -119,6 +147,8 @@ namespace Donjon.Gameplay.Player
                 _spell.SpellStarted -= OnSpellStarted;
                 _spell.SpellEnded -= OnSpellEnded;
             }
+
+            AvatarGestureRelay.Received -= OnGestureReceived;
         }
 
         /// <summary>
@@ -135,12 +165,14 @@ namespace Donjon.Gameplay.Player
 
         private void RefreshShownWeapon()
         {
-            if (_weapon == null || _models == null)
+            if (_models == null || (_weapon == null && !_hasRemoteWeapon))
             {
                 return;
             }
 
-            WeaponType equipped = _weapon.EquippedWeapon;
+            // Ce qu'un coéquipier a annoncé l'emporte sur ce que la session locale croit : elle ne
+            // connaît que l'arme du joueur d'ici, et la donnerait à tout le monde.
+            WeaponType equipped = _hasRemoteWeapon ? _remoteWeapon : _weapon.EquippedWeapon;
 
             if (_hasShownWeapon && _shownWeapon == equipped)
             {
@@ -166,17 +198,47 @@ namespace Donjon.Gameplay.Player
                 return;
             }
 
-            _swing = SwingFor(definition.WeaponType);
-            _hasSwept = false;
-
             // Le geste ne dépasse jamais la cadence de l'arme : une rapière qui pique deux fois par
             // seconde entamerait sinon son coup suivant avant d'avoir fini le précédent, et ne
             // reviendrait jamais à sa position de départ.
             float interval = definition.SecondsBetweenAttacks;
-            Begin(Motion.Frappe, interval > 0f ? Mathf.Min(_swing.Seconds, interval) : _swing.Seconds);
+            float natural = SwingFor(definition.WeaponType).Seconds;
+            float seconds = interval > 0f ? Mathf.Min(natural, interval) : natural;
+
+            BeginStrike(definition.WeaponType, seconds);
+
+            // La durée part avec le message plutôt que d'être recalculée à l'arrivée : elle dépend
+            // de la cadence au palier atteint, que les autres machines ne connaissent pas.
+            Announce(new AvatarGesture(AvatarGestureKind.Frappe, definition.WeaponType, WeaponSpell.Aucun, seconds, AimPitch));
         }
 
         private void OnSpellStarted(WeaponSpell spell, float seconds)
+        {
+            BeginSpell(spell, seconds);
+            Announce(new AvatarGesture(AvatarGestureKind.TourCommence, EquippedWeapon, spell, seconds, AimPitch));
+        }
+
+        private void OnSpellEnded(WeaponSpell spell)
+        {
+            EndSpell(spell);
+
+            // Seule la fin de la garde s'annonce, parce qu'elle seule change quelque chose : les
+            // autres gestes s'éteignent d'eux-mêmes, à la même seconde sur toutes les machines.
+            if (spell == WeaponSpell.Parade)
+            {
+                Announce(new AvatarGesture(AvatarGestureKind.TourFini, EquippedWeapon, spell, 0f, AimPitch));
+            }
+        }
+
+        /// <summary>Engage un coup : la même chose, qu'il vienne de la souris d'ici ou du réseau.</summary>
+        private void BeginStrike(WeaponType weaponType, float seconds)
+        {
+            _swing = SwingFor(weaponType);
+            _hasSwept = false;
+            Begin(Motion.Frappe, seconds);
+        }
+
+        private void BeginSpell(WeaponSpell spell, float seconds)
         {
             switch (spell)
             {
@@ -200,13 +262,85 @@ namespace Donjon.Gameplay.Player
             }
         }
 
-        private void OnSpellEnded(WeaponSpell spell)
+        private void EndSpell(WeaponSpell spell)
         {
             // Seule la garde est tenue : les autres gestes se terminent d'eux-mêmes, et les couper
             // ici les arrêterait au milieu de leur trajectoire.
             if (spell == WeaponSpell.Parade)
             {
                 Begin(Motion.Retour, ReturnSeconds);
+            }
+        }
+
+        /// <summary>
+        /// Le geste d'un coéquipier vient d'arriver. Chaque avatar présent est prévenu : celui-ci
+        /// ne retient que ce qui porte son identifiant, et jamais le sien — il l'a déjà joué au
+        /// moment où le joueur l'a demandé, sans attendre le tour du réseau.
+        /// </summary>
+        private void OnGestureReceived(int playerId, AvatarGesture gesture)
+        {
+            if (!AvatarGestureRelay.IsGestureOf(_object, playerId))
+            {
+                return;
+            }
+
+            // Le souffle passe par le même canal sans être un geste d'arme : le rejouer est
+            // l'affaire de PlayerPowerUps, et il ne dit rien de l'arme portée ni du regard.
+            if (gesture.Kind == AvatarGestureKind.Souffle)
+            {
+                return;
+            }
+
+            // Le regard du coéquipier au moment du geste. Son pivot de caméra est éteint sur cette
+            // machine, mais son orientation reste lisible, et c'est elle qu'Apply incline : sans
+            // cela, un coup porté à un rat au sol balaierait l'air à hauteur d'épaule.
+            if (_aimPivot != null)
+            {
+                _aimPivot.localRotation = Quaternion.Euler(gesture.Pitch, 0f, 0f);
+            }
+
+            _remoteWeapon = gesture.Weapon;
+            _hasRemoteWeapon = true;
+
+            switch (gesture.Kind)
+            {
+                case AvatarGestureKind.Frappe:
+                    BeginStrike(gesture.Weapon, gesture.Seconds);
+                    break;
+
+                case AvatarGestureKind.TourCommence:
+                    BeginSpell(gesture.Spell, gesture.Seconds);
+                    break;
+
+                case AvatarGestureKind.TourFini:
+                    EndSpell(gesture.Spell);
+                    break;
+            }
+        }
+
+        private void Announce(AvatarGesture gesture)
+        {
+            AvatarGestureRelay.Announce(_object, gesture);
+        }
+
+        /// <summary>Le type d'arme porté ici, à défaut de quoi l'épée.</summary>
+        private WeaponType EquippedWeapon => _weapon != null ? _weapon.EquippedWeapon : WeaponType.Epee;
+
+        /// <summary>
+        /// L'inclinaison du regard, ramenée entre -180 et 180 : les angles d'Euler d'Unity montent
+        /// jusqu'à 360, et un regard vers le haut y vaut 350 plutôt que -10.
+        /// </summary>
+        private float AimPitch
+        {
+            get
+            {
+                if (_aimPivot == null)
+                {
+                    return 0f;
+                }
+
+                float angle = _aimPivot.localEulerAngles.x;
+                return angle > 180f ? angle - 360f : angle;
             }
         }
 

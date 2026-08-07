@@ -22,6 +22,10 @@ namespace Donjon.UI
     {
         [SerializeField] private AdaptiveAlien _alien;
         [SerializeField] private AlienBossPattern _pattern;
+
+        [Tooltip("Le cadre entier, éteint tant qu'il n'y a pas d'alien à regarder.")]
+        [SerializeField] private GameObject _frame;
+
         [SerializeField] private Image _healthFill;
         [SerializeField] private TMP_Text _actionLabel;
 
@@ -41,13 +45,22 @@ namespace Donjon.UI
 
         private void Update()
         {
-            // L'alien vaincu se désactive : garder sa dernière barre affichée laisserait croire
-            // qu'il reste quelque chose à frapper.
+            // Tout le cadre s'éteint, et non la seule barre de vie. Deux niveaux gardent leur boss
+            // hors jeu pendant l'essentiel de la partie — le gardien du colisée derrière ses cinq
+            // vagues, le minotaure derrière son dédale — et il ne restait alors du bandeau que ses
+            // trois adaptations à zéro, affichées en haut de l'écran d'un niveau où il n'y avait
+            // rien à combattre. Un alien vaincu se désactive de la même façon : garder son bandeau
+            // laisserait croire qu'il reste quelque chose à frapper.
             bool visible = _alien != null && _alien.isActiveAndEnabled && _alien.IsAlive;
 
-            if (_healthFill != null)
+            if (_frame != null)
             {
-                _healthFill.transform.parent.gameObject.SetActive(visible);
+                _frame.SetActive(visible);
+            }
+
+            if (_actionLabel != null)
+            {
+                _actionLabel.gameObject.SetActive(visible);
             }
 
             if (!visible)
@@ -111,6 +124,8 @@ namespace Donjon.UI
             {
                 case AlienBossPattern.Action.AnnonceFrappe:
                     return "IL ARME SON COUP";
+                case AlienBossPattern.Action.AnnonceCoupBas:
+                    return "IL FRAPPE LE SOL — écartez-vous";
                 case AlienBossPattern.Action.AnnonceBond:
                     return "IL PREND SON ÉLAN — dispersez-vous";
                 case AlienBossPattern.Action.Bond:
