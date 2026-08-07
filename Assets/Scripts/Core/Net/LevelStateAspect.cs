@@ -46,6 +46,39 @@ namespace Donjon.Core.Net
         ProgressionRoute = 3,
 
         /// <summary>Ce qui reste de la structure de la charrette.</summary>
-        PvCharrette = 4
+        PvCharrette = 4,
+
+        /// <summary>
+        /// La salle d'échecs qui vient de s'ouvrir, par son rang.
+        ///
+        /// Indéductible chez un client pour la même raison que le numéro de vague : c'est la salle
+        /// qui recense ce qui vit chez elle, et ce recensement est tenu par celui qui simule les
+        /// pièces. Un client verrait bien tomber la dernière garde, mais rien ne lui dirait qu'il
+        /// n'en reste aucune — les doubles nés en cours de route ne sont comptés que chez l'hôte.
+        /// </summary>
+        SalleOuverte = 5,
+
+        /// <summary>
+        /// Ce à quoi l'alien s'est endurci, et ce qui lui reste à encaisser.
+        ///
+        /// Les deux voyagent ensemble parce qu'un seul coup les change tous les deux : c'est en
+        /// retranchant qu'il apprend. Les séparer ferait deux messages là où il se passe une seule
+        /// chose, et laisserait une image où la vie a baissé sans que l'adaptation ait bougé.
+        ///
+        /// Rien de tout cela ne se déduit d'une pose : deux joueurs qui frappent la même créature
+        /// sans se le dire la voient chacun s'endurcir de son côté, et aucun des deux ne sait
+        /// combien de coups l'autre a portés.
+        /// </summary>
+        ResistanceAlien = 6,
+
+        /// <summary>
+        /// Le temps du niveau de l'alien : le combat, la chasse, le retour au combat.
+        ///
+        /// C'est ce qui déclenche le creusement du dédale, dont la graine a été tirée au départ.
+        /// La bascule tient à une part de vie franchie, que l'hôte seul constate au bon instant :
+        /// annoncer le passage plutôt que de laisser chacun le déduire évite deux dédales creusés à
+        /// deux moments, donc deux points de la suite de hasard.
+        /// </summary>
+        PhaseDuPatron = 7
     }
 }

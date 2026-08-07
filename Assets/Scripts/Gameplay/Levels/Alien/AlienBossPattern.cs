@@ -1,4 +1,5 @@
 using Donjon.Core.Combat;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Player;
 using UnityEngine;
@@ -21,6 +22,12 @@ namespace Donjon.Gameplay.Levels.Alien
     /// L'ouverture qu'il laissait autrefois désignait le moment de frapper ; ce moment se trouve
     /// désormais dans le délai de réemploi de ses capacités, qu'on apprend en le combattant plutôt
     /// qu'en lisant qu'il est à découvert.
+    ///
+    /// Une seule machine mène ce combat. Chacune de ces trois capacités choisit sa cible et son
+    /// point d'impact au joueur le plus proche : deux machines ne désignent pas le même, et le bond
+    /// tomberait chez l'une là où la ruée part chez l'autre. Ce n'est pas rattrapable après coup,
+    /// d'où la règle — l'hôte joue, sa pose voyage par la réplication de sa transformation, et ce
+    /// qu'il arme part par le canal pour que les deux joueurs voient venir le même coup.
     /// </summary>
     [RequireComponent(typeof(AdaptiveAlien))]
     public class AlienBossPattern : MonoBehaviour
@@ -99,7 +106,11 @@ namespace Donjon.Gameplay.Levels.Alien
 
         private AdaptiveAlien _alien;
         private EnemyTelegraph _telegraph;
+        private NetworkedEnemy _enemy;
         private bool _isHiding;
+
+        /// <summary>Ce qu'on a annoncé de son geste, pour ne reparler qu'à ses changements.</summary>
+        private Action _announcedAction = Action.Traque;
 
         private Action _action = Action.Traque;
         private float _actionEndsAt;
@@ -176,11 +187,22 @@ namespace Donjon.Gameplay.Levels.Alien
         {
             _alien = GetComponent<AdaptiveAlien>();
             _telegraph = GetComponent<EnemyTelegraph>();
+            _enemy = GetComponent<NetworkedEnemy>();
 
             // Les capacités sont armées avec un délai : sans lui, la première ruée partirait
             // avant que l'équipe ait eu le temps d'entrer dans la salle.
             _nextLeapTime = Time.time + _secondsBetweenLeaps;
             _nextRushTime = Time.time + _secondsBetweenRushes;
+        }
+
+        private void OnEnable()
+        {
+            NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
         }
 
         private void Update()
@@ -194,6 +216,15 @@ namespace Donjon.Gameplay.Levels.Alien
             if (_isHiding)
             {
                 _telegraph?.SetStance(EnemyStance.Veille);
+                return;
+            }
+
+            // Chez qui ne le simule pas, il n'y a rien à mener : sa course arrive par la
+            // réplication de sa transformation, et ce qu'il arme par le canal. Il ne reste qu'à
+            // porter cette posture à l'écran — c'est elle qui donne à voir le coup qui vient.
+            if (!NetworkedEnemy.Simulates(_enemy))
+            {
+                _telegraph?.SetStance(Stance);
                 return;
             }
 
@@ -261,6 +292,64 @@ namespace Donjon.Gameplay.Levels.Alien
             // autrefois cinq teintes posées au fil des méthodes, et une capacité ajoutée oubliait
             // toujours la sienne — l'alien restait alors de sa couleur de repos en plein coup.
             _telegraph?.SetStance(Stance);
+            AnnounceActionIfChanged();
+        }
+
+        /// <summary>
+        /// Fait savoir ce qu'il arme, et seulement quand cela change. Sa course se lit déjà dans sa
+        /// pose ; ce qui ne s'en lit pas, c'est le temps mort de l'annonce, et c'est justement lui
+        /// que tout ce boss demande de voir venir. Une équipe dont la moitié ne verrait pas la ruée
+        /// se préparer se disperserait à moitié.
+        /// </summary>
+        private void AnnounceActionIfChanged()
+        {
+            if (_action == _announcedAction || _enemy == null)
+            {
+                return;
+            }
+
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            {
+                return;
+            }
+
+            _announcedAction = _action;
+            writer.WriteByte((byte)_action);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        private void OnStateReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if (reader.ReadByte() != NetworkedEnemy.AspectPosture)
+            {
+                return;
+            }
+
+            byte action = reader.ReadByte();
+
+            if (!reader.IsIntact)
+            {
+                return;
+            }
+
+            Action previous = _action;
+            _action = (Action)action;
+
+            // L'onde de choc est jouée à la sortie du piqué ou du coup au sol, là où celui qui mène
+            // le combat la joue au moment de l'impact. Elle ne voyage pas d'elle-même — rien
+            // n'emporte un effet visuel — et sans cette ligne, la moitié de l'équipe verrait un
+            // boss qui atterrit sans que rien ne parte de ses pieds.
+            if (previous != _action && (previous == Action.Piquee || previous == Action.AnnonceCoupBas))
+            {
+                _shockwave?.Play();
+            }
         }
 
         /// <summary>

@@ -11,6 +11,11 @@ namespace Donjon.UI
     /// Un seul composant pour les deux : ce qui distingue la barre du roi de celle d'un pion est
     /// son montage — un canevas d'écran d'un côté, un canevas suspendu à la pièce de l'autre — et
     /// non ce qu'elle affiche. En écrire deux les aurait fait diverger au premier réglage.
+    ///
+    /// Il lit la pièce et rien d'autre, et c'est ce qui lui permet d'être resté tel quel quand le
+    /// jeu est passé à plusieurs : la vie et l'annonce qu'il montre ne sont plus calculées ici en
+    /// partie, elles arrivent de l'hôte et se posent dans la pièce elle-même. Un affichage qui
+    /// aurait su distinguer les deux cas aurait eu deux façons de mentir au lieu d'une.
     /// </summary>
     public class ChessPieceHud : MonoBehaviour
     {

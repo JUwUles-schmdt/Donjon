@@ -1,5 +1,6 @@
 using Donjon.Core.Flow;
 using Donjon.Core.Levels;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Player;
 using UnityEngine;
 
@@ -23,6 +24,13 @@ namespace Donjon.Gameplay.Levels.Alien
     ///
     /// Les points de vie ne sont pas rendus entre les temps : c'est un seul combat en trois lieux,
     /// et non trois combats à la suite.
+    ///
+    /// À plusieurs, le passage d'un temps à l'autre est annoncé et le dédale est reproduit. Les
+    /// deux vont ensemble : sa graine est tirée au démarrage du niveau, sur chaque machine et au
+    /// même point de la suite, mais on ne creuse qu'à la bascule — et cette bascule tient à une
+    /// part de vie franchie, que seul celui qui retranche constate au bon instant. Laisser chacun
+    /// la deviner donnerait deux fuites à deux moments ; annoncer le passage donne le même dédale
+    /// creusé au même signal, sans qu'aucun mur n'ait à voyager.
     /// </summary>
     public class AlienLevelController : LevelController
     {
@@ -52,8 +60,38 @@ namespace Donjon.Gameplay.Levels.Alien
 
         private Phase _phase = Phase.Combat;
 
+        /// <summary>
+        /// La graine du dédale, tirée au démarrage et gardée jusqu'à la fuite.
+        ///
+        /// Tirée là et non au moment de creuser, et c'est tout ce qui la rend commune : le
+        /// creusement a lieu sur une bascule que le client ne pilote pas, et deux machines ne
+        /// seraient pas au même point de la suite du niveau quand elle survient. Au démarrage,
+        /// elles y sont.
+        /// </summary>
+        private int _mazeSeed;
+
+        /// <summary>
+        /// Le dernier temps annoncé. Gardé parce que l'annonce peut précéder le démarrage du niveau
+        /// chez celui qui la reçoit — le canal écoute dès le chargement de la scène — et que le
+        /// démarrage remet le temps à zéro. Sans cette mémoire, une fuite annoncée trop tôt serait
+        /// oubliée, et le client attendrait dans une salle vide.
+        /// </summary>
+        private Phase _announcedPhase = Phase.Combat;
+
         /// <summary>Le temps du niveau en cours. L'ATH s'en sert pour l'annoncer.</summary>
         public Phase CurrentPhase => _phase;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            NetMessageRelay.Listen(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            NetMessageRelay.Forget(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+        }
 
         protected override void OnLevelStarted()
         {
@@ -66,11 +104,18 @@ namespace Donjon.Gameplay.Levels.Alien
 
             _phase = Phase.Combat;
 
+            SessionRandom.BeginLevel(Definition != null ? Definition.Id : gameObject.scene.name);
+            _mazeSeed = SessionRandom.Level.Next(int.MaxValue);
+
             // Ses points de vie suivent l'effectif, et se fixent ici : le contrat commun ne démarre
             // le niveau qu'une fois toute l'équipe arrivée, c'est donc le seul moment où l'on sait
             // combien de lames l'attendent.
             _alien.ApplyTeamScaling();
             _alien.Defeated += OnAlienDefeated;
+
+            // Le temps annoncé avant le démarrage est rejoué maintenant : la graine du dédale
+            // vient d'être tirée, et c'est elle qui manquait au creusement.
+            EnterPhase(_announcedPhase);
         }
 
         protected override void OnLevelFinished(LevelOutcome outcome)
@@ -87,7 +132,10 @@ namespace Donjon.Gameplay.Levels.Alien
 
         private void Update()
         {
-            if (!IsRunning || _alien == null)
+            // L'enchaînement des temps appartient à l'hôte. Un client qui le déciderait aussi
+            // creuserait son dédale à un autre instant que lui — et le dédale change de sens selon
+            // le côté du seuil où l'équipe se trouve quand il paraît.
+            if (!IsRunning || _alien == null || !NetworkAuthority.IsHost)
             {
                 return;
             }
@@ -97,7 +145,7 @@ namespace Donjon.Gameplay.Levels.Alien
                 case Phase.Combat:
                     if (_alien.Health.Ratio <= _huntStartsAtRatio)
                     {
-                        BeginHunt();
+                        EnterPhase(Phase.Chasse);
                     }
 
                     break;
@@ -105,11 +153,79 @@ namespace Donjon.Gameplay.Levels.Alien
                 case Phase.Chasse:
                     if (AnyPlayerAtExit())
                     {
-                        BeginFinal();
+                        EnterPhase(Phase.Final);
                     }
 
                     break;
             }
+        }
+
+        /// <summary>
+        /// Passe au temps suivant et l'annonce. Le passage est joué de la même façon partout :
+        /// celui qui le décide et ceux qui l'apprennent traversent le même code, si bien qu'il n'y
+        /// a qu'une version de ce qui arrive quand l'alien s'échappe.
+        /// </summary>
+        private void EnterPhase(Phase phase)
+        {
+            if (phase == _phase)
+            {
+                return;
+            }
+
+            switch (phase)
+            {
+                case Phase.Chasse:
+                    BeginHunt();
+                    break;
+
+                case Phase.Final:
+                    BeginFinal();
+                    break;
+
+                default:
+                    _phase = phase;
+                    break;
+            }
+
+            // Seul l'hôte annonce. Un client qui reprendrait la parole ici ne serait pas répété —
+            // le canal ne répète que les gestes — mais il enverrait à chaque passage un message que
+            // personne n'attend, et qui compterait comme une demande.
+            if (!NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)LevelStateAspect.PhaseDuPatron);
+            writer.WriteByte((byte)_phase);
+            NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
+        }
+
+        private void OnLevelStateReceived(NetMessage message)
+        {
+            // L'hôte vient d'appliquer le passage en le décidant : le rejouer creuserait un second
+            // dédale par-dessus le premier.
+            if (NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if ((LevelStateAspect)reader.ReadByte() != LevelStateAspect.PhaseDuPatron)
+            {
+                return;
+            }
+
+            byte phase = reader.ReadByte();
+
+            if (!reader.IsIntact)
+            {
+                return;
+            }
+
+            _announcedPhase = (Phase)phase;
+            EnterPhase(_announcedPhase);
         }
 
         /// <summary>
@@ -136,7 +252,7 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             _phase = Phase.Chasse;
-            _maze.Generate(Random.Range(int.MinValue, int.MaxValue));
+            _maze.Generate(_mazeSeed);
 
             // Il se terre au fond du dédale, sans rien tenter. Ce n'est pas lui que cette phase
             // oppose à l'équipe, c'est le plan : le croiser dans un couloir ne doit rien coûter.

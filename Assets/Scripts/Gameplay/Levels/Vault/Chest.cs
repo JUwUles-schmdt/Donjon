@@ -16,6 +16,20 @@ namespace Donjon.Gameplay.Levels.Vault
     /// Il ne se referme jamais et ne se repartage pas : vidé, il disparaît de la salle. Ce qui a
     /// été pris est pris — c'est ce qui fait qu'explorer plus loin vaut mieux que revenir sur ses
     /// pas — et il ne disparaît que pour celui qui l'a ouvert, chacun faisant sa propre récolte.
+    ///
+    /// <b>Ce composant est délibérément à contre-courant de tout le reste du jeu en ligne, et il
+    /// doit le rester.</b> Partout ailleurs, l'hôte décide seul et les autres machines suivent :
+    /// c'est ce qui met deux joueurs dans le même monde. Ici, non — le tirage de la trouvaille est
+    /// fait par la machine de celui qui ouvre, avec le hasard du moteur et non la suite de la
+    /// partie, et l'ouverture ne s'annonce à personne. Deux coéquipiers qui passent par le même
+    /// couloir y trouvent chacun leur coffre et ne se volent rien.
+    ///
+    /// C'est une <b>règle de jeu arrêtée par Jules le 2026-08-06</b>, et non un raccordement qu'on
+    /// aurait oublié de faire. La raison est que le dédale se jouerait autrement à courir plus vite
+    /// que les siens plutôt qu'à s'y orienter, et que le premier à s'égarer perdrait deux fois.
+    /// Le tracé du dédale et l'emplacement des coffres, eux, sont bien communs : c'est <i>où</i>
+    /// l'on cherche qui se partage, jamais <i>ce</i> qu'on y trouve. Rendre cette ouverture
+    /// commune, par réflexe d'uniformité, casserait le niveau.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class Chest : MonoBehaviour
@@ -108,6 +122,10 @@ namespace Donjon.Gameplay.Levels.Vault
             _isOpened = true;
             ShowPrompt(false);
 
+            // Le hasard du moteur, et non la suite de la partie : ce tirage n'a pas à être le même
+            // chez les deux joueurs, et l'y faire puiser décalerait au contraire la suite commune
+            // d'un coffre ouvert — un dédale où l'on ouvre le même nombre de coffres au même moment
+            // n'existe pas. Voir l'exception écrite en tête de ce fichier.
             PowerUpKind found = (PowerUpKind)UnityEngine.Random.Range(0, Enum.GetValues(typeof(PowerUpKind)).Length);
             _playerInRange.Collect(found);
             ShowLoot(found);

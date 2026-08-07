@@ -1,4 +1,5 @@
 using Donjon.Core.Combat;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Player;
 using UnityEngine;
@@ -22,6 +23,13 @@ namespace Donjon.Gameplay.Levels.Vault
     /// carrefour fait du surplace, et l'équipe qui la fuit la retrouve derrière elle sans savoir
     /// pourquoi ; celle-ci s'enfonce, ce qui la rend prévisible sur le moment et imprévisible à
     /// l'échelle du niveau.
+    ///
+    /// Sa ronde n'a lieu que chez l'hôte, et c'est ici que cela compte plus qu'ailleurs : son
+    /// couloir se choisit à la note la plus haute d'un tirage, si bien que deux machines qui
+    /// décideraient chacune de leur côté le feraient tourner à gauche chez l'une et à droite chez
+    /// l'autre dès le premier carrefour — sans rattrapage possible, un dédale n'ayant qu'un chemin
+    /// entre deux points. Ailleurs, sa pose arrive par la réplication de sa transformation, et une
+    /// équipe qui le fuit fuit bien la même masse au même tournant.
     /// </summary>
     [RequireComponent(typeof(EnemyHealth))]
     public class MazeStalker : MonoBehaviour
@@ -68,6 +76,10 @@ namespace Donjon.Gameplay.Levels.Vault
 
         private EnemyHealth _health;
         private EnemyTelegraph _telegraph;
+        private NetworkedEnemy _enemy;
+
+        /// <summary>Ce qu'on a annoncé de sa posture, pour ne reparler qu'à ses changements.</summary>
+        private Action _announcedAction = Action.Ronde;
 
         private Action _action = Action.Ronde;
         private Vector3 _heading = Vector3.forward;
@@ -100,6 +112,7 @@ namespace Donjon.Gameplay.Levels.Vault
         {
             _health = GetComponent<EnemyHealth>();
             _telegraph = GetComponent<EnemyTelegraph>();
+            _enemy = GetComponent<NetworkedEnemy>();
         }
 
         private void OnEnable()
@@ -108,12 +121,28 @@ namespace Donjon.Gameplay.Levels.Vault
             // sort, et chacun doit trouver son couloir tout seul.
             _waypoint = transform.position;
             _action = Action.Ronde;
+
+            NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
         }
 
         private void Update()
         {
             if (_health == null || !_health.IsAlive)
             {
+                return;
+            }
+
+            // Chez qui ne le simule pas, il n'y a rien à décider : sa marche arrive par la
+            // réplication de sa transformation, et sa posture par le canal. Le seul travail qui
+            // reste est de la porter à l'écran, ce que fait la dernière ligne de cette méthode.
+            if (!NetworkedEnemy.Simulates(_enemy))
+            {
+                _telegraph?.SetStance(Stance);
                 return;
             }
 
@@ -137,6 +166,51 @@ namespace Donjon.Gameplay.Levels.Vault
             }
 
             _telegraph?.SetStance(Stance);
+            AnnounceActionIfChanged();
+        }
+
+        /// <summary>
+        /// Fait savoir ce qu'il s'apprête à faire, et seulement quand cela change. Sa marche se lit
+        /// déjà dans sa pose ; ce qui ne s'en lit pas, c'est le temps mort où il arme son coup — et
+        /// c'est précisément ce qu'un joueur doit voir venir pour reculer d'un couloir.
+        /// </summary>
+        private void AnnounceActionIfChanged()
+        {
+            if (_action == _announcedAction || _enemy == null)
+            {
+                return;
+            }
+
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            {
+                return;
+            }
+
+            _announcedAction = _action;
+            writer.WriteByte((byte)_action);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        private void OnStateReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if (reader.ReadByte() != NetworkedEnemy.AspectPosture)
+            {
+                return;
+            }
+
+            byte action = reader.ReadByte();
+
+            if (reader.IsIntact)
+            {
+                _action = (Action)action;
+            }
         }
 
         /// <summary>

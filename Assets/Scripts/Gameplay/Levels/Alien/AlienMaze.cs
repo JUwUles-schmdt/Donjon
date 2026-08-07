@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Donjon.Core.Net;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Alien
@@ -60,9 +61,10 @@ namespace Donjon.Gameplay.Levels.Alien
         public bool IsBuilt => _isBuilt;
 
         /// <summary>
-        /// Creuse un dédale. La graine est reçue plutôt que tirée ici : c'est ce qui permettra à
-        /// toutes les machines d'une partie en ligne d'en obtenir le même, le jour où la chasse
-        /// passera par le réseau.
+        /// Creuse un dédale. La graine est reçue plutôt que tirée ici, et c'est ce qui met deux
+        /// joueurs dans le même plan : le tracé est <b>reproduit</b> de part et d'autre, jamais
+        /// transmis — deux cent vingt-cinq cases de couloirs coûteraient bien plus cher à envoyer
+        /// que les quatre octets dont elles descendent.
         /// </summary>
         public void Generate(int seed)
         {
@@ -71,7 +73,12 @@ namespace Donjon.Gameplay.Levels.Alien
             _columns = Mathf.Max(2, _columns);
             _rows = Mathf.Max(2, _rows);
 
-            Carve(new System.Random(seed));
+            // Le tirage vient de la suite de la partie et non de celle du moteur : celui de
+            // <c>System.Random</c> n'est défini par aucun contrat — deux exécutions ne sont tenues
+            // d'en tirer la même chose que sur la même version du même moteur — quand celui-ci
+            // l'est au bit près. C'est toute la différence entre un dédale reproductible et un
+            // dédale qui se trouve être le même la plupart du temps.
+            Carve(new SessionRandom(seed));
             BuildFloor();
             BuildWalls();
             _isBuilt = true;
@@ -126,7 +133,7 @@ namespace Donjon.Gameplay.Levels.Alien
         /// un dédale de quelques centaines de cases creuserait autrement une pile d'appels
         /// aussi profonde que lui.
         /// </summary>
-        private void Carve(System.Random random)
+        private void Carve(SessionRandom random)
         {
             _wallEast = new bool[_columns, _rows];
             _wallNorth = new bool[_columns, _rows];

@@ -17,6 +17,11 @@ namespace Donjon.UI
     /// coup. Une jauge unique qui change de sujet à chaque changement d'arme retombait à zéro dès
     /// qu'on alternait, et donnait à croire que l'alien oubliait ce qu'il avait appris — alors
     /// qu'il ne l'oublie jamais. Ce qu'on doit lire, c'est laquelle des trois est encore neuve.
+    ///
+    /// Ce bandeau lit l'alien et rien d'autre, en partie comme en solo. En partie, les chiffres
+    /// qu'il y trouve ne sont plus ceux que sa machine a calculés : ils sont ceux que l'hôte a
+    /// annoncés, et l'alien les a posés en les recevant. C'est ce qui fait qu'une équipe voit une
+    /// seule adaptation monter au lieu de deux moitiés d'adaptation, chacune sur son écran.
     /// </summary>
     public class AlienVitalsHud : MonoBehaviour
     {

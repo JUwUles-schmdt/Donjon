@@ -2,6 +2,7 @@ using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Levels.Chess;
 using Donjon.Gameplay.Levels.Cleaning;
 using Donjon.Gameplay.Levels.Pirate;
+using Donjon.Gameplay.Levels.Vault;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -51,11 +52,54 @@ namespace Donjon.Editor
         /// <summary>Le brigand du convoi : le pirate d'abordage, sous un autre nom.</summary>
         public const string BrigandName = "Brigand";
 
+        /// <summary>Le géant du dédale aux coffres, qui arpente les couloirs.</summary>
+        public const string VaultBeastName = "VaultBeast";
+
+        /// <summary>
+        /// Les six gardes des salles d'échecs. Chacune se définit par ses chiffres et par le tour
+        /// qu'elle sait jouer, aucune n'ayant de code à elle.
+        ///
+        /// Le pion est délibérément dérisoire au corps à corps : sa menace n'est pas son coup mais
+        /// son nombre, et lui donner des dégâts convenables en plus du dédoublement en ferait la
+        /// salle la plus dure du niveau — la première.
+        ///
+        /// La table vit ici et non dans le montage des scènes parce que ces chiffres définissent
+        /// désormais deux choses à la fois : la garde posée dans sa salle, et le prefab dont naît
+        /// son double. Deux tables les auraient laissés diverger au premier réglage, et l'on aurait
+        /// vu un pion se dédoubler en quelque chose qui n'est pas lui.
+        /// </summary>
+        public static readonly ChessProfile[] ChessProfiles =
+        {
+            new ChessProfile("Pion", 35f, 5f, 2.2f, 3f, 2.2f, new[] { ChessAbility.Clonage }),
+            new ChessProfile("Fou", 80f, 16f, 1.9f, 3.2f, 3.2f, new[] { ChessAbility.Teleportation }),
+
+            // La tour est lente : ses chiffres la rendent redoutable de près, sa lenteur laisse
+            // le temps de choisir si l'on veut y aller.
+            new ChessProfile("Tour", 240f, 32f, 1.5f, 3.6f, 1.8f, new ChessAbility[0]),
+
+            new ChessProfile("Cavalier", 120f, 18f, 1.8f, 3.2f, 4.5f, new[] { ChessAbility.Charge }),
+
+            // La dame a les chiffres du fou : ce qui la rend redoutable n'est pas sa force, c'est
+            // qu'on ne sait pas lequel des tours déjà vus elle va jouer.
+            new ChessProfile("Dame", 80f, 16f, 1.9f, 3.2f, 3.2f, new ChessAbility[0]),
+
+            new ChessProfile("Roi", 340f, 26f, 1.6f, 3.8f, 3f, new[] { ChessAbility.Teleportation, ChessAbility.Charge })
+        };
+
         /// <summary>Épaisseur d'une tache, assez basse pour qu'on marche dessus sans la sentir.</summary>
         private const float DustStainThickness = 0.03f;
 
         /// <summary>Demi-côté de l'arène, dont le rat d'arène fait son territoire.</summary>
         private const float ArenaHalfSize = 20f;
+
+        /// <summary>Côté d'une case de dédale, qui est le pas du géant d'un centre au suivant.</summary>
+        private const float MazeCellSize = 6f;
+
+        /// <summary>Le nom du prefab d'une garde d'échecs, dérivé de celui de la pièce.</summary>
+        public static string ChessPieceName(int index)
+        {
+            return $"Chess{ChessProfiles[index].Name}";
+        }
 
         /// <summary>
         /// Écrit tous les prefabs d'ennemis. Appelée avant la construction des scènes, qui les
@@ -75,6 +119,12 @@ namespace Donjon.Editor
             Save(ArenaBrawlerName, BuildArenaBrawler());
             Save(ArenaRatName, BuildArenaRat());
             Save(BrigandName, BuildBrigand());
+            Save(VaultBeastName, BuildVaultBeast());
+
+            for (int i = 0; i < ChessProfiles.Length; i++)
+            {
+                BuildChessPiecePrefab(i);
+            }
         }
 
         /// <summary>
@@ -244,6 +294,153 @@ namespace Donjon.Editor
             return brigand;
         }
 
+        /// <summary>
+        /// Le géant du dédale aux coffres : une masse qui arpente les couloirs.
+        ///
+        /// Il passe par la fabrique parce que c'est la seule façon qu'il soit au même endroit chez
+        /// les deux équipiers. Sa ronde se décide au tirage, couloir après couloir : deux machines
+        /// qui la joueraient chacune l'enverraient à gauche chez l'une et à droite chez l'autre dès
+        /// le premier carrefour, et un dédale n'offre aucun moyen de rattraper cet écart.
+        ///
+        /// Lent, il ne rattrape pas qui l'a vu venir ; large, il ne se contourne pas dans un
+        /// couloir de cinq unités ; solide, il ne s'abat pas en passant. Les trois ensemble font de
+        /// lui un mur qui avance, et un dédale a déjà assez de murs pour qu'on sache ce que cela
+        /// coûte. Il ne monte la garde sur rien : un géant posté devant le trésor n'aurait rien
+        /// ajouté au plan, seulement un combat à la fin.
+        /// </summary>
+        private static GameObject BuildVaultBeast()
+        {
+            GameObject beast = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            beast.name = VaultBeastName;
+            beast.transform.localScale = new Vector3(2.4f, 2.4f, 2.4f);
+            MaterialBuilder.Paint(beast, "VaultBeast", Palette.VaultBeast);
+
+            beast.AddComponent<EnemyTelegraph>();
+            EditorSerialization.SetFloat(beast.AddComponent<EnemyHealth>(), "_maxHealth", 150f);
+
+            MazeStalker component = beast.AddComponent<MazeStalker>();
+            EditorSerialization.SetFloat(component, "_cellSize", MazeCellSize);
+            EditorSerialization.SetFloat(component, "_patrolSpeed", 2.2f);
+            EditorSerialization.SetFloat(component, "_chaseSpeed", 3.4f);
+            EditorSerialization.SetFloat(component, "_bodyRadius", 1.4f);
+
+            // Il voit loin, mais seulement en ligne droite : dans un dédale, cela revient à voir
+            // jusqu'au bout de son couloir et pas un pas au-delà.
+            EditorSerialization.SetFloat(component, "_sightRange", 22f);
+            EditorSerialization.SetFloat(component, "_memorySeconds", 3f);
+            EditorSerialization.SetFloat(component, "_damagePerHit", 22f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 2.2f);
+
+            // Sa portée tient compte de sa taille : mesurée entre les centres, celle d'un homme le
+            // laisserait frapper depuis l'intérieur de sa propre carcasse.
+            EditorSerialization.SetFloat(component, "_range", 3.6f);
+
+            // Son coup s'annonce longtemps : c'est ce qui laisse le temps de reculer d'un couloir,
+            // et donc ce qui fait de lui un obstacle plutôt qu'une sanction.
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.8f);
+
+            return beast;
+        }
+
+        /// <summary>
+        /// Écrit le prefab d'une garde d'échecs, puis lui donne son propre prefab comme modèle de
+        /// dédoublement.
+        ///
+        /// Ce renvoi à soi-même est ce qui règle le dédoublement à plusieurs. Le simulateur ne sait
+        /// recopier que ce qu'on lui a déclaré, jamais un objet posé dans une scène : un pion qui
+        /// se recopiait lui-même faisait naître son double sur chaque machine, à deux endroits que
+        /// deux tirages avaient choisis. En naissant de son prefab, le double naît une fois, chez
+        /// l'hôte, et paraît chez tout le monde au même pas.
+        ///
+        /// Le renvoi ne peut s'écrire qu'après coup : tant que le prefab n'est pas sur le disque,
+        /// il n'y a rien à désigner.
+        /// </summary>
+        private static void BuildChessPiecePrefab(int index)
+        {
+            ChessProfile profile = ChessProfiles[index];
+
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            go.name = ChessPieceName(index);
+            MaterialBuilder.Paint(go, $"ChessPiece{index + 1}", Palette.ChessPieces[index % Palette.ChessPieces.Length]);
+            go.AddComponent<EnemyTelegraph>();
+
+            ChessPiece piece = go.AddComponent<ChessPiece>();
+            ConfigurePiece(piece, profile);
+
+            // La barre suspendue est montée ici plutôt que par le montage de la scène : un double
+            // né en jeu n'a personne pour lui en accrocher une, et sans elle il serait la seule
+            // pièce de la salle dont on ne verrait pas la vie descendre.
+            UiBuilder.BuildPieceHealthBar(piece);
+
+            GameObject prefab = Save(ChessPieceName(index), go);
+
+            if (prefab == null)
+            {
+                return;
+            }
+
+            EditorSerialization.SetReference(prefab.GetComponent<ChessPiece>(), "_clonePrefab", prefab);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Règle une pièce d'échecs sur son profil. Partagée par la fabrique de prefabs et par le
+        /// montage des salles : la garde posée dans sa salle et le prefab dont naît son double
+        /// doivent porter les mêmes chiffres, sans quoi se dédoubler serait devenir autre chose.
+        /// </summary>
+        public static void ConfigurePiece(ChessPiece piece, ChessProfile profile)
+        {
+            EditorSerialization.SetString(piece, "_displayName", profile.Name);
+            EditorSerialization.SetFloat(piece, "_maxHealth", profile.Health);
+            EditorSerialization.SetFloat(piece, "_damagePerHit", profile.Damage);
+            EditorSerialization.SetFloat(piece, "_secondsBetweenHits", profile.Delay);
+            EditorSerialization.SetFloat(piece, "_range", profile.Range);
+            EditorSerialization.SetEnumArray(piece, "_abilities", ToInts(profile.Abilities));
+
+            // La vitesse distingue les pièces autant que leurs chiffres : le cavalier fond sur
+            // l'équipe quand la tour se contente d'arriver.
+            EditorSerialization.SetFloat(piece, "_moveSpeed", profile.Speed);
+
+            // Le secteur tient dans la salle : le déplacement se fait au transform, qui ne teste
+            // aucune collision, et c'est l'ancrage qui retient la pièce chez elle.
+            EditorSerialization.SetFloat(piece, "_roamRadius", 6f);
+
+            // Une chance sur deux d'employer son tour plutôt que de frapper : c'est ce qui rend le
+            // pion imprévisible, et c'est exactement le chiffre qui définit son dédoublement.
+            EditorSerialization.SetFloat(piece, "_abilityChance", 0.5f);
+            EditorSerialization.SetFloat(piece, "_secondsBetweenAbilities", 6f);
+
+            // Deux dédoublements, transmis en décroissant : un pion en fait deux, qui en font
+            // chacun un. Au-delà, la première salle deviendrait la plus dure du niveau.
+            EditorSerialization.SetInt(piece, "_cloneBudget", 2);
+
+            // Chaque coup s'annonce avant de partir : ces deux délais sont ce qui rend une salle
+            // jouable autrement qu'en reculant. Les raccourcir ne rend pas les pièces plus dures,
+            // seulement plus injustes.
+            EditorSerialization.SetFloat(piece, "_telegraphSeconds", 0.5f);
+            EditorSerialization.SetFloat(piece, "_abilityTelegraphSeconds", 0.7f);
+
+            EditorSerialization.SetFloat(piece, "_teleportDistance", 2.5f);
+            EditorSerialization.SetFloat(piece, "_chargeRange", 14f);
+            EditorSerialization.SetFloat(piece, "_chargeSpeed", 20f);
+            EditorSerialization.SetFloat(piece, "_chargeSeconds", 0.8f);
+            EditorSerialization.SetFloat(piece, "_chargeDamage", 16f);
+            EditorSerialization.SetFloat(piece, "_chargeKnockback", 12f);
+        }
+
+        /// <summary>Convertit des capacités en index, seule forme qu'un champ sérialisé accepte.</summary>
+        private static int[] ToInts(ChessAbility[] abilities)
+        {
+            int[] values = new int[abilities.Length];
+
+            for (int i = 0; i < abilities.Length; i++)
+            {
+                values[i] = (int)abilities[i];
+            }
+
+            return values;
+        }
+
         private static void RemoveCollider(GameObject go)
         {
             Collider collider = go.GetComponent<Collider>();
@@ -254,6 +451,36 @@ namespace Donjon.Editor
             }
         }
 
+        /// <summary>Ce qui fait une garde d'échecs : ses chiffres et le tour qu'elle sait jouer.</summary>
+        public readonly struct ChessProfile
+        {
+            public ChessProfile(string name, float health, float damage, float delay, float range, float speed, ChessAbility[] abilities)
+            {
+                Name = name;
+                Health = health;
+                Damage = damage;
+                Delay = delay;
+                Range = range;
+                Speed = speed;
+                Abilities = abilities;
+            }
+
+            public string Name { get; }
+
+            public float Health { get; }
+
+            public float Damage { get; }
+
+            /// <summary>Temps entre deux coups.</summary>
+            public float Delay { get; }
+
+            public float Range { get; }
+
+            public float Speed { get; }
+
+            public ChessAbility[] Abilities { get; }
+        }
+
         /// <summary>
         /// Pose l'identité réseau sur la créature et l'écrit sur le disque.
         ///
@@ -262,11 +489,11 @@ namespace Donjon.Editor
         /// qu'on ne l'instancie pas. Un prefab éteint donnerait des créatures nées immobiles, que
         /// rien ne rallumerait chez ceux qui les reçoivent.
         /// </summary>
-        private static void Save(string name, GameObject root)
+        private static GameObject Save(string name, GameObject root)
         {
             if (root == null)
             {
-                return;
+                return null;
             }
 
             root.SetActive(true);
@@ -284,6 +511,8 @@ namespace Donjon.Editor
             {
                 Debug.LogError($"{nameof(EnemyPrefabBuilder)} : échec de l'écriture du prefab {name}.");
             }
+
+            return prefab;
         }
     }
 }

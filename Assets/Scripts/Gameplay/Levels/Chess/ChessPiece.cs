@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Donjon.Core.Combat;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Player;
 using UnityEngine;
@@ -23,9 +24,19 @@ namespace Donjon.Gameplay.Levels.Chess
     /// Elle ne reste pas ouverte après son coup : elle reprend aussitôt. L'ouverture est le
     /// privilège d'un boss, qu'on affronte longtemps et dont on apprend le rythme ; une garde de
     /// salle qu'on ne croise qu'une fois n'a pas de rythme à apprendre.
+    ///
+    /// En partie, une seule machine joue tout cela. Le tirage qui décide entre frapper et jouer son
+    /// tour est ce qui rendrait la divergence irrattrapable : deux machines qui le feraient chacune
+    /// verraient l'une un pion se dédoubler et l'autre le même pion charger, et rien, ensuite, ne
+    /// pourrait les remettre d'accord. L'hôte décide donc seul, sa pose voyage par la réplication
+    /// de sa transformation, et ce qui change par sauts — ses points de vie, ce qu'elle arme, sa
+    /// chute — part par le canal. Ailleurs, elle ne fait que rejouer ce qu'on lui annonce.
     /// </summary>
     public class ChessPiece : MonoBehaviour, IDamageable
     {
+        /// <summary>Ce par quoi les points de vie sont multipliés pour tenir dans deux octets.</summary>
+        private const float HealthScale = 10f;
+
         /// <summary>Ce que la pièce est en train de faire. L'ATH s'en sert pour l'annoncer.</summary>
         public enum Action
         {
@@ -66,6 +77,9 @@ namespace Donjon.Gameplay.Levels.Chess
         [Tooltip("Nombre de dédoublements encore possibles. Un clone en hérite d'un de moins.")]
         [SerializeField] private int _cloneBudget = 2;
 
+        [Tooltip("Le prefab dont naît le double. Sans lui, la pièce se recopie elle-même, comme hors ligne.")]
+        [SerializeField] private GameObject _clonePrefab;
+
         [Header("Téléportation")]
         [Tooltip("Distance à laquelle la pièce réapparaît dans le dos de sa cible.")]
         [SerializeField] private float _teleportDistance = 2.5f;
@@ -86,13 +100,25 @@ namespace Donjon.Gameplay.Levels.Chess
 
         private HealthPool _health;
         private EnemyTelegraph _telegraph;
+        private NetworkedEnemy _enemy;
         private bool _isScaled;
+        private bool _isDefeated;
+
+        /// <summary>
+        /// Vrai pour un double né en jeu, et seulement chez celui qui l'a fait naître. Ailleurs, le
+        /// double est reçu comme n'importe quel objet du simulateur, et ce n'est pas à lui de
+        /// décider quand il cesse d'exister.
+        /// </summary>
+        private bool _isSpawned;
         private float _nextHitTime;
         private float _nextAbilityTime;
         private Action _action = Action.Traque;
         private float _actionEndsAt;
         private Vector3 _chargeDirection;
         private bool _chargeHasHit;
+
+        /// <summary>Ce qu'on a annoncé de sa posture, pour ne reparler qu'à ses changements.</summary>
+        private Action _announcedAction = Action.Traque;
 
         private Vector3 _anchor;
 
@@ -108,7 +134,7 @@ namespace Donjon.Gameplay.Levels.Chess
 
         public string DisplayName => _displayName;
 
-        public bool IsAlive => Health.Current > 0f;
+        public bool IsAlive => !_isDefeated && Health.Current > 0f;
 
         /// <summary>Vrai pendant une charge : la pièce est lancée et ne frappe plus autrement.</summary>
         public bool IsCharging => _action == Action.Charge;
@@ -191,20 +217,24 @@ namespace Donjon.Gameplay.Levels.Chess
 
         public void TakeDamage(DamageInfo damage)
         {
-            if (!IsAlive)
+            // Un client ne retranche rien, pas même sur la pièce qu'il vient de frapper : son coup
+            // est porté chez l'hôte par le même geste que le sien, et ce qu'il en reste lui
+            // reviendra annoncé. Retrancher ici ferait descendre la barre deux fois.
+            if (!NetworkedEnemy.Simulates(_enemy) || !IsAlive)
             {
                 return;
             }
 
             Health.TakeDamage(damage.Amount);
+            AnnounceHealth();
 
             if (IsAlive)
             {
                 return;
             }
 
-            Defeated?.Invoke(this);
-            gameObject.SetActive(false);
+            AnnounceDefeat();
+            ApplyDefeat();
         }
 
         private void Awake()
@@ -213,12 +243,34 @@ namespace Donjon.Gameplay.Levels.Chess
             // manœuvre, ce qui la garde dans sa salle sans avoir à connaître les murs.
             _anchor = transform.position;
             _telegraph = GetComponent<EnemyTelegraph>();
+            _enemy = GetComponent<NetworkedEnemy>();
+        }
+
+        private void OnEnable()
+        {
+            NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+            NetMessageRelay.Listen(NetMessageKind.EnnemiVaincu, OnDefeatReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
+            NetMessageRelay.Forget(NetMessageKind.EnnemiVaincu, OnDefeatReceived);
         }
 
         private void Update()
         {
             if (!IsAlive)
             {
+                return;
+            }
+
+            // Chez qui ne la simule pas, il n'y a rien à jouer : sa marche arrive par la
+            // réplication de sa transformation, sa posture par le canal, et la seule chose qui
+            // reste à faire est de porter cette posture à l'écran.
+            if (!NetworkedEnemy.Simulates(_enemy))
+            {
+                _telegraph?.SetStance(Stance);
                 return;
             }
 
@@ -269,6 +321,126 @@ namespace Donjon.Gameplay.Levels.Chess
             }
 
             _telegraph?.SetStance(Stance);
+            AnnounceActionIfChanged();
+        }
+
+        /// <summary>
+        /// Les points de vie tels que l'hôte les tient, annoncés à chaque coup encaissé et non à
+        /// chaque image : une barre de vie ne bouge que quand on la frappe.
+        /// </summary>
+        private void AnnounceHealth()
+        {
+            if (_enemy == null || !_enemy.TryCompose(NetworkedEnemy.AspectPointsDeVie, out NetWriter writer))
+            {
+                return;
+            }
+
+            writer.WriteQuantized(Health.Current, HealthScale);
+            writer.WriteQuantized(Health.Max, HealthScale);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        /// <summary>
+        /// Ce que la pièce arme, annoncé à ses changements. C'est le seul de ses états que sa pose
+        /// ne trahisse pas, et c'est celui qui compte le plus : une pièce qui se fige une demi-
+        /// seconde avant de frapper ne veut rien dire si l'un des deux joueurs ne voit pas la
+        /// couleur que ce temps mort lui donne.
+        /// </summary>
+        private void AnnounceActionIfChanged()
+        {
+            if (_action == _announcedAction || _enemy == null)
+            {
+                return;
+            }
+
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            {
+                return;
+            }
+
+            _announcedAction = _action;
+            writer.WriteByte((byte)_action);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        private void AnnounceDefeat()
+        {
+            if (_enemy == null || !_enemy.TryCompose(out NetWriter writer))
+            {
+                return;
+            }
+
+            NetMessageRelay.Announce(NetMessageKind.EnnemiVaincu, _enemy.NetId, writer);
+        }
+
+        private void OnStateReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            switch (reader.ReadByte())
+            {
+                case NetworkedEnemy.AspectPointsDeVie:
+                    float current = reader.ReadQuantized(HealthScale);
+                    float max = reader.ReadQuantized(HealthScale);
+
+                    if (reader.IsIntact)
+                    {
+                        // La réserve est refaite plutôt que corrigée : c'est la valeur de l'hôte qui
+                        // a raison, et un client qui rattraperait l'écart par soustraction
+                        // accumulerait ses erreurs.
+                        _health = new HealthPool(max);
+                        _health.TakeDamage(max - current);
+                    }
+
+                    break;
+
+                case NetworkedEnemy.AspectPosture:
+                    byte action = reader.ReadByte();
+
+                    if (reader.IsIntact)
+                    {
+                        _action = (Action)action;
+                    }
+
+                    break;
+            }
+        }
+
+        private void OnDefeatReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated || _isDefeated)
+            {
+                return;
+            }
+
+            ApplyDefeat();
+        }
+
+        /// <summary>
+        /// La chute, jouée de la même façon partout : celle qui l'a décidée et celles qui
+        /// l'apprennent passent par ici, si bien qu'il n'y a qu'une version de ce qui arrive à une
+        /// pièce abattue.
+        ///
+        /// Un double né en jeu est en outre repris chez celui qui l'a fait naître : l'extinction
+        /// suffit à le faire disparaître de tous les écrans, mais elle le laisserait à la charge du
+        /// simulateur jusqu'à la fin du niveau. Une garde posée au montage, elle, s'éteint et rien
+        /// de plus — sa salle doit pouvoir se rejouer.
+        /// </summary>
+        private void ApplyDefeat()
+        {
+            _isDefeated = true;
+            Defeated?.Invoke(this);
+            gameObject.SetActive(false);
+
+            if (_isSpawned)
+            {
+                NetSpawner.Despawn(gameObject);
+            }
         }
 
         /// <summary>
@@ -399,12 +571,17 @@ namespace Donjon.Gameplay.Levels.Chess
 
             // Le tirage se fait même quand la pièce n'a qu'une capacité : c'est ce qui rend le
             // pion imprévisible, et non simplement lent.
-            if (UnityEngine.Random.value > _abilityChance)
+            //
+            // Il puise dans la suite de la partie, et pas ailleurs : c'est là que vit tout le
+            // hasard du jeu depuis ce chantier. Que cette suite n'avance ici que chez l'hôte est
+            // sans conséquence — plus rien de commun n'en est tiré une fois le niveau lancé, et ce
+            // qui sort de ce tirage-ci repart annoncé.
+            if (!SessionRandom.Level.Chance(_abilityChance))
             {
                 return false;
             }
 
-            ChessAbility ability = _abilities[UnityEngine.Random.Range(0, _abilities.Count)];
+            ChessAbility ability = SessionRandom.Level.Pick(_abilities);
 
             switch (ability)
             {
@@ -432,6 +609,12 @@ namespace Donjon.Gameplay.Levels.Chess
         /// <summary>
         /// Se dédouble. Le budget décroît des deux côtés : sans cela, deux pions en feraient
         /// quatre, puis huit, et la salle deviendrait impossible à vider.
+        ///
+        /// Le double naît d'un prefab et non d'une copie de la pièce elle-même, et c'est ce qui
+        /// permet à l'hôte de le faire naître pour toute la table : le simulateur ne sait recopier
+        /// que ce qu'on lui a déclaré, jamais un objet posé dans une scène. Sans prefab — scène
+        /// ouverte seule dans l'éditeur, montage qu'on n'a pas relancé — la pièce se recopie comme
+        /// avant, et le niveau reste jouable.
         /// </summary>
         private bool TryClone()
         {
@@ -442,8 +625,20 @@ namespace Donjon.Gameplay.Levels.Chess
 
             _cloneBudget--;
 
-            Vector3 offset = new Vector3(UnityEngine.Random.Range(-2f, 2f), 0f, UnityEngine.Random.Range(-2f, 2f));
-            GameObject copy = Instantiate(gameObject, transform.position + offset, transform.rotation, transform.parent);
+            Vector3 offset = new Vector3(
+                SessionRandom.Level.Range(-2f, 2f),
+                0f,
+                SessionRandom.Level.Range(-2f, 2f));
+
+            GameObject copy = _clonePrefab != null
+                ? NetSpawner.Spawn(_clonePrefab, transform.position + offset, transform.rotation)
+                : Instantiate(gameObject, transform.position + offset, transform.rotation, transform.parent);
+
+            if (copy == null)
+            {
+                return false;
+            }
+
             copy.name = $"{gameObject.name} (double)";
 
             ChessPiece clone = copy.GetComponent<ChessPiece>();
@@ -453,6 +648,7 @@ namespace Donjon.Gameplay.Levels.Chess
                 return false;
             }
 
+            clone._isSpawned = _clonePrefab != null;
             clone._cloneBudget = _cloneBudget;
             Cloned?.Invoke(clone);
             return true;

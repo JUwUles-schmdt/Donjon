@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Donjon.Core.Flow;
 using Donjon.Core.Levels;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Player;
 using UnityEngine;
@@ -33,6 +34,13 @@ namespace Donjon.Gameplay.Levels.Vault
     /// venir et trop larges pour qu'on les contourne dans un couloir : les croiser ne demande pas de
     /// se battre, cela demande de faire demi-tour, c'est-à-dire de refaire du chemin. C'est la seule
     /// chose qu'un dédale puisse vraiment coûter, et ils sont là pour la faire payer.
+    ///
+    /// À plusieurs, le niveau se répartit en trois régimes, et la ligne de partage n'est pas où on
+    /// l'attendrait. Ce qui se <b>reproduit</b> — le plan, l'emplacement des coffres, celui des
+    /// géants — descend de la graine du niveau et se rebâtit à l'identique de chaque côté, sans
+    /// qu'un octet ne circule. Ce qui se <b>simule</b> — la ronde des géants — n'a lieu que chez
+    /// l'hôte, dont la pose voyage. Ce qui se <b>récolte</b>, enfin, n'appartient qu'à celui qui
+    /// l'ouvre : c'est la seule exception du chantier, et elle est écrite dans <see cref="Chest"/>.
     /// </summary>
     public class VaultLevelController : LevelController
     {
@@ -46,7 +54,7 @@ namespace Donjon.Gameplay.Levels.Vault
         [SerializeField] private int _chestCount = 8;
 
         [Header("Géants")]
-        [Tooltip("Le géant à recopier, tenu éteint dans la scène.")]
+        [Tooltip("Le prefab du géant. C'est l'hôte qui le fait naître, et les autres le reçoivent.")]
         [SerializeField] private GameObject _beastTemplate;
 
         [Tooltip("Nombre de géants lâchés dans le dédale.")]
@@ -106,7 +114,13 @@ namespace Donjon.Gameplay.Levels.Vault
                 _minotaur.Defeated += OnMinotaurDefeated;
             }
 
-            _maze.Generate(Random.Range(int.MinValue, int.MaxValue));
+            // La suite de hasard du niveau est ouverte avant tout tirage. Tout ce qui suit y puise
+            // dans le même ordre sur chaque machine — le plan, puis les coffres, puis les géants —
+            // et c'est cet ordre, autant que la graine, qui fait que les deux équipiers descendent
+            // le même dédale. Ajouter un tirage entre deux de ces appels les décalerait tous.
+            SessionRandom.BeginLevel(Definition != null ? Definition.Id : gameObject.scene.name);
+
+            _maze.Generate(SessionRandom.Level.Next(int.MaxValue));
             PlaceTreasure();
             ScatterChests();
             ScatterBeasts();
@@ -120,7 +134,7 @@ namespace Donjon.Gameplay.Levels.Vault
 
             if (_treasure != null)
             {
-                Destroy(_treasure);
+                NetSpawner.Despawn(_treasure);
                 _treasure = null;
             }
 
@@ -132,13 +146,19 @@ namespace Donjon.Gameplay.Levels.Vault
             _maze?.Clear();
         }
 
+        /// <summary>
+        /// Reprend ce que le niveau a semé. Par le service de naissance et non par une destruction
+        /// directe : ce qui est né de l'hôte doit mourir de lui, sinon un géant repris chez celui
+        /// qui décide continuerait de rôder chez les autres. Chez un client la liste est vide, et
+        /// c'est normal — il n'a rien créé, il a tout reçu.
+        /// </summary>
         private void Clear(List<GameObject> spawned)
         {
             foreach (GameObject go in spawned)
             {
                 if (go != null)
                 {
-                    Destroy(go);
+                    NetSpawner.Despawn(go);
                 }
             }
 
@@ -242,6 +262,10 @@ namespace Donjon.Gameplay.Levels.Vault
         ///
         /// Ni à l'entrée ni à la sortie : un coffre posé sur le chemin obligé serait ramassé par
         /// tout le monde sans avoir rien coûté, et c'est le détour qu'on veut faire payer.
+        ///
+        /// Les cases sont tirées de la suite du niveau, si bien que les deux équipiers trouvent les
+        /// mêmes coffres aux mêmes endroits sans qu'un seul octet ne l'annonce. Ce qu'ils y
+        /// prennent, en revanche, reste l'affaire de chacun : voir <see cref="Chest"/>.
         /// </summary>
         private void ScatterChests()
         {
@@ -259,11 +283,16 @@ namespace Donjon.Gameplay.Levels.Vault
 
             for (int i = 0; i < count; i++)
             {
-                int index = Random.Range(0, cells.Count);
-                GameObject chest = Instantiate(_chestTemplate, cells[index] + Vector3.up * 0.5f, Quaternion.identity);
-                chest.name = $"Coffre {i + 1}";
-                chest.SetActive(true);
+                int index = SessionRandom.Level.Next(cells.Count);
+                GameObject chest = NetSpawner.Spawn(_chestTemplate, cells[index] + Vector3.up * 0.5f);
                 cells.RemoveAt(index);
+
+                if (chest == null)
+                {
+                    continue;
+                }
+
+                chest.name = $"Coffre {i + 1}";
 
                 Chest component = chest.GetComponent<Chest>();
 
@@ -294,9 +323,12 @@ namespace Donjon.Gameplay.Levels.Vault
                 return;
             }
 
-            _treasure = Instantiate(_treasureTemplate, _maze.ExitPosition, Quaternion.identity);
-            _treasure.name = "Trésor";
-            _treasure.SetActive(true);
+            _treasure = NetSpawner.Spawn(_treasureTemplate, _maze.ExitPosition);
+
+            if (_treasure != null)
+            {
+                _treasure.name = "Trésor";
+            }
         }
 
         /// <summary>
@@ -305,6 +337,11 @@ namespace Donjon.Gameplay.Levels.Vault
         /// Loin, parce qu'un géant né dans le premier couloir prendrait l'équipe avant qu'elle
         /// n'ait vu à quoi elle a affaire — et parce que le dédale doit d'abord se laisser explorer
         /// pour que le tomber dessus signifie quelque chose.
+        ///
+        /// Les cases sont tirées de la suite du niveau sur chaque machine, mais la naissance
+        /// n'appartient qu'à l'hôte : le tirage a lieu partout pour que la suite avance du même pas
+        /// des deux côtés, et le géant, lui, ne paraît qu'une fois. Sauter le tirage chez un client
+        /// décalerait tout ce que le niveau tirerait ensuite.
         /// </summary>
         private void ScatterBeasts()
         {
@@ -327,18 +364,22 @@ namespace Donjon.Gameplay.Levels.Vault
 
             for (int i = 0; i < count; i++)
             {
-                int index = Random.Range(0, cells.Count);
+                int index = SessionRandom.Level.Next(cells.Count);
 
                 // Le géant est posé à mi-hauteur de son corps : rien ne le fait tomber — il écrit sa
                 // position sans passer par la physique — et celle qu'on lui donne est définitive.
-                GameObject beast = Instantiate(
+                GameObject beast = NetSpawner.Spawn(
                     _beastTemplate,
-                    cells[index] + Vector3.up * _beastTemplate.transform.localScale.y,
-                    Quaternion.identity);
+                    cells[index] + Vector3.up * _beastTemplate.transform.localScale.y);
+
+                cells.RemoveAt(index);
+
+                if (beast == null)
+                {
+                    continue;
+                }
 
                 beast.name = $"Géant {i + 1}";
-                beast.SetActive(true);
-                cells.RemoveAt(index);
                 _beasts.Add(beast);
             }
         }
