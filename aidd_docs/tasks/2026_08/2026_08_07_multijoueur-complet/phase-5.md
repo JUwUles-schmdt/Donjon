@@ -11,6 +11,9 @@ status: pending
 > Tree of the final files. ✅ create · ✏️ modify · ❌ delete
 
 ```txt
+Assets/Scripts/Core/Net/
+└── LevelStateAspect.cs          ✏️ aspects « poste tenu », « PV de coque », « étape », « phase de patron »
+
 Assets/Scripts/Gameplay/Levels/Pirate/
 ├── ShipController.cs            ✏️ le navire n'est manœuvré que chez l'hôte ; sa pose est répliquée
 ├── ShipDeck.cs                  ✏️ le pont porte les joueurs quand sa pose vient du réseau
@@ -52,6 +55,13 @@ flowchart TD
 ```
 
 ## Tasks to do
+
+### `0)` Les aspects du navire
+
+> Comme en phase 4 : des aspects s'ajoutent, jamais un genre.
+
+1. Ajouter à `LevelStateAspect` : le poste tenu et par qui, les PV de coque, l'étape du niveau, la phase du patron courant.
+2. L'attribution d'un poste porte l'identifiant du joueur qui le tient, ou aucun quand il se libère : c'est le seul moyen pour une machine tierce de savoir qui est à la barre.
 
 ### `1)` Le navire, plateforme commune
 

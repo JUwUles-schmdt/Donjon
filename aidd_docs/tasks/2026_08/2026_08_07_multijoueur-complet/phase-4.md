@@ -11,6 +11,9 @@ status: pending
 > Tree of the final files. ✅ create · ✏️ modify · ❌ delete
 
 ```txt
+Assets/Scripts/Core/Net/
+└── LevelStateAspect.cs          ✏️ aspects « salle ouverte », « résistance de l'alien », « phase du patron »
+
 Assets/Scripts/Gameplay/Levels/Chess/
 ├── ChessPiece.cs                ✏️ déplacements, pouvoirs et dédoublement chez l'hôte
 ├── ChessAbility.cs              ✏️ le pouvoir se joue partout, se décide chez l'hôte
@@ -71,6 +74,13 @@ flowchart TD
 
 1. Ne pas répliquer l'ouverture d'un coffre : `Chest.Consume` garde son comportement local.
 2. Écrire en tête de `Chest` pourquoi ce composant est délibérément à contre-courant du reste du chantier.
+
+### `0)` Les aspects de ces trois niveaux
+
+> Le genre `EtatNiveau` existe depuis la phase 3 ; il ne s'agit ici que d'y ajouter des aspects, jamais un genre.
+
+1. Ajouter à `LevelStateAspect` : l'ouverture d'une salle d'échecs, la résistance courante de l'alien, la phase du patron.
+2. Ne rien ajouter pour ce qui se déduit : les pièces, les aliens et le rôdeur étant répliqués, leur nombre et leur position se lisent localement.
 
 ### `3)` Les échecs
 
