@@ -56,6 +56,14 @@ flowchart TD
 
 ## Tasks to do
 
+### `0 bis)` Dette rapportée : le patron du colisée ne s'éveille pas chez le client
+
+> Défaut introduit par la phase 3, repéré pendant la phase 4. `ColosseumLevelController.Update` sort d'emblée chez un non-hôte, si bien que `BeginBossFight` n'y est jamais atteint et que le patron d'arène reste éteint sur son écran. À corriger ici, la phase 3 étant close.
+
+1. Ajouter un aspect `PatronEveille` à `LevelStateAspect` : l'hôte l'annonce, les autres machines éveillent leur patron.
+2. Ne pas convertir les patrons en prefabs nés de l'hôte : ils sont référencés depuis la scène par le contrôleur, et les déraciner casserait cette liaison pour un gain nul.
+3. Réappliquer l'annonce après le démarrage du contrôleur si elle est arrivée avant, comme la phase 4 l'a fait pour les salles et les phases.
+
 ### `0)` Les aspects du navire
 
 > Comme en phase 4 : des aspects s'ajoutent, jamais un genre.
