@@ -265,7 +265,7 @@ namespace Donjon.Gameplay.Player
             // Et rien ne se dépense pour un coéquipier : sa copie vit sur cette machine et écoute la
             // même touche, si bien qu'une pression vidait l'actif des quatre joueurs d'un coup.
             if (!IsActiveReady
-                || _movement != null && !_movement.IsLocalPlayer
+                || !NetworkAuthority.Owns(_object)
                 || _health == null
                 || _health.IsDowned
                 || UI.InteractablePanel.IsAnyOpen)
@@ -300,7 +300,7 @@ namespace Donjon.Gameplay.Player
         /// </summary>
         private void OnGestureReceived(int playerId, AvatarGesture gesture)
         {
-            if (gesture.Kind != AvatarGestureKind.Souffle || !AvatarGestureRelay.IsGestureOf(_object, playerId))
+            if (gesture.Kind != AvatarGestureKind.Souffle || !NetworkAuthority.Mirrors(_object, playerId))
             {
                 return;
             }

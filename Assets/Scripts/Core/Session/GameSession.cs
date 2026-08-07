@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Donjon.Core.Economy;
+using Donjon.Core.Net;
 using UnityEngine;
 
 namespace Donjon.Core.Session
@@ -64,6 +65,27 @@ namespace Donjon.Core.Session
 
         public bool IsFull => _players.Count >= MaxPlayers;
 
+        /// <summary>
+        /// La graine dont descendent tous les tirages au sort de la partie : le tracé du dédale, la
+        /// composition des vagues, l'offre de niveaux.
+        ///
+        /// Elle est portée ici parce qu'elle appartient à la partie et non au réseau : hors ligne
+        /// elle vient de l'horloge et personne ne la transmet, en ligne elle est tirée par l'hôte et
+        /// remise à chaque arrivant. Dans les deux cas c'est la même valeur qui alimente
+        /// <see cref="SessionRandom"/>, et le jeu n'a pas à savoir laquelle des deux il joue.
+        /// </summary>
+        public int Seed { get; private set; }
+
+        /// <summary>
+        /// Vrai quand cette machine connaît la graine de la partie. Faux pour un client entre sa
+        /// connexion et l'instant où l'hôte la lui remet : c'est le seul moment où un tirage donnerait
+        /// autre chose que chez les autres.
+        /// </summary>
+        public bool HasSeed { get; private set; }
+
+        /// <summary>Émis quand la graine change, à l'ouverture d'une partie ou à sa réception.</summary>
+        public event Action SeedChanged;
+
         /// <summary>Émis à chaque ajout, retrait ou changement d'hôte.</summary>
         public event Action RosterChanged;
 
@@ -86,6 +108,11 @@ namespace Donjon.Core.Session
             {
                 DontDestroyOnLoad(gameObject);
                 EnsureLocalPlayer();
+
+                // Une graine dès le départ, avant même qu'une partie soit ouverte : c'est ce qui
+                // permet à une scène de niveau lancée seule dans l'éditeur de tirer au sort comme
+                // avant, sans rien attendre de personne.
+                DrawSeed();
             }
         }
 
@@ -284,6 +311,19 @@ namespace Donjon.Core.Session
             _isNetworked = true;
             _isNetworkHost = isHost;
             ClearRoster();
+
+            // L'hôte tire la graine de la partie ici, une fois pour toutes ; un client oublie la
+            // sienne et attend celle qu'on va lui remettre. Sans cet oubli il jouerait sur la graine
+            // de son dernier solo jusqu'à réception, et bâtirait un premier dédale à lui.
+            if (isHost)
+            {
+                DrawSeed();
+            }
+            else
+            {
+                HasSeed = false;
+            }
+
             RosterChanged?.Invoke();
         }
 
@@ -385,6 +425,28 @@ namespace Donjon.Core.Session
                     ? PlayerIdentity.NameOr($"Joueur {i + 1}")
                     : $"Joueur {i + 1}";
             }
+        }
+
+        /// <summary>
+        /// Adopte la graine que l'hôte vient de remettre. C'est le seul chemin par lequel un client
+        /// l'apprend, et il ne la choisit jamais lui-même : une machine qui tirerait la sienne
+        /// jouerait un autre dédale dans la même partie.
+        /// </summary>
+        public void ApplySeed(int seed)
+        {
+            Seed = seed;
+            HasSeed = true;
+            SessionRandom.UseSeed(seed);
+            SeedChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Tire une graine de l'horloge. C'est ce qui garde au solo son imprévisibilité : deux
+        /// parties lancées à deux instants différents ne rejouent pas le même dédale.
+        /// </summary>
+        private void DrawSeed()
+        {
+            ApplySeed(Environment.TickCount);
         }
 
         /// <summary>Préfixé pour qu'un index réseau ne puisse pas heurter un identifiant solo.</summary>

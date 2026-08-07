@@ -77,13 +77,46 @@ namespace Donjon.Core.Net
             // et de laisser la partie muette si le montage en oublie un.
             _inputSource ??= GetComponent<LocalInputSource>();
             _spawner ??= GetComponent<PlayerSpawner>();
+
+            NetMessageRelay.Listen(NetMessageKind.Graine, OnSeedReceived);
         }
 
         private void OnDestroy()
         {
+            NetMessageRelay.Forget(NetMessageKind.Graine, OnSeedReceived);
+
             if (Instance == this)
             {
                 Instance = null;
+            }
+        }
+
+        /// <summary>
+        /// La fin de l'image, où tout ce que le jeu a produit part en un seul envoi par destinataire.
+        ///
+        /// Ici et pas ailleurs : c'est le dernier moment où l'on est sûr que le pas de simulation et
+        /// les composants d'affichage ont dit tout ce qu'ils avaient à dire. Vider plus tôt scinderait
+        /// une même image en deux paquets, ce que tout le groupement cherche à éviter ; le faire dans
+        /// chaque producteur reviendrait à ne pas grouper du tout.
+        /// </summary>
+        private void LateUpdate()
+        {
+            NetMessageRelay.Flush();
+        }
+
+        /// <summary>
+        /// La graine de la partie arrive de l'hôte. Elle est adoptée telle quelle : c'est elle qui
+        /// rend identiques, sur toutes les machines, le tracé du dédale, la composition des vagues et
+        /// l'offre de niveaux, sans que rien de tout cela n'ait à voyager.
+        /// </summary>
+        private void OnSeedReceived(NetMessage message)
+        {
+            NetReader reader = message.OpenPayload();
+            int seed = reader.ReadInt();
+
+            if (reader.IsIntact)
+            {
+                GameSession.Instance?.ApplySeed(seed);
             }
         }
 
@@ -312,12 +345,34 @@ namespace Donjon.Core.Net
         {
             GameSession.Instance?.OnNetworkPlayerJoined(player.PlayerId, player == runner.LocalPlayer);
 
+            // La graine part dès l'arrivée, bien avant le premier niveau : un client doit l'avoir en
+            // main au moment où il bâtira son dédale, et ce moment-là ne se rattrape pas.
+            SendSeedTo(runner, player);
+
             // Un avatar n'est posé qu'une fois la partie entrée dans une scène jouable. Avant, il
             // naîtrait sur l'écran de session, et serait emporté par le premier chargement.
             if (_hasEnteredPlay)
             {
                 _spawner?.SpawnFor(runner, player);
             }
+        }
+
+        /// <summary>
+        /// Remet à un arrivant la graine de la partie. À lui seul, et non à la table : les autres
+        /// l'ont déjà, et la répéter les ferait repartir à zéro dans leurs suites de tirages.
+        /// </summary>
+        private void SendSeedTo(NetworkRunner runner, PlayerRef player)
+        {
+            GameSession session = GameSession.Instance;
+
+            if (session == null || !runner.IsServer || player == runner.LocalPlayer)
+            {
+                return;
+            }
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteInt(session.Seed);
+            NetMessageRelay.SendTo(player, NetMessageKind.Graine, 0u, writer);
         }
 
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
@@ -436,12 +491,13 @@ namespace Donjon.Core.Net
         }
 
         /// <summary>
-        /// Un message hors simulation arrive. C'est par là que passent les gestes des joueurs : le
-        /// lanceur ne les comprend pas, il les remet au relais qui saura à quel avatar les donner.
+        /// Un paquet hors simulation arrive. C'est par là que passe tout ce que les machines d'une
+        /// partie ont à se dire : le lanceur n'en comprend rien, il le remet au canal, qui saura à
+        /// quelle famille de jeu revient chaque message qu'il y trouve.
         /// </summary>
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ArraySegment<byte> data)
         {
-            AvatarGestureRelay.Dispatch(runner, player, key, data);
+            NetMessageRelay.Dispatch(runner, player, key, data);
         }
 
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress)

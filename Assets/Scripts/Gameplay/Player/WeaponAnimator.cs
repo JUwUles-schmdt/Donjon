@@ -279,7 +279,10 @@ namespace Donjon.Gameplay.Player
         /// </summary>
         private void OnGestureReceived(int playerId, AvatarGesture gesture)
         {
-            if (!AvatarGestureRelay.IsGestureOf(_object, playerId))
+            // La question « cet avatar est-il la copie de ce que joue ce joueur-là ? » a désormais
+            // une seule maison, et ce n'est plus l'objet réseau : hors ligne comme en partie, c'est
+            // NetworkAuthority qui répond, et il répond la même chose à tout le jeu.
+            if (!NetworkAuthority.Mirrors(_object, playerId))
             {
                 return;
             }

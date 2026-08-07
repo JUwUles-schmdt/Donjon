@@ -14,14 +14,15 @@ namespace Donjon.Core.Net
     /// machine rejoue le geste en entier chez elle — avec sa traînée, ses poses et sa cadence, que
     /// personne n'a besoin de transmettre puisqu'elles sont écrites dans le même code partout.
     ///
-    /// Le message est volontairement minuscule et de taille fixe : neuf octets, quantifiés, qui
-    /// tiennent dans un seul paquet. Un geste qui aurait besoin d'être fragmenté arriverait après
-    /// avoir fini d'être joué.
+    /// Le message est volontairement minuscule et de taille fixe : cinq octets, quantifiés. L'auteur
+    /// n'y figure plus — il voyage dans l'en-tête que le canal pose devant chaque message, et l'y
+    /// répéter coûterait quatre octets pour une information que le canal réécrit de toute façon avec
+    /// l'expéditeur réel.
     /// </summary>
     public readonly struct AvatarGesture
     {
         /// <summary>Taille du message, invariable. Un message d'une autre taille est rejeté.</summary>
-        public const int ByteCount = 9;
+        public const int ByteCount = 5;
 
         /// <summary>
         /// Durée maximale transmissible, la durée voyageant en centièmes de seconde sur un octet.
@@ -67,60 +68,43 @@ namespace Donjon.Core.Net
         /// </summary>
         public float Pitch { get; }
 
-        /// <summary>
-        /// Écrit le message, précédé de l'identifiant du joueur qui l'a joué.
-        ///
-        /// L'auteur voyage dans le message et non dans l'enveloppe : chez un client, l'expéditeur
-        /// du paquet est l'hôte, qui relaie — le seul moyen de savoir de quel coéquipier il s'agit
-        /// est de le lire ici.
-        /// </summary>
-        public byte[] ToBytes(int playerId)
+        /// <summary>Pose le geste dans le tampon du canal, à la suite des messages de la même image.</summary>
+        public void Write(ref NetWriter writer)
         {
-            byte[] data = new byte[ByteCount];
-
-            data[0] = (byte)Kind;
-            data[1] = (byte)Weapon;
-            data[2] = (byte)Spell;
-            data[3] = (byte)Mathf.RoundToInt(Mathf.Clamp(Seconds, 0f, MaxSeconds) * 100f);
-            data[4] = (byte)Mathf.Clamp(Mathf.RoundToInt(Pitch) + PitchOffset, 0, 255);
-
-            data[5] = (byte)playerId;
-            data[6] = (byte)(playerId >> 8);
-            data[7] = (byte)(playerId >> 16);
-            data[8] = (byte)(playerId >> 24);
-
-            return data;
+            writer.WriteByte((byte)Kind);
+            writer.WriteByte((byte)Weapon);
+            writer.WriteByte((byte)Spell);
+            writer.WriteByte((byte)Mathf.RoundToInt(Mathf.Clamp(Seconds, 0f, MaxSeconds) * 100f));
+            writer.WriteByte((byte)Mathf.Clamp(Mathf.RoundToInt(Pitch) + PitchOffset, 0, 255));
         }
 
         /// <summary>
-        /// Relit un message reçu. Rend faux sur tout ce qui n'a pas la bonne taille : le canal de
-        /// données fiables est partagé, et un jour quelque chose d'autre y passera.
+        /// Relit un geste reçu. Rend faux sur ce qui n'a pas la bonne taille : le canal est partagé,
+        /// et une machine qui ne jouerait pas la même version du jeu y mettrait autre chose.
         /// </summary>
-        public static bool TryRead(ArraySegment<byte> data, out int playerId, out AvatarGesture gesture)
+        public static bool TryRead(ArraySegment<byte> data, out AvatarGesture gesture)
         {
-            playerId = 0;
             gesture = default;
 
-            if (data.Array == null || data.Count != ByteCount)
+            if (data.Count != ByteCount)
             {
                 return false;
             }
 
-            byte[] bytes = data.Array;
-            int start = data.Offset;
+            NetReader reader = new NetReader(data);
 
-            gesture = new AvatarGesture(
-                (AvatarGestureKind)bytes[start],
-                (WeaponType)bytes[start + 1],
-                (WeaponSpell)bytes[start + 2],
-                bytes[start + 3] / 100f,
-                bytes[start + 4] - PitchOffset);
+            AvatarGestureKind kind = (AvatarGestureKind)reader.ReadByte();
+            WeaponType weapon = (WeaponType)reader.ReadByte();
+            WeaponSpell spell = (WeaponSpell)reader.ReadByte();
+            float seconds = reader.ReadByte() / 100f;
+            float pitch = reader.ReadByte() - PitchOffset;
 
-            playerId = bytes[start + 5]
-                       | (bytes[start + 6] << 8)
-                       | (bytes[start + 7] << 16)
-                       | (bytes[start + 8] << 24);
+            if (!reader.IsIntact)
+            {
+                return false;
+            }
 
+            gesture = new AvatarGesture(kind, weapon, spell, seconds, pitch);
             return true;
         }
     }

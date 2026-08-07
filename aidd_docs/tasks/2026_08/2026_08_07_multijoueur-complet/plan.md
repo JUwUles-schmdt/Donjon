@@ -1,6 +1,6 @@
 ---
 objective: "Tout ce qui se produit dans une partie à plusieurs — ennemis, dégâts, trouvailles, cagnotte, paliers, issue d'un niveau — est décidé une seule fois par l'hôte, et chaque joueur en voit le même résultat."
-status: pending
+status: in-progress
 ---
 
 <!-- Fill or omit these sections; never add, rename, or reorder one. -->
