@@ -16,6 +16,12 @@ namespace Donjon.Gameplay.Levels.Hunt
     /// Il ne mord pas. Un niveau facile doit pouvoir se rater par maladresse et non par usure, et
     /// des rats qui grignoteraient l'équipe pendant qu'elle court après eux ajouteraient une
     /// difficulté qui n'est pas celle qu'on veut poser.
+    ///
+    /// En partie, il ne détale que chez l'hôte. Ce n'est pas une question de latence mais de
+    /// divergence : la fuite se calcule à partir du joueur le plus proche, et deux machines ne
+    /// désignent pas le même — chacune verrait donc son rat partir dans une autre direction, et
+    /// l'écart grandirait à chaque image. Ailleurs, sa pose arrive par la réplication de sa
+    /// transformation, interpolée, et c'est exactement ce qu'on veut voir d'une bête qui court.
     /// </summary>
     [RequireComponent(typeof(EnemyHealth))]
     public class Rat : MonoBehaviour
@@ -40,6 +46,7 @@ namespace Donjon.Gameplay.Levels.Hunt
         [SerializeField] private float _bodyRadius = 0.4f;
 
         private EnemyHealth _health;
+        private NetworkedEnemy _enemy;
         private Vector3 _anchor;
         private Vector3 _wanderDirection;
         private float _nextWanderTime;
@@ -47,6 +54,7 @@ namespace Donjon.Gameplay.Levels.Hunt
         private void Awake()
         {
             _health = GetComponent<EnemyHealth>();
+            _enemy = GetComponent<NetworkedEnemy>();
 
             // Le point d'ancrage est celui où il entre en jeu : le déplacement se fait au transform,
             // qui ne teste aucune collision, et sans lui un rat effrayé traverserait le mur de la
@@ -57,7 +65,7 @@ namespace Donjon.Gameplay.Levels.Hunt
 
         private void Update()
         {
-            if (_health == null || !_health.IsAlive)
+            if (!NetworkedEnemy.Simulates(_enemy) || _health == null || !_health.IsAlive)
             {
                 return;
             }

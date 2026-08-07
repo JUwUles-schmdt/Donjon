@@ -24,9 +24,13 @@ namespace Donjon.Gameplay.Combat
         /// <summary>
         /// L'effectif à prendre en compte.
         ///
-        /// La session fait foi quand elle existe : c'est elle qui connaît la composition, y compris
-        /// celle d'un joueur dont l'avatar n'a pas encore été posé. Les avatars présents servent de
-        /// repli pour une scène ouverte directement dans l'éditeur, et un seul joueur à défaut.
+        /// La session fait foi, et elle seule : c'est elle qui connaît la composition de la partie,
+        /// y compris celle d'un joueur dont l'avatar n'a pas encore été posé. Compter les avatars
+        /// présents donnerait un boss dont les points de vie dépendent de ce que cette machine a eu
+        /// le temps de recevoir — c'est-à-dire deux boss différents dans la même partie.
+        ///
+        /// Les avatars ne servent plus que de repli pour une scène ouverte directement dans
+        /// l'éditeur, où il n'y a pas de session du tout, et un seul joueur à défaut.
         /// </summary>
         public static int PlayerCount
         {

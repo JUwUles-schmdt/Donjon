@@ -37,6 +37,13 @@ namespace Donjon.Core.Net
         Economie = 6,
 
         /// <summary>La composition de la session : qui est là, et sous quel nom.</summary>
-        Roster = 7
+        Roster = 7,
+
+        /// <summary>
+        /// Un ennemi vient de tomber. Distinct de son état parce que c'est la seule chose dont on ne
+        /// peut pas se passer : des points de vie manqués se rattrapent au message suivant, une mort
+        /// manquée laisse une créature debout chez l'un et morte chez l'autre.
+        /// </summary>
+        EnnemiVaincu = 8
     }
 }

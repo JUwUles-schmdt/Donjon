@@ -1,3 +1,4 @@
+using Donjon.Core.Net;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Combat
@@ -14,6 +15,11 @@ namespace Donjon.Gameplay.Combat
     /// L'annonce bat au lieu de rester fixe : une teinte immobile se confond avec la couleur propre
     /// de l'ennemi pour qui le voit du coin de l'œil, et c'est précisément à celui-là qu'elle est
     /// destinée — l'autre le regardait déjà.
+    ///
+    /// En partie, la posture est décidée chez l'hôte et annoncée aux autres. C'est ce qui donne son
+    /// prix à l'annonce : elle n'a de sens que si le coup qu'elle promet part bien, et un client qui
+    /// déciderait de sa propre couleur montrerait une préparation sans coup au bout — ou pire, un
+    /// coup sans préparation. Ce qu'on voit venir doit être ce qui vient.
     /// </summary>
     [DisallowMultipleComponent]
     public class EnemyTelegraph : MonoBehaviour
@@ -31,6 +37,7 @@ namespace Donjon.Gameplay.Combat
 
         private Renderer _renderer;
         private MaterialPropertyBlock _block;
+        private NetworkedEnemy _enemy;
         private Color _restingColor = Color.white;
         private EnemyStance _stance = EnemyStance.Veille;
 
@@ -39,15 +46,31 @@ namespace Donjon.Gameplay.Combat
 
         /// <summary>
         /// Annonce ce que l'ennemi fait. Appelée à chaque image sans dommage : la teinte n'est
-        /// calculée qu'une fois, en fin d'image.
+        /// calculée qu'une fois en fin d'image, et le réseau n'entend parler que des changements.
+        ///
+        /// Chez un client, l'appel est sans effet : sa créature n'est qu'un reflet, et sa posture
+        /// vient de celui qui la simule.
         /// </summary>
         public void SetStance(EnemyStance stance)
         {
+            if (!NetworkedEnemy.Simulates(_enemy))
+            {
+                return;
+            }
+
+            if (_stance == stance)
+            {
+                return;
+            }
+
             _stance = stance;
+            Announce();
         }
 
         private void Awake()
         {
+            _enemy = GetComponent<NetworkedEnemy>();
+
             // Le sien d'abord, celui d'un enfant à défaut : un ennemi en plusieurs morceaux porte
             // son comportement sur un nœud vide, et c'est sa forme qu'il faut teinter.
             _renderer = GetComponent<Renderer>();
@@ -71,6 +94,16 @@ namespace Donjon.Gameplay.Combat
             }
         }
 
+        private void OnEnable()
+        {
+            NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
         /// <summary>
         /// Teinte en fin d'image, une fois que l'ennemi a décidé de ce qu'il faisait : peinte plus
         /// tôt, l'annonce aurait une image de retard sur le coup qu'elle annonce.
@@ -78,6 +111,44 @@ namespace Donjon.Gameplay.Combat
         private void LateUpdate()
         {
             Paint(ColorFor(_stance));
+        }
+
+        /// <summary>
+        /// La posture ne part qu'à ses changements — quatre valeurs, qui tiennent des secondes
+        /// chacune. La faire voyager à chaque image coûterait un flux permanent pour une valeur
+        /// immobile, ce qui est exactement ce que ce canal ne sait pas porter.
+        /// </summary>
+        private void Announce()
+        {
+            if (_enemy == null || !_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            {
+                return;
+            }
+
+            writer.WriteByte((byte)_stance);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        private void OnStateReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if (reader.ReadByte() != NetworkedEnemy.AspectPosture)
+            {
+                return;
+            }
+
+            byte stance = reader.ReadByte();
+
+            if (reader.IsIntact)
+            {
+                _stance = (EnemyStance)stance;
+            }
         }
 
         private Color ColorFor(EnemyStance stance)

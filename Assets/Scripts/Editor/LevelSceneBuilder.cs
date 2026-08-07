@@ -546,26 +546,37 @@ namespace Donjon.Editor
                 new Vector3(9f, 0.35f, 4f)
             };
 
+            GameObject burrowRoot = FindOrCreate("Burrows");
+            burrowRoot.transform.SetParent(root.transform, false);
+
+            Transform[] posts = new Transform[burrows.Length];
+
+            // Les rats que les montages antérieurs avaient posés dans la cave s'en vont : ils ne
+            // sont plus du décor mais des créatures que l'hôte lâche. Laissés là, ils cohabiteraient
+            // avec ceux qu'on lâche, se simuleraient sur chaque machine et fausseraient le compte.
+            for (int i = 0; i < burrows.Length; i++)
+            {
+                DestroyByName($"Rat{i + 1}");
+            }
+
             for (int i = 0; i < burrows.Length; i++)
             {
                 // Un terrier par salle, à tour de rôle : les rats ne fuient que dans la leur — leur
                 // secteur fait douze unités, une salle en fait trente — et une cave étendue oblige
                 // donc à les chasser pièce par pièce plutôt qu'en tournant au même endroit.
-                Vector3 burrow = rooms[i % rooms.Count] + burrows[i];
-
-                GameObject rat = EnsurePrimitive($"Rat{i + 1}", PrimitiveType.Capsule, burrow);
-                rat.transform.localScale = new Vector3(0.5f, 0.35f, 0.5f);
-                MaterialBuilder.Paint(rat, "Rat", Palette.Rat);
-
-                // Peu de points de vie : ce qui coûte, c'est de le toucher, pas de l'abattre.
-                EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(rat), "_maxHealth", 8f);
-
-                Rat component = EnsureComponent<Rat>(rat);
-                EditorSerialization.SetFloat(component, "_fleeRadius", 7f);
-                EditorSerialization.SetFloat(component, "_fleeSpeed", 6.5f);
-                EditorSerialization.SetFloat(component, "_wanderSpeed", 1.8f);
-                EditorSerialization.SetFloat(component, "_roamRadius", 12f);
+                //
+                // Ce ne sont plus les rats qui sont posés ici mais leurs terriers : la cave ne
+                // contient qu'un repère par bête, et c'est l'hôte qui les lâche à l'ouverture, une
+                // seule fois pour toute l'équipe.
+                posts[i] = FindOrCreateChild(burrowRoot.transform, $"Burrow{i + 1}").transform;
+                posts[i].position = rooms[i % rooms.Count] + burrows[i];
             }
+
+            // Le prefab n'est chargé qu'ici, la scène du niveau étant ouverte depuis longtemps :
+            // chargé avant elle, il deviendrait une référence morte qui s'écrirait « None » sans
+            // erreur, et la cave n'aurait aucun rat sans que rien ne le dise.
+            EditorSerialization.SetReference(controller, "_ratPrefab", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.RatName));
+            EditorSerialization.SetArray(controller, "_burrows", posts);
         }
 
         /// <summary>Côté du dédale aux coffres, en cases. Quinze : on s'y perd, et c'est le sujet.</summary>

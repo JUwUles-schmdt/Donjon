@@ -46,6 +46,13 @@ namespace Donjon.Editor
             // prefab les rechargent depuis la base de données, une fois chacun ouvert.
             AssetDatabase.SaveAssets();
 
+            // Les ennemis deviennent des prefabs avant que les scènes ne les référencent : une
+            // scène ne peut charger que ce qui est déjà écrit, et l'ordre inverse lui laisserait des
+            // liaisons vides sans qu'aucune erreur ne le dise.
+            EnemyPrefabBuilder.BuildAll();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
             SceneBuilder.BuildAll();
 
             AssetDatabase.SaveAssets();

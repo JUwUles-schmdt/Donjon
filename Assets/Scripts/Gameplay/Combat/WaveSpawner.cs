@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Donjon.Core.Net;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Combat
@@ -12,13 +13,15 @@ namespace Donjon.Gameplay.Combat
     /// c'est justement pour cela qu'il ne décide de rien : il ne sait ni quand lâcher, ni combien,
     /// ni ce que la fin d'une fournée doit déclencher. Il recopie, il compte, il annonce.
     ///
-    /// Les modèles sont recopiés depuis la scène plutôt que chargés depuis des prefabs : c'est ce
-    /// que fait déjà tout le montage du jeu, et cela permet à un niveau de mélanger des ennemis
-    /// venus d'ailleurs sans qu'aucun d'eux ait à exister en tant qu'asset.
+    /// Deux choses le rendent commun aux machines d'une partie. Les naissances passent par
+    /// <see cref="NetSpawner"/>, donc n'ont lieu qu'une fois, chez l'hôte ; et le tirage du modèle
+    /// puise dans la suite de hasard du niveau, la même partout, plutôt que dans le hasard du
+    /// moteur, qui n'appartient qu'à la machine où il tourne. Sans le second, deux joueurs verraient
+    /// tomber deux vagues différentes dès la première.
     /// </summary>
     public class WaveSpawner : MonoBehaviour
     {
-        [Tooltip("Les ennemis à recopier, tenus éteints dans la scène.")]
+        [Tooltip("Les ennemis à faire naître : prefabs réseau, ou modèles tenus éteints dans la scène.")]
         [SerializeField] private List<GameObject> _templates = new List<GameObject>();
 
         [Tooltip("Les endroits où ils apparaissent. À défaut, autour de ce composant.")]
@@ -48,6 +51,11 @@ namespace Donjon.Gameplay.Combat
         /// <summary>
         /// Lâche une fournée. Les modèles sont tirés au hasard : c'est ce qui fait qu'une vague
         /// n'annonce pas la suivante, et que se préparer à ce qui vient de tomber ne sert à rien.
+        ///
+        /// Le tirage puise dans la suite du niveau et l'écart autour du point de naissance aussi :
+        /// les deux machines doivent y puiser au même moment et dans le même ordre, faute de quoi
+        /// tout ce qui suivra dans le niveau sera décalé. C'est pour cela que le tirage a lieu même
+        /// chez un client, qui n'en fera rien — ce qui compte est qu'il avance sa suite du même pas.
         /// </summary>
         public void SpawnWave(int count)
         {
@@ -59,16 +67,22 @@ namespace Donjon.Gameplay.Combat
 
             for (int i = 0; i < count; i++)
             {
-                GameObject template = _templates[UnityEngine.Random.Range(0, _templates.Count)];
+                GameObject template = _templates[SessionRandom.Level.Next(_templates.Count)];
+                Vector3 position = SpawnPosition();
 
                 if (template == null)
                 {
                     continue;
                 }
 
-                GameObject spawned = Instantiate(template, SpawnPosition(), Quaternion.identity);
+                GameObject spawned = NetSpawner.Spawn(template, position);
+
+                if (spawned == null)
+                {
+                    continue;
+                }
+
                 spawned.name = $"{template.name} (vague)";
-                spawned.SetActive(true);
                 _spawned.Add(spawned);
             }
 
@@ -80,10 +94,7 @@ namespace Donjon.Gameplay.Combat
         {
             foreach (GameObject spawned in _spawned)
             {
-                if (spawned != null)
-                {
-                    Destroy(spawned);
-                }
+                NetSpawner.Despawn(spawned);
             }
 
             _spawned.Clear();
@@ -113,11 +124,17 @@ namespace Donjon.Gameplay.Combat
         private Vector3 SpawnPosition()
         {
             Vector3 origin = _spawnPoints.Count > 0
-                ? _spawnPoints[UnityEngine.Random.Range(0, _spawnPoints.Count)].position
+                ? _spawnPoints[SessionRandom.Level.Next(_spawnPoints.Count)].position
                 : transform.position;
 
-            Vector2 offset = UnityEngine.Random.insideUnitCircle * _spread;
-            return origin + new Vector3(offset.x, 0f, offset.y);
+            // L'écart est tiré en coordonnées polaires plutôt que par un point dans un disque : le
+            // tirage d'Unity qui rendait ce point est celui de la machine, et deux machines n'en
+            // obtiendraient pas le même. Deux tirages de la suite du niveau, eux, sont les mêmes
+            // partout — et la racine garde la répartition uniforme sur le disque.
+            float angle = SessionRandom.Level.Range(0f, Mathf.PI * 2f);
+            float radius = _spread * Mathf.Sqrt(SessionRandom.Level.NextFloat());
+
+            return origin + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
         }
     }
 }
