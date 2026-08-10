@@ -1,3 +1,4 @@
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using UnityEngine;
 
@@ -14,9 +15,14 @@ namespace Donjon.Gameplay.Levels.Pirate
     ///
     /// Elle est plus rapide que le navire : une poursuivante moins rapide n'aborderait jamais et ne
     /// serait qu'un décor qui suit. C'est ce qui oblige à la traiter au canon avant qu'elle n'arrive.
+    ///
+    /// L'abordage se déclenche là où on la fait manœuvrer, et ses pirates naissent de l'hôte. Deux
+    /// machines qui accrochaient chacune de leur côté déposaient chacune ses deux hommes, à deux
+    /// endroits que deux tirages avaient choisis : il y en avait quatre en jeu, dont deux que
+    /// personne ne pouvait abattre.
     /// </summary>
     [RequireComponent(typeof(EnemyHealth))]
-    public class BoardingSkiff : MonoBehaviour
+    public class BoardingSkiff : MonoBehaviour, ISimulatedBrain
     {
         /// <summary>Ce que la chaloupe est en train de faire.</summary>
         public enum Action
@@ -32,7 +38,7 @@ namespace Donjon.Gameplay.Levels.Pirate
         [Tooltip("Le navire des joueurs, qu'elle poursuit et aborde.")]
         [SerializeField] private ShipController _ship;
 
-        [Tooltip("Le pirate à recopier, tenu éteint dans la scène.")]
+        [Tooltip("Le pirate à débarquer, né de l'hôte. C'est un prefab du réseau.")]
         [SerializeField] private GameObject _boarderTemplate;
 
         [Header("Poursuite")]
@@ -55,8 +61,19 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private EnemyHealth _health;
         private EnemyTelegraph _telegraph;
+        private NetworkedEnemy _enemy;
         private Action _action = Action.Veille;
         private float _actionEndsAt;
+
+        /// <summary>Ce qu'on a annoncé de son geste, pour ne reparler qu'à ses changements.</summary>
+        private Action _announcedAction = Action.Veille;
+
+        /// <summary>
+        /// Le temps écoulé pour cette chaloupe depuis son éveil, en pas de simulation. Ses délais
+        /// s'y fient plutôt qu'à <c>Time.time</c>, qui ne bouge pas entre deux pas rejoués dans la
+        /// même image de rattrapage.
+        /// </summary>
+        private float _simulatedTime;
 
         /// <summary>Ce qu'elle fait, dans le détail.</summary>
         public Action CurrentAction => _action;
@@ -89,14 +106,38 @@ namespace Donjon.Gameplay.Levels.Pirate
         {
             _health = GetComponent<EnemyHealth>();
             _telegraph = GetComponent<EnemyTelegraph>();
+            _enemy = GetComponent<NetworkedEnemy>();
         }
 
-        private void Update()
+        private void OnEnable()
         {
+            NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="Donjon.Core.Net.SimulationPump"/> — au tick
+        /// réseau en partie, à l'image hors ligne.
+        /// </summary>
+        public void Simulate(float delta)
+        {
+            // Chez qui ne la simule pas, elle ne poursuit ni n'aborde : sa course arrive par la
+            // réplication de sa pose, et ce qu'elle arme par le canal.
+            if (!NetworkedEnemy.Simulates(_enemy))
+            {
+                _telegraph?.SetStance(Stance);
+                return;
+            }
+
             if (_level == null || !_level.IsRunning || _ship == null || _health == null || !_health.IsAlive)
             {
                 _action = Action.Veille;
                 _telegraph?.SetStance(Stance);
+                AnnounceActionIfChanged();
                 return;
             }
 
@@ -111,11 +152,11 @@ namespace Donjon.Gameplay.Levels.Pirate
                     break;
 
                 case Action.Approche:
-                    Approcher();
+                    Approcher(delta);
                     break;
 
                 case Action.Abordage:
-                    if (Time.time >= _actionEndsAt)
+                    if (_simulatedTime >= _actionEndsAt)
                     {
                         _action = Action.Escorte;
                     }
@@ -126,18 +167,64 @@ namespace Donjon.Gameplay.Levels.Pirate
                     // Vidée de ses pirates, elle reste dans les eaux du navire : elle n'est plus
                     // une menace mais une cible, et la laisser filer priverait le canon de la
                     // seule chose qu'il puisse faire entre deux bordées.
-                    Suivre(_boardingDistance);
+                    Suivre(_boardingDistance, delta);
                     break;
             }
 
             _telegraph?.SetStance(Stance);
+            AnnounceActionIfChanged();
+            _simulatedTime += delta;
         }
 
-        private void Approcher()
+        /// <summary>
+        /// Fait savoir ce qu'elle arme. Sa course se lit dans sa pose ; les derniers mètres avant
+        /// l'accrochage, non — c'est une teinte, et une teinte ne voyage pas d'elle-même. Or c'est
+        /// exactement le signal qui dit qu'il faut la couler maintenant ou dégager le pont.
+        /// </summary>
+        private void AnnounceActionIfChanged()
+        {
+            if (_action == _announcedAction || _enemy == null)
+            {
+                return;
+            }
+
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            {
+                return;
+            }
+
+            _announcedAction = _action;
+            writer.WriteByte((byte)_action);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        private void OnStateReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if (reader.ReadByte() != NetworkedEnemy.AspectPosture)
+            {
+                return;
+            }
+
+            byte action = reader.ReadByte();
+
+            if (reader.IsIntact)
+            {
+                _action = (Action)action;
+            }
+        }
+
+        private void Approcher(float delta)
         {
             if (DistanceToShip() > _boardingDistance)
             {
-                Suivre(0f);
+                Suivre(0f, delta);
                 return;
             }
 
@@ -148,11 +235,15 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// Débarque ses pirates sur le pont. Ils naissent hors de toute hiérarchie : ce qui est
         /// rattaché au navire hérite de son échelle, et un pirate accroché à la coque se retrouverait
         /// étiré à ses proportions.
+        ///
+        /// Le navire ne leur est pas donné ici : un prefab né du réseau paraît aussi chez ceux qui
+        /// ne l'ont pas créé, et là il n'y a personne pour lui tendre la référence. C'est le
+        /// contrôleur du niveau qui la lui donne à son apparition, des deux côtés du fil.
         /// </summary>
         private void Aborder()
         {
             _action = Action.Abordage;
-            _actionEndsAt = Time.time + BoardingSeconds;
+            _actionEndsAt = _simulatedTime + BoardingSeconds;
 
             if (_boarderTemplate == null)
             {
@@ -167,35 +258,37 @@ namespace Donjon.Gameplay.Levels.Pirate
                                + _ship.transform.right * Random.Range(-2f, 2f)
                                + _ship.transform.forward * Random.Range(-6f, 2f);
 
-                GameObject boarder = Instantiate(_boarderTemplate, spot, Quaternion.identity);
-                boarder.name = $"{name} — pirate {i + 1}";
-                boarder.SetActive(true);
-                boarder.GetComponent<PirateBoarder>()?.Board(_ship);
+                GameObject boarder = NetSpawner.Spawn(_boarderTemplate, spot, Quaternion.identity);
+
+                if (boarder != null)
+                {
+                    boarder.name = $"{name} — pirate {i + 1}";
+                }
             }
         }
 
         /// <summary>Fait route sur le navire, en s'arrêtant à la distance demandée.</summary>
-        private void Suivre(float standoff)
+        private void Suivre(float standoff, float delta)
         {
-            Vector3 delta = _ship.transform.position - transform.position;
-            delta.y = 0f;
+            Vector3 toShip = _ship.transform.position - transform.position;
+            toShip.y = 0f;
 
-            if (delta.sqrMagnitude <= 0.0001f)
+            if (toShip.sqrMagnitude <= 0.0001f)
             {
                 return;
             }
 
-            Vector3 direction = delta.normalized;
+            Vector3 direction = toShip.normalized;
             transform.rotation = Quaternion.LookRotation(direction);
 
-            if (delta.magnitude <= standoff)
+            if (toShip.magnitude <= standoff)
             {
                 // À poste : elle suit l'erre du navire au lieu de lui rentrer dedans.
-                transform.position += _ship.Velocity * Time.deltaTime;
+                transform.position += _ship.Velocity * delta;
                 return;
             }
 
-            transform.position += direction * (_speed * Time.deltaTime);
+            transform.position += direction * (_speed * delta);
         }
 
         private float DistanceToShip()

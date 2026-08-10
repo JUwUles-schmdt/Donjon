@@ -32,7 +32,7 @@ namespace Donjon.Gameplay.Levels.Chess
     /// de sa transformation, et ce qui change par sauts — ses points de vie, ce qu'elle arme, sa
     /// chute — part par le canal. Ailleurs, elle ne fait que rejouer ce qu'on lui annonce.
     /// </summary>
-    public class ChessPiece : MonoBehaviour, IDamageable
+    public class ChessPiece : MonoBehaviour, IDamageable, ISimulatedBrain
     {
         /// <summary>Ce par quoi les points de vie sont multipliés pour tenir dans deux octets.</summary>
         private const float HealthScale = 10f;
@@ -121,6 +121,13 @@ namespace Donjon.Gameplay.Levels.Chess
         private Action _announcedAction = Action.Traque;
 
         private Vector3 _anchor;
+
+        /// <summary>
+        /// Le temps écoulé pour cette pièce depuis son éveil, en pas de simulation. Ses délais s'y
+        /// fient plutôt qu'à <c>Time.time</c>, qui ne bouge pas entre deux pas rejoués dans la même
+        /// image de rattrapage — un délai qui s'y fierait tournerait à la mauvaise cadence.
+        /// </summary>
+        private float _simulatedTime;
 
         /// <summary>Émis quand la pièce tombe.</summary>
         public event Action<ChessPiece> Defeated;
@@ -258,7 +265,11 @@ namespace Donjon.Gameplay.Levels.Chess
             NetMessageRelay.Forget(NetMessageKind.EnnemiVaincu, OnDefeatReceived);
         }
 
-        private void Update()
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="Donjon.Core.Net.SimulationPump"/> — au tick
+        /// réseau en partie, à l'image hors ligne.
+        /// </summary>
+        public void Simulate(float delta)
         {
             if (!IsAlive)
             {
@@ -277,7 +288,7 @@ namespace Donjon.Gameplay.Levels.Chess
             switch (_action)
             {
                 case Action.Traque:
-                    Traquer();
+                    Traquer(delta);
                     break;
 
                 case Action.AnnonceFrappe:
@@ -316,12 +327,13 @@ namespace Donjon.Gameplay.Levels.Chess
                     break;
 
                 case Action.Charge:
-                    Charger();
+                    Charger(delta);
                     break;
             }
 
             _telegraph?.SetStance(Stance);
             AnnounceActionIfChanged();
+            _simulatedTime += delta;
         }
 
         /// <summary>
@@ -447,7 +459,7 @@ namespace Donjon.Gameplay.Levels.Chess
         /// Se rapproche, ou arme ce qu'elle s'apprête à faire. Rien ne part d'ici : cette méthode ne
         /// fait qu'annoncer, et le coup tombe une fois l'annonce écoulée.
         /// </summary>
-        private void Traquer()
+        private void Traquer(float delta)
         {
             PlayerHealth cible = FindNearestPlayer();
 
@@ -467,7 +479,7 @@ namespace Donjon.Gameplay.Levels.Chess
             {
                 Regarder(cible.transform.position);
 
-                if (Time.time >= _nextHitTime)
+                if (_simulatedTime >= _nextHitTime)
                 {
                     Begin(Action.AnnonceFrappe, _telegraphSeconds);
                 }
@@ -477,7 +489,7 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
-            Avancer(cible.transform.position);
+            Avancer(cible.transform.position, delta);
         }
 
         /// <summary>
@@ -486,12 +498,12 @@ namespace Donjon.Gameplay.Levels.Chess
         /// </summary>
         private bool Annonce()
         {
-            return Time.time >= _actionEndsAt;
+            return _simulatedTime >= _actionEndsAt;
         }
 
         private void Frapper()
         {
-            _nextHitTime = Time.time + _secondsBetweenHits;
+            _nextHitTime = _simulatedTime + _secondsBetweenHits;
 
             // Qui s'est écarté pendant l'annonce n'est plus là : la portée est réévaluée au moment
             // du coup, jamais à celui où il a été décidé.
@@ -504,7 +516,7 @@ namespace Donjon.Gameplay.Levels.Chess
         private void Begin(Action action, float duration)
         {
             _action = action;
-            _actionEndsAt = Time.time + duration;
+            _actionEndsAt = _simulatedTime + duration;
         }
 
         /// <summary>
@@ -514,7 +526,7 @@ namespace Donjon.Gameplay.Levels.Chess
         /// teste aucune collision. Sans lui, une pièce lancée à la poursuite d'un joueur
         /// traverserait le mur du fond et irait le chercher dans la salle suivante.
         /// </summary>
-        private void Avancer(Vector3 destination)
+        private void Avancer(Vector3 destination, float delta)
         {
             Vector3 direction = FlatDirectionTo(destination);
 
@@ -523,7 +535,7 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
-            float step = _moveSpeed * Time.deltaTime;
+            float step = _moveSpeed * delta;
 
             // Un mur devant, et elle n'avance pas : le secteur la retenait dans sa salle, mais
             // rien ne la retenait devant une cloison qu'elle traversait pour aller chercher
@@ -562,12 +574,12 @@ namespace Donjon.Gameplay.Levels.Chess
         /// </summary>
         private bool TryAnnounceAbility(PlayerHealth cible)
         {
-            if (_abilities.Count == 0 || Time.time < _nextAbilityTime)
+            if (_abilities.Count == 0 || _simulatedTime < _nextAbilityTime)
             {
                 return false;
             }
 
-            _nextAbilityTime = Time.time + _secondsBetweenAbilities;
+            _nextAbilityTime = _simulatedTime + _secondsBetweenAbilities;
 
             // Le tirage se fait même quand la pièce n'a qu'une capacité : c'est ce qui rend le
             // pion imprévisible, et non simplement lent.
@@ -699,9 +711,9 @@ namespace Donjon.Gameplay.Levels.Chess
             return true;
         }
 
-        private void Charger()
+        private void Charger(float delta)
         {
-            float step = _chargeSpeed * Time.deltaTime;
+            float step = _chargeSpeed * delta;
 
             // Une charge qui rencontre un mur s'y casse : elle s'arrête là, et la pièce reprend
             // sa traque. C'est aussi ce qui récompense l'équipe qui s'écarte au bon moment —
@@ -732,7 +744,7 @@ namespace Donjon.Gameplay.Levels.Chess
                 }
             }
 
-            if (Time.time >= _actionEndsAt)
+            if (_simulatedTime >= _actionEndsAt)
             {
                 Begin(Action.Traque, 0f);
             }

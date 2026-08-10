@@ -32,7 +32,7 @@ namespace Donjon.Gameplay.Levels.Vault
     /// équipe qui le fuit fuit bien la même masse au même tournant.
     /// </summary>
     [RequireComponent(typeof(EnemyHealth))]
-    public class MazeStalker : MonoBehaviour
+    public class MazeStalker : MonoBehaviour, ISimulatedBrain
     {
         /// <summary>Ce que le géant est en train de faire.</summary>
         public enum Action
@@ -89,6 +89,13 @@ namespace Donjon.Gameplay.Levels.Vault
         private float _actionEndsAt;
         private float _nextHitTime;
 
+        /// <summary>
+        /// Le temps écoulé pour ce géant depuis son éveil, en pas de simulation. Ses délais s'y
+        /// fient plutôt qu'à <c>Time.time</c>, qui ne bouge pas entre deux pas rejoués dans la même
+        /// image de rattrapage.
+        /// </summary>
+        private float _simulatedTime;
+
         public Action CurrentAction => _action;
 
         /// <summary>Ce qu'il fait, dit dans les termes communs à tous les ennemis.</summary>
@@ -130,7 +137,11 @@ namespace Donjon.Gameplay.Levels.Vault
             NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
         }
 
-        private void Update()
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="Donjon.Core.Net.SimulationPump"/> — au tick
+        /// réseau en partie, à l'image hors ligne.
+        /// </summary>
+        public void Simulate(float delta)
         {
             if (_health == null || !_health.IsAlive)
             {
@@ -149,7 +160,7 @@ namespace Donjon.Gameplay.Levels.Vault
             switch (_action)
             {
                 case Action.AnnonceFrappe:
-                    if (Time.time >= _actionEndsAt)
+                    if (_simulatedTime >= _actionEndsAt)
                     {
                         Frapper();
                     }
@@ -157,16 +168,17 @@ namespace Donjon.Gameplay.Levels.Vault
                     break;
 
                 case Action.Poursuite:
-                    Poursuivre();
+                    Poursuivre(delta);
                     break;
 
                 default:
-                    Ronder();
+                    Ronder(delta);
                     break;
             }
 
             _telegraph?.SetStance(Stance);
             AnnounceActionIfChanged();
+            _simulatedTime += delta;
         }
 
         /// <summary>
@@ -218,26 +230,26 @@ namespace Donjon.Gameplay.Levels.Vault
         /// Tant qu'il marche, il regarde devant lui — c'est en marchant qu'il repère l'équipe, et
         /// non en s'arrêtant pour chercher.
         /// </summary>
-        private void Ronder()
+        private void Ronder(float delta)
         {
             if (Voir(out PlayerHealth vu))
             {
                 _lastSeen = vu.transform.position;
-                _forgetsAt = Time.time + _memorySeconds;
+                _forgetsAt = _simulatedTime + _memorySeconds;
                 _action = Action.Poursuite;
                 return;
             }
 
-            Vector3 delta = _waypoint - transform.position;
-            delta.y = 0f;
+            Vector3 toWaypoint = _waypoint - transform.position;
+            toWaypoint.y = 0f;
 
-            if (delta.magnitude <= 0.35f)
+            if (toWaypoint.magnitude <= 0.35f)
             {
                 ChoisirCouloir();
                 return;
             }
 
-            if (!Avancer(delta.normalized, _patrolSpeed))
+            if (!Avancer(toWaypoint.normalized, _patrolSpeed, delta))
             {
                 // Un pas bloqué alors qu'il se croyait en chemin : le couloir n'est pas celui qu'il
                 // pensait. Il redemande sa direction plutôt que de pousser contre la pierre.
@@ -296,25 +308,25 @@ namespace Donjon.Gameplay.Levels.Vault
         /// c'est une ligne droite, donc un couloir — la seule situation où marcher droit sur sa
         /// cible a un sens dans un dédale.
         /// </summary>
-        private void Poursuivre()
+        private void Poursuivre(float delta)
         {
             if (Voir(out PlayerHealth vu))
             {
                 _lastSeen = vu.transform.position;
-                _forgetsAt = Time.time + _memorySeconds;
+                _forgetsAt = _simulatedTime + _memorySeconds;
 
                 if (FlatDistanceTo(vu.transform.position) <= _range)
                 {
-                    if (Time.time >= _nextHitTime)
+                    if (_simulatedTime >= _nextHitTime)
                     {
                         _action = Action.AnnonceFrappe;
-                        _actionEndsAt = Time.time + _telegraphSeconds;
+                        _actionEndsAt = _simulatedTime + _telegraphSeconds;
                     }
 
                     return;
                 }
             }
-            else if (Time.time >= _forgetsAt)
+            else if (_simulatedTime >= _forgetsAt)
             {
                 // Perdu de vue depuis assez longtemps : il reprend sa ronde là où il se trouve.
                 _action = Action.Ronde;
@@ -322,10 +334,10 @@ namespace Donjon.Gameplay.Levels.Vault
                 return;
             }
 
-            Vector3 delta = _lastSeen - transform.position;
-            delta.y = 0f;
+            Vector3 toTarget = _lastSeen - transform.position;
+            toTarget.y = 0f;
 
-            if (delta.magnitude <= 0.5f || !Avancer(delta.normalized, _chaseSpeed))
+            if (toTarget.magnitude <= 0.5f || !Avancer(toTarget.normalized, _chaseSpeed, delta))
             {
                 _action = Action.Ronde;
                 ChoisirCouloir();
@@ -334,7 +346,7 @@ namespace Donjon.Gameplay.Levels.Vault
 
         private void Frapper()
         {
-            _nextHitTime = Time.time + _secondsBetweenHits;
+            _nextHitTime = _simulatedTime + _secondsBetweenHits;
             _action = Action.Poursuite;
 
             // La portée est réévaluée au moment du coup : qui s'est écarté pendant l'annonce n'est
@@ -390,9 +402,9 @@ namespace Donjon.Gameplay.Levels.Vault
         }
 
         /// <summary>Avance d'un pas, et dit si le pas a pu se faire.</summary>
-        private bool Avancer(Vector3 direction, float speed)
+        private bool Avancer(Vector3 direction, float speed, float delta)
         {
-            float step = speed * Time.deltaTime;
+            float step = speed * delta;
 
             if (ObstacleProbe.IsBlocked(transform, direction, step, _bodyRadius))
             {

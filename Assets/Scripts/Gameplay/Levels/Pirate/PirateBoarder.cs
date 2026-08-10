@@ -1,4 +1,5 @@
 using Donjon.Core.Combat;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Player;
 using UnityEngine;
@@ -15,9 +16,17 @@ namespace Donjon.Gameplay.Levels.Pirate
     ///
     /// Il n'est pas rattaché au navire mais emporté par lui, comme les joueurs : accroché à la
     /// coque, il aurait hérité de son échelle et se serait retrouvé étiré au format du bateau.
+    ///
+    /// Il naissait déjà de l'hôte, mais il faisait encore sa conduite sur chaque machine, et c'est
+    /// la dette que ce niveau referme. La pose répliquée imposait bien celle de l'hôte, si bien que
+    /// les deux joueurs le voyaient au même endroit ; mais la copie d'un client choisissait sa
+    /// propre cible et portait ses propres coups, si bien qu'un même pirate frappait deux joueurs
+    /// différents en même temps — l'un chez l'un, l'autre chez l'autre. Il ne mène donc plus rien
+    /// là où on ne le simule pas : il ne lui reste qu'à porter sa posture à l'écran, celle-là même
+    /// qui annonce le coup qui vient.
     /// </summary>
     [RequireComponent(typeof(EnemyHealth))]
-    public class PirateBoarder : MonoBehaviour
+    public class PirateBoarder : MonoBehaviour, ISimulatedBrain
     {
         /// <summary>Ce que le pirate est en train de faire.</summary>
         public enum Action
@@ -49,10 +58,21 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private EnemyHealth _health;
         private EnemyTelegraph _telegraph;
+        private NetworkedEnemy _enemy;
         private IDamageable _objectiveHealth;
         private Action _action = Action.Traque;
         private float _actionEndsAt;
         private float _nextHitTime;
+
+        /// <summary>Ce qu'on a annoncé de son geste, pour ne reparler qu'à ses changements.</summary>
+        private Action _announcedAction = Action.Traque;
+
+        /// <summary>
+        /// Le temps écoulé pour ce pirate depuis son éveil, en pas de simulation. Ses délais s'y
+        /// fient plutôt qu'à <c>Time.time</c>, qui ne bouge pas entre deux pas rejoués dans la même
+        /// image de rattrapage.
+        /// </summary>
+        private float _simulatedTime;
 
         /// <summary>Ce qu'il fait, dans le détail.</summary>
         public Action CurrentAction => _action;
@@ -86,13 +106,37 @@ namespace Donjon.Gameplay.Levels.Pirate
         {
             _health = GetComponent<EnemyHealth>();
             _telegraph = GetComponent<EnemyTelegraph>();
+            _enemy = GetComponent<NetworkedEnemy>();
             SetObjective(_objective);
         }
 
-        private void Update()
+        private void OnEnable()
+        {
+            NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="Donjon.Core.Net.SimulationPump"/> — au tick
+        /// réseau en partie, à l'image hors ligne.
+        /// </summary>
+        public void Simulate(float delta)
         {
             if (_health == null || !_health.IsAlive)
             {
+                return;
+            }
+
+            // Chez qui ne le simule pas, il n'y a rien à mener : sa marche arrive par la
+            // réplication de sa pose, et ce qu'il arme par le canal. Il ne reste qu'à porter cette
+            // posture à l'écran — c'est elle qui donne à voir le coup qui vient.
+            if (!NetworkedEnemy.Simulates(_enemy))
+            {
+                _telegraph?.SetStance(Stance);
                 return;
             }
 
@@ -100,13 +144,13 @@ namespace Donjon.Gameplay.Levels.Pirate
             // sur place par le navire et regarderait sa proie s'éloigner.
             if (_ship != null)
             {
-                transform.position += _ship.Velocity * Time.deltaTime;
+                transform.position += _ship.Velocity * delta;
             }
 
             switch (_action)
             {
                 case Action.AnnonceFrappe:
-                    if (Time.time >= _actionEndsAt)
+                    if (_simulatedTime >= _actionEndsAt)
                     {
                         Frapper();
                     }
@@ -114,14 +158,61 @@ namespace Donjon.Gameplay.Levels.Pirate
                     break;
 
                 default:
-                    Traquer();
+                    Traquer(delta);
                     break;
             }
 
             _telegraph?.SetStance(Stance);
+            AnnounceActionIfChanged();
+            _simulatedTime += delta;
         }
 
-        private void Traquer()
+        /// <summary>
+        /// Fait savoir ce qu'il arme, et seulement quand cela change. Sa marche se lit déjà dans sa
+        /// pose ; ce qui ne s'en lit pas, c'est le temps mort de l'annonce — et c'est justement lui
+        /// qui rend le coup évitable. Un pont dont la moitié de l'équipe ne verrait pas les bras se
+        /// lever ne se défendrait qu'à moitié.
+        /// </summary>
+        private void AnnounceActionIfChanged()
+        {
+            if (_action == _announcedAction || _enemy == null)
+            {
+                return;
+            }
+
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            {
+                return;
+            }
+
+            _announcedAction = _action;
+            writer.WriteByte((byte)_action);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        private void OnStateReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if (reader.ReadByte() != NetworkedEnemy.AspectPosture)
+            {
+                return;
+            }
+
+            byte action = reader.ReadByte();
+
+            if (reader.IsIntact)
+            {
+                _action = (Action)action;
+            }
+        }
+
+        private void Traquer(float delta)
         {
             // L'objectif passe avant tout le monde : un brigand qui s'arrêterait au premier joueur
             // croisé ne menacerait plus ce qu'on lui a demandé de casser, et il suffirait de se
@@ -133,29 +224,29 @@ namespace Donjon.Gameplay.Levels.Pirate
                 return;
             }
 
-            Vector3 delta = cible.position - transform.position;
-            delta.y = 0f;
+            Vector3 toTarget = cible.position - transform.position;
+            toTarget.y = 0f;
 
-            if (delta.magnitude <= _range)
+            if (toTarget.magnitude <= _range)
             {
-                if (delta.sqrMagnitude > 0.0001f)
+                if (toTarget.sqrMagnitude > 0.0001f)
                 {
-                    transform.rotation = Quaternion.LookRotation(delta.normalized);
+                    transform.rotation = Quaternion.LookRotation(toTarget.normalized);
                 }
 
-                if (Time.time >= _nextHitTime)
+                if (_simulatedTime >= _nextHitTime)
                 {
                     _action = Action.AnnonceFrappe;
-                    _actionEndsAt = Time.time + _telegraphSeconds;
+                    _actionEndsAt = _simulatedTime + _telegraphSeconds;
                 }
 
                 return;
             }
 
-            if (delta.sqrMagnitude > 0.0001f)
+            if (toTarget.sqrMagnitude > 0.0001f)
             {
-                Vector3 direction = delta.normalized;
-                float step = _moveSpeed * Time.deltaTime;
+                Vector3 direction = toTarget.normalized;
+                float step = _moveSpeed * delta;
 
                 // Le décor l'arrête : sur un pont il n'y en a guère, mais le même pirate sert de
                 // brigand au convoi, de spadassin dans l'arène et de géant dans le dédale, où les
@@ -173,7 +264,7 @@ namespace Donjon.Gameplay.Levels.Pirate
         private void Frapper()
         {
             _action = Action.Traque;
-            _nextHitTime = Time.time + _secondsBetweenHits;
+            _nextHitTime = _simulatedTime + _secondsBetweenHits;
 
             // Un objectif ne s'écarte pas : s'il est encore à portée, le coup porte sur lui.
             if (HasObjective && FlatDistanceTo(_objective.transform.position) <= _range)

@@ -1,3 +1,4 @@
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using UnityEngine;
 
@@ -20,8 +21,13 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// Elle vise devant le navire, jamais dessus, et sa correction n'est jamais entière : contre
     /// une cible qui file à quatorze mètres par seconde, viser où elle est reviendrait à ne jamais
     /// rien toucher, et viser exactement où elle sera à ne jamais rien manquer.
+    ///
+    /// Une seule machine la fait viser, et c'est ce que sa dispersion exige : deux tirages donnent
+    /// deux écarts de pointage, donc deux boulets, dont l'un touche la coque là où l'autre passe à
+    /// côté. Elle est semée dans sa scène et y reste d'un bout à l'autre du niveau — elle n'a donc
+    /// pas à naître de l'hôte, seulement à recevoir de lui son identité et sa pose.
     /// </summary>
-    public class CannonSkiff : MonoBehaviour
+    public class CannonSkiff : MonoBehaviour, ISimulatedBrain
     {
         /// <summary>Ce que la chaloupe est en train de faire.</summary>
         public enum Action
@@ -46,7 +52,7 @@ namespace Donjon.Gameplay.Levels.Pirate
         [Tooltip("La bouche, d'où part le boulet.")]
         [SerializeField] private Transform _muzzle;
 
-        [Tooltip("Le boulet à recopier, tenu éteint dans la scène.")]
+        [Tooltip("Le boulet, né de l'hôte. C'est un prefab du réseau, plus un modèle de scène.")]
         [SerializeField] private GameObject _ballTemplate;
 
         [SerializeField] private float _ballSpeed = 32f;
@@ -68,10 +74,21 @@ namespace Donjon.Gameplay.Levels.Pirate
         private const float ShotSeconds = 0.25f;
 
         private EnemyTelegraph _telegraph;
+        private NetworkedEnemy _enemy;
         private ShipController _targetShip;
         private Action _action = Action.Veille;
         private float _actionEndsAt;
         private float _nextShotTime;
+
+        /// <summary>Ce qu'on a annoncé de son geste, pour ne reparler qu'à ses changements.</summary>
+        private Action _announcedAction = Action.Veille;
+
+        /// <summary>
+        /// Le temps écoulé pour cette chaloupe depuis son éveil, en pas de simulation. Ses délais
+        /// s'y fient plutôt qu'à <c>Time.time</c>, qui ne bouge pas entre deux pas rejoués dans la
+        /// même image de rattrapage.
+        /// </summary>
+        private float _simulatedTime;
 
         /// <summary>Ce que fait la chaloupe, dans le détail.</summary>
         public Action CurrentAction => _action;
@@ -98,20 +115,44 @@ namespace Donjon.Gameplay.Levels.Pirate
         private void Awake()
         {
             _telegraph = GetComponent<EnemyTelegraph>();
+            _enemy = GetComponent<NetworkedEnemy>();
 
             // La cible est le navire lui-même : c'est de lui qu'on tire son allure, dont dépend
             // l'avance à prendre sur le point visé.
             _targetShip = _target == null ? null : _target.GetComponent<ShipController>();
         }
 
-        private void Update()
+        private void OnEnable()
         {
+            NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="Donjon.Core.Net.SimulationPump"/> — au tick
+        /// réseau en partie, à l'image hors ligne.
+        /// </summary>
+        public void Simulate(float delta)
+        {
+            // Chez qui ne la simule pas, la chaloupe ne vise ni ne tire : sa manœuvre arrive par la
+            // réplication de sa pose, celle de sa volée avec, et ce qu'elle arme par le canal.
+            if (!NetworkedEnemy.Simulates(_enemy))
+            {
+                _telegraph?.SetStance(Stance);
+                return;
+            }
+
             if (_level == null || !_level.IsRunning || _target == null)
             {
                 // Hors course, la chaloupe ne vise plus : garder son annonce affichée pendant que
                 // rien ne se passe apprendrait à ne plus la croire.
                 _action = Action.Veille;
                 _telegraph?.SetStance(Stance);
+                AnnounceActionIfChanged();
                 return;
             }
 
@@ -122,11 +163,11 @@ namespace Donjon.Gameplay.Levels.Pirate
                     break;
 
                 case Action.Vise:
-                    Viser();
+                    Viser(delta);
                     break;
 
                 case Action.Tir:
-                    if (Time.time >= _actionEndsAt)
+                    if (_simulatedTime >= _actionEndsAt)
                     {
                         // Retour à la veille sans temps mort affiché : le délai avant le prochain
                         // tir est déjà tenu par _nextShotTime, et une chaloupe annoncée « à
@@ -138,12 +179,58 @@ namespace Donjon.Gameplay.Levels.Pirate
             }
 
             _telegraph?.SetStance(Stance);
+            AnnounceActionIfChanged();
+            _simulatedTime += delta;
+        }
+
+        /// <summary>
+        /// Fait savoir ce qu'elle arme, et seulement quand cela change. Sa volée se voit déjà
+        /// pivoter — sa pose voyage — mais la teinte qui distingue une pièce en joue d'une pièce au
+        /// repos, non : elle est jouée localement à partir de ce qu'on annonce.
+        /// </summary>
+        private void AnnounceActionIfChanged()
+        {
+            if (_action == _announcedAction || _enemy == null)
+            {
+                return;
+            }
+
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            {
+                return;
+            }
+
+            _announcedAction = _action;
+            writer.WriteByte((byte)_action);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        private void OnStateReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if (reader.ReadByte() != NetworkedEnemy.AspectPosture)
+            {
+                return;
+            }
+
+            byte action = reader.ReadByte();
+
+            if (reader.IsIntact)
+            {
+                _action = (Action)action;
+            }
         }
 
         /// <summary>Guette le bateau, et met en joue dès qu'il entre à portée.</summary>
         private void Guetter()
         {
-            if (Time.time < _nextShotTime || !IsTargetInRange())
+            if (_simulatedTime < _nextShotTime || !IsTargetInRange())
             {
                 return;
             }
@@ -156,7 +243,7 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// réévaluée au moment du coup : un bateau qui a pris le large pendant qu'on le visait ne
         /// doit rien recevoir, sans quoi accélérer ne servirait à rien.
         /// </summary>
-        private void Viser()
+        private void Viser(float delta)
         {
             Vector3 direction = _target.position - transform.position;
             direction.y = 0f;
@@ -166,7 +253,7 @@ namespace Donjon.Gameplay.Levels.Pirate
                 transform.rotation = Quaternion.RotateTowards(
                     transform.rotation,
                     Quaternion.LookRotation(direction),
-                    _turnSpeed * Time.deltaTime);
+                    _turnSpeed * delta);
             }
 
             // La volée suit le point visé sans délai, elle : c'est elle qui annonce où le coup
@@ -177,12 +264,12 @@ namespace Donjon.Gameplay.Levels.Pirate
                 _barrel.rotation = Quaternion.LookRotation(AimDirection());
             }
 
-            if (Time.time < _actionEndsAt)
+            if (_simulatedTime < _actionEndsAt)
             {
                 return;
             }
 
-            _nextShotTime = Time.time + _secondsBetweenShots;
+            _nextShotTime = _simulatedTime + _secondsBetweenShots;
 
             if (IsTargetInRange())
             {
@@ -201,9 +288,15 @@ namespace Donjon.Gameplay.Levels.Pirate
                 return;
             }
 
-            GameObject ball = Instantiate(_ballTemplate, _muzzle.position, _muzzle.rotation);
+            GameObject ball = NetSpawner.Spawn(_ballTemplate, _muzzle.position, _muzzle.rotation);
+
+            if (ball == null)
+            {
+                return;
+            }
+
             ball.name = "SkiffCannonBall";
-            ball.SetActive(true);
+
             // La chaloupe s'écarte du contact comme le navire : elle tire, elle aussi, depuis son
             // propre bord.
             ball.GetComponent<CannonBall>()?.Launch(Scatter(AimDirection()), gameObject, _damagePerShot, false, transform.root);
@@ -235,6 +328,10 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// une pièce de marine se pointe de travers bien plus facilement qu'elle ne se dérègle en
         /// hauteur, et un boulet parti trop haut ne raterait pas seulement sa cible, il quitterait
         /// le champ de vision de tout le monde.
+        ///
+        /// Le tirage reste celui du moteur, et non la suite commune du niveau : il n'a lieu que là
+        /// où l'on tire, et son résultat part avec le boulet — dont la course, elle, est répliquée.
+        /// Puiser dans la suite commune d'un seul côté la décalerait pour tout le reste du niveau.
         /// </summary>
         private Vector3 Scatter(Vector3 direction)
         {
@@ -254,7 +351,7 @@ namespace Donjon.Gameplay.Levels.Pirate
         private void Begin(Action action, float duration)
         {
             _action = action;
-            _actionEndsAt = Time.time + duration;
+            _actionEndsAt = _simulatedTime + duration;
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using UnityEngine;
 
@@ -16,11 +17,15 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// Il ne déverse jamais au-delà d'un certain nombre de spectres à bord. Sans ce plafond, une
     /// équipe qui tarde à le couler finirait par ne plus pouvoir bouger, ce qui n'est plus une
     /// difficulté mais une sanction.
+    ///
+    /// Ce plafond est aussi ce qui exige qu'une seule machine déverse. Deux vaisseaux qui
+    /// comptaient chacun les leurs en auraient posé deux fois plus qu'il n'en faut, et le pont
+    /// serait devenu infranchissable pour une raison qui n'a jamais été une règle du jeu.
     /// </summary>
     [RequireComponent(typeof(EnemyHealth))]
-    public class GhostShipBoss : PirateBoss
+    public class GhostShipBoss : PirateBoss, ISimulatedBrain
     {
-        [Tooltip("Le spectre à recopier, tenu éteint dans la scène.")]
+        [Tooltip("Le spectre à déverser, né de l'hôte. C'est un prefab du réseau.")]
         [SerializeField] private GameObject _boarderTemplate;
 
         [Header("Approche")]
@@ -36,26 +41,60 @@ namespace Donjon.Gameplay.Levels.Pirate
         [Tooltip("Nombre de spectres présents au-delà duquel il cesse d'en envoyer.")]
         [SerializeField] private int _maxAlive = 8;
 
-        [Tooltip("Points de vie d'un spectre : un seul coup, quelle que soit l'arme portée.")]
-        [SerializeField] private float _boarderHealth = 1f;
-
         [Tooltip("Hauteur à laquelle les spectres sont déposés, depuis la ligne de flottaison.")]
         [SerializeField] private float _deckHeight = 2.2f;
 
         private readonly List<GameObject> _spawned = new List<GameObject>();
         private EnemyHealth _health;
         private EnemyTelegraph _telegraph;
+        private NetworkedEnemy _enemy;
         private float _nextWaveTime;
+
+        /// <summary>La posture annoncée, pour ne reparler qu'à ses changements.</summary>
+        private EnemyStance _announcedStance = EnemyStance.Traque;
+
+        /// <summary>
+        /// Le temps écoulé pour ce vaisseau depuis le début du combat, en pas de simulation. Ses
+        /// délais s'y fient plutôt qu'à <c>Time.time</c>, qui ne bouge pas entre deux pas rejoués
+        /// dans la même image de rattrapage.
+        /// </summary>
+        private float _simulatedTime;
 
         public override string DisplayName => "LE VAISSEAU FANTÔME";
 
-        /// <summary>Ce qu'il fait, dit dans les termes communs à tous les ennemis.</summary>
-        public EnemyStance Stance => Time.time >= _nextWaveTime - 0.6f ? EnemyStance.Annonce : EnemyStance.Traque;
+        /// <summary>
+        /// Ce qu'il fait, dit dans les termes communs à tous les ennemis. Là où il n'est pas simulé,
+        /// c'est ce qu'on lui a annoncé : son compte à rebours n'y tourne pas, et le lire donnerait
+        /// un vaisseau perpétuellement sur le point de déverser.
+        /// </summary>
+        public EnemyStance Stance
+        {
+            get
+            {
+                if (!NetworkedEnemy.Simulates(_enemy))
+                {
+                    return _announcedStance;
+                }
+
+                return _simulatedTime >= _nextWaveTime - 0.6f ? EnemyStance.Annonce : EnemyStance.Traque;
+            }
+        }
 
         private void Awake()
         {
             _health = GetComponent<EnemyHealth>();
             _telegraph = GetComponent<EnemyTelegraph>();
+            _enemy = GetComponent<NetworkedEnemy>();
+        }
+
+        private void OnEnable()
+        {
+            NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
         }
 
         protected override void OnFightBegan()
@@ -65,7 +104,7 @@ namespace Donjon.Gameplay.Levels.Pirate
                 _health.Defeated += OnHealthDefeated;
             }
 
-            _nextWaveTime = Time.time + _secondsBetweenWaves;
+            _nextWaveTime = _simulatedTime + _secondsBetweenWaves;
         }
 
         private void OnDestroy()
@@ -76,42 +115,101 @@ namespace Donjon.Gameplay.Levels.Pirate
             }
         }
 
-        private void Update()
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="Donjon.Core.Net.SimulationPump"/> — au tick
+        /// réseau en partie, à l'image hors ligne.
+        /// </summary>
+        public void Simulate(float delta)
         {
             if (!IsFighting)
             {
                 return;
             }
 
-            Serrer();
-
-            if (Time.time >= _nextWaveTime)
+            // Chez qui ne le simule pas, il ne se range ni ne déverse : sa manœuvre arrive par la
+            // réplication de sa pose, ses spectres par le simulateur, et sa posture par le canal.
+            if (!NetworkedEnemy.Simulates(_enemy))
             {
-                _nextWaveTime = Time.time + _secondsBetweenWaves;
+                _telegraph?.SetStance(Stance);
+                return;
+            }
+
+            Serrer(delta);
+
+            if (_simulatedTime >= _nextWaveTime)
+            {
+                _nextWaveTime = _simulatedTime + _secondsBetweenWaves;
                 Deverser();
             }
 
             _telegraph?.SetStance(Stance);
+            AnnounceStanceIfChanged();
+            _simulatedTime += delta;
         }
 
-        /// <summary>Se range le long du navire et y reste, quelle que soit son allure.</summary>
-        private void Serrer()
+        /// <summary>
+        /// Fait savoir qu'une bordée de spectres se prépare. Son approche se lit dans sa pose ; la
+        /// seconde qui précède le déversement, non — et c'est elle qui dit au pont de se retourner.
+        /// </summary>
+        private void AnnounceStanceIfChanged()
         {
-            Vector3 delta = ShipPositionFlat() - FlatPosition();
+            EnemyStance stance = Stance;
 
-            if (delta.sqrMagnitude > 0.0001f)
+            if (stance == _announcedStance || _enemy == null)
             {
-                transform.rotation = Quaternion.LookRotation(delta.normalized);
-            }
-
-            if (delta.magnitude <= _standoff)
-            {
-                // Bord à bord : il prend l'erre du navire pour ne pas le percuter ni le semer.
-                transform.position += (Ship == null ? Vector3.zero : Ship.Velocity) * Time.deltaTime;
                 return;
             }
 
-            transform.position += delta.normalized * (_speed * Time.deltaTime);
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            {
+                return;
+            }
+
+            _announcedStance = stance;
+            writer.WriteByte((byte)stance);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        private void OnStateReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if (reader.ReadByte() != NetworkedEnemy.AspectPosture)
+            {
+                return;
+            }
+
+            byte stance = reader.ReadByte();
+
+            if (reader.IsIntact)
+            {
+                _announcedStance = (EnemyStance)stance;
+            }
+        }
+
+        /// <summary>Se range le long du navire et y reste, quelle que soit son allure.</summary>
+        private void Serrer(float delta)
+        {
+            Vector3 toShip = ShipPositionFlat() - FlatPosition();
+
+            if (toShip.sqrMagnitude > 0.0001f)
+            {
+                transform.rotation = Quaternion.LookRotation(toShip.normalized);
+            }
+
+            if (toShip.magnitude <= _standoff)
+            {
+                // Bord à bord : il prend l'erre du navire pour ne pas le percuter ni le semer.
+                transform.position += (Ship == null ? Vector3.zero : Ship.Velocity) * delta;
+                return;
+            }
+
+            transform.position += toShip.normalized * (_speed * delta);
         }
 
         private void Deverser()
@@ -132,14 +230,20 @@ namespace Donjon.Gameplay.Levels.Pirate
                                + Ship.transform.right * Random.Range(-2f, 2f)
                                + Ship.transform.forward * Random.Range(-7f, 4f);
 
-                GameObject spectre = Instantiate(_boarderTemplate, spot, Quaternion.identity);
-                spectre.name = "Spectre";
-                spectre.SetActive(true);
+                // Un seul coup les défait, quelle que soit l'arme portée : ce n'est pas leur
+                // résistance qui coûte, c'est leur nombre. Ce chiffre est écrit dans leur prefab
+                // plutôt que posé ici — imposé après coup, il ne serait vrai que chez l'hôte
+                // jusqu'au premier coup encaissé, et un spectre paraîtrait deux fois plus dur
+                // ailleurs. Le navire qui les porte leur est donné par le contrôleur du niveau, qui
+                // les voit paraître des deux côtés du fil.
+                GameObject spectre = NetSpawner.Spawn(_boarderTemplate, spot, Quaternion.identity);
 
-                // Un seul coup les défait, quelle que soit l'arme : ce n'est pas leur résistance
-                // qui coûte, c'est leur nombre.
-                spectre.GetComponent<EnemyHealth>()?.SetMaxHealth(_boarderHealth);
-                spectre.GetComponent<PirateBoarder>()?.Board(Ship);
+                if (spectre == null)
+                {
+                    continue;
+                }
+
+                spectre.name = "Spectre";
                 _spawned.Add(spectre);
             }
         }
@@ -147,12 +251,14 @@ namespace Donjon.Gameplay.Levels.Pirate
         private void OnHealthDefeated(EnemyHealth health)
         {
             // Le vaisseau coulé, ce qu'il a envoyé s'en va avec lui : laisser une dizaine de
-            // spectres sur le pont après la victoire ferait échouer un niveau déjà gagné.
+            // spectres sur le pont après la victoire ferait échouer un niveau déjà gagné. Repris et
+            // non détruits : détruire un objet du réseau n'efface que sa copie d'ici, et les
+            // spectres tiendraient encore le pont chez tous les autres.
             foreach (GameObject spectre in _spawned)
             {
                 if (spectre != null)
                 {
-                    Destroy(spectre);
+                    NetSpawner.Despawn(spectre);
                 }
             }
 

@@ -30,7 +30,7 @@ namespace Donjon.Gameplay.Levels.Alien
     /// qu'il arme part par le canal pour que les deux joueurs voient venir le même coup.
     /// </summary>
     [RequireComponent(typeof(AdaptiveAlien))]
-    public class AlienBossPattern : MonoBehaviour
+    public class AlienBossPattern : MonoBehaviour, ISimulatedBrain
     {
         /// <summary>Ce que l'alien est en train de faire. L'ATH s'en sert pour l'annoncer.</summary>
         public enum Action
@@ -126,6 +126,13 @@ namespace Donjon.Gameplay.Levels.Alien
         private Vector3 _leapFrom;
         private Vector3 _leapTo;
 
+        /// <summary>
+        /// Le temps écoulé pour cet alien depuis son éveil, en pas de simulation. Ses délais s'y
+        /// fient plutôt qu'à <c>Time.time</c>, qui ne bouge pas entre deux pas rejoués dans la même
+        /// image de rattrapage.
+        /// </summary>
+        private float _simulatedTime;
+
         public Action CurrentAction => _action;
 
         /// <summary>
@@ -177,9 +184,9 @@ namespace Donjon.Gameplay.Levels.Alien
             {
                 // Les capacités reviennent armées : elles repartiraient sinon toutes ensemble à
                 // l'instant où le combat final s'ouvre.
-                _nextMeleeTime = Time.time + _secondsBetweenMelee;
-                _nextLeapTime = Time.time + _secondsBetweenLeaps;
-                _nextRushTime = Time.time + _secondsBetweenRushes;
+                _nextMeleeTime = _simulatedTime + _secondsBetweenMelee;
+                _nextLeapTime = _simulatedTime + _secondsBetweenLeaps;
+                _nextRushTime = _simulatedTime + _secondsBetweenRushes;
             }
         }
 
@@ -191,8 +198,8 @@ namespace Donjon.Gameplay.Levels.Alien
 
             // Les capacités sont armées avec un délai : sans lui, la première ruée partirait
             // avant que l'équipe ait eu le temps d'entrer dans la salle.
-            _nextLeapTime = Time.time + _secondsBetweenLeaps;
-            _nextRushTime = Time.time + _secondsBetweenRushes;
+            _nextLeapTime = _simulatedTime + _secondsBetweenLeaps;
+            _nextRushTime = _simulatedTime + _secondsBetweenRushes;
         }
 
         private void OnEnable()
@@ -205,7 +212,11 @@ namespace Donjon.Gameplay.Levels.Alien
             NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
         }
 
-        private void Update()
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="Donjon.Core.Net.SimulationPump"/> — au tick
+        /// réseau en partie, à l'image hors ligne.
+        /// </summary>
+        public void Simulate(float delta)
         {
             if (_alien == null || !_alien.IsAlive)
             {
@@ -231,7 +242,7 @@ namespace Donjon.Gameplay.Levels.Alien
             switch (_action)
             {
                 case Action.Traque:
-                    Traquer();
+                    Traquer(delta);
                     break;
 
                 case Action.AnnonceFrappe:
@@ -275,7 +286,7 @@ namespace Donjon.Gameplay.Levels.Alien
                     break;
 
                 case Action.Recul:
-                    Reculer();
+                    Reculer(delta);
                     break;
 
                 case Action.Suspens:
@@ -283,7 +294,7 @@ namespace Donjon.Gameplay.Levels.Alien
                     break;
 
                 case Action.Ruee:
-                    Ruer();
+                    Ruer(delta);
                     break;
 
             }
@@ -293,6 +304,7 @@ namespace Donjon.Gameplay.Levels.Alien
             // toujours la sienne — l'alien restait alors de sa couleur de repos en plein coup.
             _telegraph?.SetStance(Stance);
             AnnounceActionIfChanged();
+            _simulatedTime += delta;
         }
 
         /// <summary>
@@ -357,7 +369,7 @@ namespace Donjon.Gameplay.Levels.Alien
         /// la plus lointaine à la plus proche : la frappe passant en dernier, l'alien ne reste pas
         /// collé à sa cible à marteler pendant que ses deux autres coups sont prêts.
         /// </summary>
-        private void Traquer()
+        private void Traquer(float delta)
         {
             PlayerHealth cible = FindNearestPlayer();
 
@@ -368,14 +380,14 @@ namespace Donjon.Gameplay.Levels.Alien
 
             float distance = FlatDistanceTo(cible.transform.position);
 
-            if (Time.time >= _nextRushTime)
+            if (_simulatedTime >= _nextRushTime)
             {
                 _rushDirection = FlatDirectionTo(cible.transform.position);
                 Begin(Action.AnnonceRuee, _rushTelegraphSeconds);
                 return;
             }
 
-            if (_canLeap && Time.time >= _nextLeapTime)
+            if (_canLeap && _simulatedTime >= _nextLeapTime)
             {
                 _leapFrom = transform.position;
                 _leapTo = cible.transform.position;
@@ -383,13 +395,13 @@ namespace Donjon.Gameplay.Levels.Alien
                 return;
             }
 
-            if (distance <= _meleeRange && Time.time >= _nextMeleeTime)
+            if (distance <= _meleeRange && _simulatedTime >= _nextMeleeTime)
             {
                 Begin(Action.AnnonceFrappe, _meleeTelegraphSeconds);
                 return;
             }
 
-            Avancer(cible.transform.position, _moveSpeed);
+            Avancer(cible.transform.position, _moveSpeed, delta);
         }
 
         /// <summary>
@@ -398,12 +410,12 @@ namespace Donjon.Gameplay.Levels.Alien
         /// </summary>
         private bool Annonce()
         {
-            return Time.time >= _actionEndsAt;
+            return _simulatedTime >= _actionEndsAt;
         }
 
         private void Frapper()
         {
-            _nextMeleeTime = Time.time + _secondsBetweenMelee;
+            _nextMeleeTime = _simulatedTime + _secondsBetweenMelee;
 
             // Ceux qui se sont écartés pendant l'annonce ne sont plus là : la portée est
             // réévaluée au moment du coup, jamais à celui où il a été décidé.
@@ -486,7 +498,7 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             Ecraser(_leapDamage, _leapImpactRadius, _leapKnockback);
-            _nextLeapTime = Time.time + _secondsBetweenLeaps;
+            _nextLeapTime = _simulatedTime + _secondsBetweenLeaps;
             Begin(Action.Traque, 0f);
         }
 
@@ -527,17 +539,17 @@ namespace Donjon.Gameplay.Levels.Alien
         /// <summary>L'avancement de l'action en cours, de 0 à 1.</summary>
         private float Progress()
         {
-            return _actionDuration <= 0f ? 1f : 1f - Mathf.Clamp01((_actionEndsAt - Time.time) / _actionDuration);
+            return _actionDuration <= 0f ? 1f : 1f - Mathf.Clamp01((_actionEndsAt - _simulatedTime) / _actionDuration);
         }
 
-        private void Reculer()
+        private void Reculer(float delta)
         {
 
             // Il recule sans se retourner, face à sa cible : c'est ce qui annonce la ruée, et non
             // une fuite. Le sens de la ruée est déjà fixé.
-            transform.position -= _rushDirection * (_backdashSpeed * Time.deltaTime);
+            transform.position -= _rushDirection * (_backdashSpeed * delta);
 
-            if (Time.time >= _actionEndsAt)
+            if (_simulatedTime >= _actionEndsAt)
             {
                 Begin(Action.Suspens, _suspenseSeconds);
             }
@@ -546,7 +558,7 @@ namespace Donjon.Gameplay.Levels.Alien
         private void Viser()
         {
 
-            if (Time.time < _actionEndsAt)
+            if (_simulatedTime < _actionEndsAt)
             {
                 return;
             }
@@ -555,15 +567,15 @@ namespace Donjon.Gameplay.Levels.Alien
             Begin(Action.Ruee, _rushSeconds);
         }
 
-        private void Ruer()
+        private void Ruer(float delta)
         {
-            float step = _rushSpeed * Time.deltaTime;
+            float step = _rushSpeed * delta;
 
             // Une ruée qui rencontre une cloison s'y arrête net. C'est la récompense de qui s'est
             // écarté à temps : elle passe, elle percute le mur, et il reste une ouverture.
             if (ObstacleProbe.IsBlocked(transform, _rushDirection, step, 1.2f))
             {
-                _nextRushTime = Time.time + _secondsBetweenRushes;
+                _nextRushTime = _simulatedTime + _secondsBetweenRushes;
                 Begin(Action.Traque, 0f);
                 return;
             }
@@ -583,12 +595,12 @@ namespace Donjon.Gameplay.Levels.Alien
                 }
             }
 
-            if (Time.time < _actionEndsAt)
+            if (_simulatedTime < _actionEndsAt)
             {
                 return;
             }
 
-            _nextRushTime = Time.time + _secondsBetweenRushes;
+            _nextRushTime = _simulatedTime + _secondsBetweenRushes;
             Begin(Action.Traque, 0f);
         }
 
@@ -596,13 +608,13 @@ namespace Donjon.Gameplay.Levels.Alien
         {
             _action = action;
             _actionDuration = duration;
-            _actionEndsAt = Time.time + duration;
+            _actionEndsAt = _simulatedTime + duration;
         }
 
-        private void Avancer(Vector3 destination, float speed)
+        private void Avancer(Vector3 destination, float speed, float delta)
         {
             Vector3 direction = FlatDirectionTo(destination);
-            float step = speed * Time.deltaTime;
+            float step = speed * delta;
 
             // Les cloisons du vaisseau l'arrêtent : sans quoi il traversait la paroi de son arène
             // pour rejoindre l'équipe en ligne droite, par où elle ne pouvait pas le suivre.

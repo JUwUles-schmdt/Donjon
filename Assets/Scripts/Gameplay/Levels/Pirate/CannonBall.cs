@@ -1,5 +1,7 @@
 using Donjon.Core.Combat;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Player;
+using Fusion;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Pirate
@@ -14,8 +16,13 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// Le boulet cherche ses cibles au lieu d'attendre une collision : il traverse plusieurs unités
     /// par image, et un déclencheur physique le laisserait passer au travers d'une chaloupe entre
     /// deux pas de simulation.
+    ///
+    /// Il naît de l'hôte, et de lui seul. Un boulet recopié sur chaque machine partait de deux
+    /// bouches à deux instants, se dispersait de deux tirages et touchait deux choses différentes :
+    /// c'est le cas où deux joueurs voyaient le plus clairement deux parties. Sa course voyage
+    /// désormais par la réplication de sa pose, et son impact se prononce là où on le fait voler.
     /// </summary>
-    public class CannonBall : MonoBehaviour
+    public class CannonBall : MonoBehaviour, ISimulatedBrain
     {
         [SerializeField] private float _speed = 40f;
         [SerializeField] private float _damage = 30f;
@@ -29,10 +36,23 @@ namespace Donjon.Gameplay.Levels.Pirate
         [SerializeField] private LayerMask _targetLayers = ~0;
 
         private readonly Collider[] _hits = new Collider[8];
+        private NetworkObject _object;
         private GameObject _shooter;
         private Transform _hull;
         private float _expiresAt;
         private bool _fromPlayer;
+
+        /// <summary>
+        /// Le temps écoulé depuis le tir, en pas de simulation. Sa durée de vie s'y fie plutôt qu'à
+        /// <c>Time.time</c>, qui ne bouge pas entre deux pas rejoués dans la même image de
+        /// rattrapage — un boulet qui s'y fierait vivrait plus longtemps en partie que hors ligne.
+        /// </summary>
+        private float _simulatedTime;
+
+        private void Awake()
+        {
+            _object = GetComponent<NetworkObject>();
+        }
 
         /// <summary>
         /// Arme le boulet. Le tireur est retenu pour que le canon ne se tire pas dessus lui-même,
@@ -53,7 +73,7 @@ namespace Donjon.Gameplay.Levels.Pirate
             _hull = hull;
             _damage = damage;
             _fromPlayer = fromPlayer;
-            _expiresAt = Time.time + _lifeSeconds;
+            _expiresAt = _simulatedTime + _lifeSeconds;
 
             if (direction.sqrMagnitude > 0.0001f)
             {
@@ -61,13 +81,28 @@ namespace Donjon.Gameplay.Levels.Pirate
             }
         }
 
-        private void Update()
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="SimulationPump"/> — au tick réseau en partie,
+        /// à l'image hors ligne.
+        /// </summary>
+        public void Simulate(float delta)
         {
-            transform.position += transform.forward * (_speed * Time.deltaTime);
-
-            if (TryHit() || Time.time >= _expiresAt)
+            // Là où il n'est pas simulé, le boulet n'a rien à faire : sa course arrive par la
+            // réplication de sa pose, et l'avancer aussi ici le ferait filer deux fois plus vite —
+            // avec, une image sur deux, la position répliquée qui le ramène en arrière.
+            if (!NetworkAuthority.Simulates(_object))
             {
-                Destroy(gameObject);
+                return;
+            }
+
+            transform.position += transform.forward * (_speed * delta);
+            _simulatedTime += delta;
+
+            if (TryHit() || _simulatedTime >= _expiresAt)
+            {
+                // Repris et non détruit : détruire un objet du réseau n'efface que sa copie d'ici,
+                // et le boulet continuerait sa route chez tous les autres.
+                NetSpawner.Despawn(gameObject);
             }
         }
 

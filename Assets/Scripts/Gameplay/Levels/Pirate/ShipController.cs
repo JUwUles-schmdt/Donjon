@@ -1,3 +1,4 @@
+using Donjon.Core.Net;
 using Fusion;
 using UnityEngine;
 
@@ -16,11 +17,17 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// tombaient à l'eau à la première manœuvre, le pont qui les portait n'étant pas au même endroit
     /// chez eux.
     ///
+    /// La manœuvre elle-même est jouée au pas de simulation, par <see cref="Simulate"/> — c'est la
+    /// même cause que celle du rat de la cave : un <c>NetworkTransform</c> réécrit la pose à chaque
+    /// image depuis l'état du tick, et un déplacement resté dans <c>Update</c> y était effacé avant
+    /// d'être vu, y compris chez l'hôte qui le décide. <c>Update</c> ne garde que ce qui n'a rien à
+    /// décider : la lecture de l'allure via <see cref="ObserveWay"/>, à la cadence de l'affichage.
+    ///
     /// Il n'a pour cela ni état répliqué ni message à lui : ce qu'il lui faut du pilote — sa barre —
     /// arrive déjà chez l'hôte par le chemin ordinaire des intentions de jeu, et c'est le gouvernail
     /// qui le lui donne. Voir <see cref="ShipHelm"/>.
     /// </summary>
-    public class ShipController : MonoBehaviour
+    public class ShipController : MonoBehaviour, ISimulatedBrain
     {
         [Header("Allure")]
         [SerializeField] private float _maxSpeed = 14f;
@@ -30,14 +37,34 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         [SerializeField] private float _turnDegreesPerSecond = 30f;
 
+        /// <summary>
+        /// Vitesse à laquelle l'allure relevée sur la pose répliquée rejoint sa mesure.
+        ///
+        /// La pose n'arrive qu'au pas du simulateur, plus lent que l'image : mesurée brute, elle
+        /// donne une allure qui saute d'une image à l'autre entre zéro et le double. Ce lissage la
+        /// rend utilisable là où l'on n'a que la pose pour savoir que le navire fait route.
+        /// </summary>
+        private const float ObservedVelocityDamping = 8f;
+
         private NetworkObject _networkObject;
         private float _speed;
         private float _throttle;
         private float _steer;
         private bool _isBoarded;
 
-        /// <summary>Le déplacement du bateau, dont le pont se sert pour emmener ses passagers.</summary>
-        public Vector3 Velocity => transform.forward * _speed;
+        private Vector3 _observedVelocity;
+        private Vector3 _lastObservedPosition;
+        private bool _hasObserved;
+
+        /// <summary>
+        /// Le déplacement du bateau, dont le pont se sert pour emmener ses passagers.
+        ///
+        /// Là où il est manœuvré, c'est l'allure qu'on lui a donnée ; ailleurs, celle qu'on relève
+        /// sur sa pose. La seconde n'est pas un luxe : une machine qui ne manœuvre pas ne connaît
+        /// du navire que là où il est, et un pont qui annoncerait une allure nulle à ses passagers
+        /// se contredirait avec ce qu'ils voient défiler sous leurs pieds.
+        /// </summary>
+        public Vector3 Velocity => HasAuthority ? transform.forward * _speed : _observedVelocity;
 
         public float SpeedRatio => _maxSpeed <= 0f ? 0f : _speed / _maxSpeed;
 
@@ -109,7 +136,25 @@ namespace Donjon.Gameplay.Levels.Pirate
             _networkObject = GetComponent<NetworkObject>();
         }
 
+        /// <summary>
+        /// Ce qui n'a rien à décider et reste donc à la cadence de l'affichage : relever l'allure
+        /// du navire là où on ne le manœuvre pas. La manœuvre elle-même est jouée par
+        /// <see cref="Simulate"/>, au pas de simulation.
+        /// </summary>
         private void Update()
+        {
+            if (!HasAuthority)
+            {
+                ObserveWay();
+            }
+        }
+
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="SimulationPump"/> — au tick réseau en partie,
+        /// à l'image hors ligne. Sans effet là où le navire n'est qu'une copie : sa pose lui arrive
+        /// toute faite par le <c>NetworkTransform</c>, et <see cref="HasAuthority"/> le dit déjà.
+        /// </summary>
+        public void Simulate(float delta)
         {
             if (!HasAuthority)
             {
@@ -119,14 +164,36 @@ namespace Donjon.Gameplay.Levels.Pirate
             // Abordé, il perd son erre comme si la barre était lâchée : l'inertie reste, ce qui
             // laisse au navire le temps de s'immobiliser plutôt que de se planter dans l'eau.
             float wanted = _isBoarded ? 0f : _maxSpeed * _throttle;
-            _speed = Mathf.MoveTowards(_speed, wanted, _acceleration * Time.deltaTime);
+            _speed = Mathf.MoveTowards(_speed, wanted, _acceleration * delta);
 
             // La barre n'a de prise qu'en marche : un navire à l'arrêt qui pivoterait sur place
             // se piloterait comme un personnage, ce qu'il n'est pas.
-            float turn = _steer * _turnDegreesPerSecond * SpeedRatio * Time.deltaTime;
+            float turn = _steer * _turnDegreesPerSecond * SpeedRatio * delta;
             transform.Rotate(0f, turn, 0f);
 
-            transform.position += transform.forward * (_speed * Time.deltaTime);
+            transform.position += transform.forward * (_speed * delta);
+        }
+
+        /// <summary>
+        /// Relève l'allure du navire sur sa pose, là où il n'est pas manœuvré. C'est tout ce qu'une
+        /// machine qui ne fait que le regarder peut savoir de son erre — et c'est assez pour que son
+        /// pont sache ce qu'il emmène.
+        /// </summary>
+        private void ObserveWay()
+        {
+            Vector3 position = transform.position;
+
+            if (_hasObserved && Time.deltaTime > 0f)
+            {
+                Vector3 measured = (position - _lastObservedPosition) / Time.deltaTime;
+                _observedVelocity = Vector3.Lerp(
+                    _observedVelocity,
+                    measured,
+                    1f - Mathf.Exp(-ObservedVelocityDamping * Time.deltaTime));
+            }
+
+            _lastObservedPosition = position;
+            _hasObserved = true;
         }
     }
 }

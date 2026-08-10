@@ -1220,6 +1220,13 @@ namespace Donjon.Editor
 
             UiBuilder.BuildAlienHud(alien, pattern, "LE GARDIEN");
 
+            // Sans identité réseau, ce gardien se combattait chacun dans son coin : une seule et
+            // même AdaptiveAlien + AlienBossPattern, mais rejouée sur chaque machine, avec un tirage
+            // de capacité qui n'a aucune raison de tomber pareil des deux côtés — le même défaut que
+            // le minotaure du dédale, qui l'a déjà. Même régime que lui : il combat chez l'hôte, et
+            // sa masse arrive ailleurs par la réplication de sa transformation.
+            MakeNetworkedEnemy(go);
+
             go.SetActive(false);
             return alien;
         }
@@ -1833,6 +1840,12 @@ namespace Donjon.Editor
                 EditorSerialization.SetFloat(skiff, "_boardingDistance", 7f);
                 EditorSerialization.SetInt(skiff, "_boarderCount", 2);
                 EditorSerialization.SetFloat(skiff, "_deckHeight", 2.2f);
+
+                // Semée dans sa scène, comme la canonnière : elle n'a donc pas à naître de l'hôte,
+                // seulement à recevoir de lui son identité et sa pose. Sans cela, chaque machine
+                // aurait décidé seule de sa poursuite et de son abordage — la même divergence que
+                // sans la pompe, mais sur la décision elle-même plutôt que sur le déplacement.
+                MakeNetworkedEnemy(go);
             }
         }
 
@@ -1895,6 +1908,12 @@ namespace Donjon.Editor
                 EditorSerialization.SetFloat(tentacle, "_rearHeight", 2.5f);
                 EditorSerialization.SetFloat(tentacle, "_slamDepth", 1.8f);
 
+                // C'est le bras, et non le kraken qui le porte, qui a une identité réseau : c'est
+                // lui qu'on abat, et sa montée/sa chute ne doivent être décidées que là où il est
+                // simulé — sans quoi chaque machine cabrerait et abattrait ses bras à son propre
+                // rythme, et l'équipe ne verrait jamais le même coup venir.
+                MakeNetworkedEnemy(arm);
+
                 tentacles[i] = tentacle;
             }
 
@@ -1932,6 +1951,11 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(boss, "_secondsBetweenCharges", 5f);
             EditorSerialization.SetFloat(boss, "_diveSeconds", 1.2f);
 
+            // Sa ronde et sa mise en ligne ne doivent être décidées que là où il est simulé : sans
+            // identité réseau, chaque machine aurait tourné et chargé à son propre tirage, et la
+            // charge serait partie d'un bord chez l'un et de l'autre chez son coéquipier.
+            MakeNetworkedEnemy(go);
+
             go.SetActive(false);
             return boss;
         }
@@ -1958,6 +1982,11 @@ namespace Donjon.Editor
             EditorSerialization.SetInt(boss, "_maxAlive", 8);
             EditorSerialization.SetFloat(boss, "_boarderHealth", 1f);
             EditorSerialization.SetFloat(boss, "_deckHeight", 2.2f);
+
+            // Une seule machine doit déverser ses spectres et se ranger le long du navire : sans
+            // identité réseau, chaque machine aurait posé son propre plafond de spectres, et le pont
+            // se serait rempli deux fois plus vite sur un écran que sur l'autre.
+            MakeNetworkedEnemy(go);
 
             go.SetActive(false);
             return boss;

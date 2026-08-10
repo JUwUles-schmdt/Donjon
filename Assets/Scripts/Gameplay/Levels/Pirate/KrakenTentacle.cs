@@ -1,4 +1,5 @@
 using Donjon.Core.Combat;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Player;
 using UnityEngine;
@@ -12,9 +13,14 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// Il reste sorti de l'eau entre deux coups, et c'est ce qui fait de lui une cible : un
     /// tentacule qui plongerait après chaque frappe n'offrirait à l'équipe que la seconde où il
     /// s'abat, c'est-à-dire celle où il ne faut surtout pas être à côté.
+    ///
+    /// C'est lui, et non le kraken, qui porte l'identité réseau du gardien : c'est lui qu'on abat,
+    /// et ses points de vie sont ce qui reste à faire tomber. Sa montée et sa chute sont menées là
+    /// où on le simule, et arrivent ailleurs par la réplication de sa pose — sa hauteur est
+    /// précisément ce qui annonce le coup, et il n'y a pas d'autre façon de la faire voir juste.
     /// </summary>
     [RequireComponent(typeof(EnemyHealth))]
-    public class KrakenTentacle : MonoBehaviour
+    public class KrakenTentacle : MonoBehaviour, ISimulatedBrain
     {
         /// <summary>Ce que le tentacule est en train de faire.</summary>
         public enum Action
@@ -44,11 +50,22 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private EnemyHealth _health;
         private EnemyTelegraph _telegraph;
+        private NetworkedEnemy _enemy;
         private Action _action = Action.Dresse;
         private float _actionStart;
         private float _actionEndsAt;
         private Vector3 _restPosition;
         private bool _hasStruck;
+
+        /// <summary>Ce qu'on a annoncé de son geste, pour ne reparler qu'à ses changements.</summary>
+        private Action _announcedAction = Action.Dresse;
+
+        /// <summary>
+        /// Le temps écoulé pour ce bras depuis son éveil, en pas de simulation. Ses délais s'y
+        /// fient plutôt qu'à <c>Time.time</c>, qui ne bouge pas entre deux pas rejoués dans la même
+        /// image de rattrapage.
+        /// </summary>
+        private float _simulatedTime;
 
         public bool IsAlive => _health != null && _health.IsAlive;
 
@@ -91,13 +108,37 @@ namespace Donjon.Gameplay.Levels.Pirate
         {
             _health = GetComponent<EnemyHealth>();
             _telegraph = GetComponent<EnemyTelegraph>();
+            _enemy = GetComponent<NetworkedEnemy>();
             _restPosition = transform.localPosition;
         }
 
-        private void Update()
+        private void OnEnable()
+        {
+            NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
+        }
+
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="Donjon.Core.Net.SimulationPump"/> — au tick
+        /// réseau en partie, à l'image hors ligne.
+        /// </summary>
+        public void Simulate(float delta)
         {
             if (!IsAlive)
             {
+                return;
+            }
+
+            // Chez qui ne le simule pas, le bras ne se cabre ni ne s'abat de lui-même : sa hauteur
+            // arrive par la réplication de sa pose, et l'écrire ici la contredirait une image sur
+            // deux. Il ne reste qu'à porter sa posture à l'écran.
+            if (!NetworkedEnemy.Simulates(_enemy))
+            {
+                _telegraph?.SetStance(Stance);
                 return;
             }
 
@@ -136,11 +177,57 @@ namespace Donjon.Gameplay.Levels.Pirate
                     break;
 
                 default:
-                    transform.localPosition = Vector3.Lerp(transform.localPosition, _restPosition, 6f * Time.deltaTime);
+                    transform.localPosition = Vector3.Lerp(transform.localPosition, _restPosition, 6f * delta);
                     break;
             }
 
             _telegraph?.SetStance(Stance);
+            AnnounceActionIfChanged();
+            _simulatedTime += delta;
+        }
+
+        /// <summary>
+        /// Fait savoir ce qu'il arme. Sa hauteur se voit déjà — sa pose voyage — mais la teinte qui
+        /// distingue un bras qui se cabre d'un bras au repos, non. C'est peu, et c'est pourtant ce
+        /// qui dit à l'équipe que le coup part de ce bras-là et pas d'un autre.
+        /// </summary>
+        private void AnnounceActionIfChanged()
+        {
+            if (_action == _announcedAction || _enemy == null)
+            {
+                return;
+            }
+
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            {
+                return;
+            }
+
+            _announcedAction = _action;
+            writer.WriteByte((byte)_action);
+            NetMessageRelay.Announce(NetMessageKind.EtatEnnemi, _enemy.NetId, writer);
+        }
+
+        private void OnStateReceived(NetMessage message)
+        {
+            if (_enemy == null || !_enemy.IsAbout(message) || _enemy.IsSimulated)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            if (reader.ReadByte() != NetworkedEnemy.AspectPosture)
+            {
+                return;
+            }
+
+            byte action = reader.ReadByte();
+
+            if (reader.IsIntact)
+            {
+                _action = (Action)action;
+            }
         }
 
         private void Ecraser()
@@ -180,14 +267,14 @@ namespace Donjon.Gameplay.Levels.Pirate
         private float Progress()
         {
             float duration = _actionEndsAt - _actionStart;
-            return duration <= 0f ? 1f : Mathf.Clamp01((Time.time - _actionStart) / duration);
+            return duration <= 0f ? 1f : Mathf.Clamp01((_simulatedTime - _actionStart) / duration);
         }
 
         private void Begin(Action action, float duration)
         {
             _action = action;
-            _actionStart = Time.time;
-            _actionEndsAt = Time.time + duration;
+            _actionStart = _simulatedTime;
+            _actionEndsAt = _simulatedTime + duration;
         }
     }
 }
