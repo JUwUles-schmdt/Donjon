@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Donjon.Core.Flow;
 using Donjon.Core.Levels;
+using Donjon.Core.Net;
+using Donjon.Gameplay.Combat;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Pirate
@@ -17,9 +19,26 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// entrait dans un cercle récompensait la route et rien d'autre ; l'équipe qui avait tenu la
     /// barre sans jamais servir le canon finissait comme celle qui avait coulé toutes ses
     /// poursuivantes. Le gardien de l'arrivée est ce qui départage les deux.
+    ///
+    /// Deux choses de ce niveau ne se déduisent pas et sont donc annoncées : ce qui reste de la
+    /// coque, et le gardien tiré au sort à l'arrivée. Tout le reste — les chaloupes, leurs boulets,
+    /// les assaillants montés à bord, la pose du navire — est fait d'objets répliqués, que les deux
+    /// machines comptent et voient à l'identique sans avoir à échanger un mot.
     /// </summary>
     public class PirateLevelController : LevelController
     {
+        /// <summary>L'étape annoncée : la route.</summary>
+        private const byte StepRoute = 0;
+
+        /// <summary>L'étape annoncée : le gardien de l'arrivée est éveillé.</summary>
+        private const byte StepBoss = 1;
+
+        /// <summary>Aucun gardien désigné, dans l'annonce d'étape.</summary>
+        private const byte NoBoss = 255;
+
+        /// <summary>Ce par quoi les points de coque sont multipliés pour tenir dans deux octets.</summary>
+        private const float HullScale = 10f;
+
         [Header("Bateau")]
         [SerializeField] private Transform _ship;
         [SerializeField] private float _hullPoints = 100f;
@@ -34,6 +53,26 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private float _hullLeft;
         private PirateBoss _boss;
+        private ShipController _shipController;
+
+        /// <summary>
+        /// Le gardien annoncé, gardé pour le cas où l'annonce précède le démarrage du niveau.
+        ///
+        /// Le canal écoute dès le chargement de la scène, alors que le contrôleur n'ouvre sa
+        /// traversée qu'une fois l'équipe au complet — et son démarrage rendort les trois gardiens.
+        /// Sans cette mémoire, un client entré tard resterait devant une arrivée déserte.
+        /// </summary>
+        private byte _announcedBoss = NoBoss;
+
+        /// <summary>Ce que la coque a de dernier annoncé, pour ne reparler qu'à ses changements.</summary>
+        private float _announcedHull = -1f;
+
+        /// <summary>
+        /// Ce que la coque a de dernier reçu, ou moins un tant que rien n'est venu. Gardé pour la
+        /// même raison que le gardien : le démarrage du niveau remet la coque à neuf, et un client
+        /// qui démarre après le premier coup encaissé l'aurait vue se réparer toute seule.
+        /// </summary>
+        private float _reportedHull = -1f;
 
         public float HullLeft => _hullLeft;
 
@@ -45,15 +84,42 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// <summary>Vrai une fois l'arrivée atteinte, pendant que le gardien tient encore.</summary>
         public bool IsBossFight => _boss != null && _boss.IsFighting;
 
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+
+            NetMessageRelay.Listen(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+
+            // Assaillants et spectres naissent chez l'hôte et arrivent chez les autres par le
+            // simulateur : les raccorder au navire au moment où ils paraissent, des deux côtés, est
+            // le seul moyen qu'un prefab — qui ne peut porter aucune référence à un objet de scène —
+            // sache sur quel pont il vient de mettre le pied.
+            NetworkedEnemy.Appeared += OnEnemyAppeared;
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            NetMessageRelay.Forget(NetMessageKind.EtatNiveau, OnLevelStateReceived);
+            NetworkedEnemy.Appeared -= OnEnemyAppeared;
+        }
+
         protected override void OnLevelStarted()
         {
             _hullLeft = _hullPoints;
+            _announcedHull = -1f;
             _boss = null;
 
             if (_ship == null || _finishZone == null)
             {
                 Debug.LogWarning($"{nameof(PirateLevelController)} : bateau ou zone d'arrivée non assigné.");
             }
+
+            _shipController = _ship == null ? null : _ship.GetComponent<ShipController>();
+
+            // La suite de hasard du niveau est ouverte ici comme dans les autres niveaux, pour
+            // qu'une traversée reprise ne parte pas sur la suite de celle d'avant.
+            SessionRandom.BeginLevel(Definition != null ? Definition.Id : gameObject.scene.name);
 
             // Les trois gardiens dorment jusqu'au tirage : monté éveillé, celui du fond de carte
             // canonnerait le navire depuis le départ.
@@ -63,6 +129,23 @@ namespace Donjon.Gameplay.Levels.Pirate
                 {
                     boss.gameObject.SetActive(false);
                 }
+            }
+
+            if (NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
+            if (_reportedHull >= 0f)
+            {
+                _hullLeft = _reportedHull;
+            }
+
+            // Un client dont le gardien était déjà annoncé le remet debout : son démarrage vient de
+            // le rendormir, et plus rien d'autre ne le réveillerait.
+            if (_announcedBoss != NoBoss)
+            {
+                WakeBoss(_announcedBoss);
             }
         }
 
@@ -74,15 +157,20 @@ namespace Donjon.Gameplay.Levels.Pirate
             }
         }
 
-        /// <summary>Retire des points de structure au bateau. Appelé par les ennemis du niveau.</summary>
+        /// <summary>
+        /// Retire des points de structure au bateau. Appelé par les ennemis du niveau, qui ne
+        /// frappent que là où on les fait agir : la garde d'autorité est ici en second rideau,
+        /// pour que l'oubli d'une seule ne coule pas le navire d'un seul joueur.
+        /// </summary>
         public void DamageHull(float amount)
         {
-            if (!IsRunning || amount <= 0f)
+            if (!IsRunning || amount <= 0f || !NetworkAuthority.IsHost)
             {
                 return;
             }
 
             _hullLeft = Mathf.Max(0f, _hullLeft - amount);
+            AnnounceHull();
 
             if (_hullLeft <= 0f)
             {
@@ -93,6 +181,14 @@ namespace Donjon.Gameplay.Levels.Pirate
         private void Update()
         {
             if (!IsRunning || _ship == null || _finishZone == null)
+            {
+                return;
+            }
+
+            // L'arrivée se constate là où l'on décide, et le gardien s'y tire au sort. Deux machines
+            // qui tireraient chacune le leur mettraient les deux équipiers devant deux adversaires
+            // différents, et l'un des deux se battrait contre ce que l'autre ne voit pas.
+            if (!NetworkAuthority.IsHost)
             {
                 return;
             }
@@ -117,9 +213,9 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// </summary>
         private void BeginBossFight()
         {
-            PirateBoss chosen = PickBoss();
+            int index = PickBossIndex();
 
-            if (chosen == null)
+            if (index < 0)
             {
                 // Une arrivée sans gardien reste une arrivée : le niveau se gagne comme avant
                 // plutôt que de rester en course indéfiniment sur un défaut de montage.
@@ -128,29 +224,148 @@ namespace Donjon.Gameplay.Levels.Pirate
                 return;
             }
 
-            _boss = chosen;
-            _boss.Defeated += OnBossDefeated;
-            _boss.BeginFight(this, _ship == null ? null : _ship.GetComponent<ShipController>());
+            WakeBoss((byte)index);
+            AnnounceStep();
         }
 
-        private PirateBoss PickBoss()
+        /// <summary>
+        /// Met debout le gardien de ce rang. Écrite pour être jouée aussi bien par celui qui tire
+        /// que par celui qui l'apprend : c'est ce qui met les deux équipiers devant la même bête.
+        /// </summary>
+        private void WakeBoss(byte index)
         {
-            List<PirateBoss> candidates = new List<PirateBoss>();
-
-            foreach (PirateBoss boss in _bosses)
+            if (index >= _bosses.Count || _bosses[index] == null)
             {
-                if (boss != null)
+                return;
+            }
+
+            _boss = _bosses[index];
+            _boss.Defeated += OnBossDefeated;
+            _boss.BeginFight(this, _shipController);
+        }
+
+        /// <summary>
+        /// Le rang du gardien tiré, ou moins un s'il n'y en a aucun.
+        ///
+        /// Le tirage reste celui du moteur, et non la suite commune du niveau : il n'a lieu que
+        /// chez celui qui décide, et son résultat repart annoncé. Puiser dans la suite commune d'un
+        /// seul côté la décalerait pour tout ce que le niveau y tirerait ensuite.
+        /// </summary>
+        private int PickBossIndex()
+        {
+            List<int> candidates = new List<int>();
+
+            for (int i = 0; i < _bosses.Count; i++)
+            {
+                if (_bosses[i] != null)
                 {
-                    candidates.Add(boss);
+                    candidates.Add(i);
                 }
             }
 
-            return candidates.Count == 0 ? null : candidates[Random.Range(0, candidates.Count)];
+            return candidates.Count == 0 ? -1 : candidates[Random.Range(0, candidates.Count)];
+        }
+
+        /// <summary>
+        /// Raccorde au navire ce qui vient d'y débarquer. Vaut chez l'hôte comme chez ceux qui le
+        /// reçoivent : sans navire, un assaillant reste planté là où la chaloupe l'a posé pendant
+        /// que le pont file sous lui.
+        /// </summary>
+        private void OnEnemyAppeared(NetworkedEnemy enemy)
+        {
+            PirateBoarder boarder = enemy == null ? null : enemy.GetComponent<PirateBoarder>();
+
+            if (boarder == null || _shipController == null)
+            {
+                return;
+            }
+
+            boarder.Board(_shipController);
+        }
+
+        /// <summary>
+        /// Ce qui reste de la coque, annoncé à chaque coup encaissé et non à chaque image : une
+        /// coque ne perd de points que quand on la touche, et un flux permanent pour une valeur
+        /// immobile est précisément ce que ce canal ne sait pas porter.
+        /// </summary>
+        private void AnnounceHull()
+        {
+            if (Mathf.Approximately(_hullLeft, _announcedHull))
+            {
+                return;
+            }
+
+            _announcedHull = _hullLeft;
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)LevelStateAspect.PvCoque);
+            writer.WriteQuantized(_hullLeft, HullScale);
+            NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
+        }
+
+        /// <summary>Dit où en est la traversée, et lequel des trois gardiens attend l'équipe.</summary>
+        private void AnnounceStep()
+        {
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)LevelStateAspect.EtapeDeLaTraversee);
+            writer.WriteByte(_boss == null ? StepRoute : StepBoss);
+            writer.WriteByte((byte)_bosses.IndexOf(_boss));
+            NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
+        }
+
+        private void OnLevelStateReceived(NetMessage message)
+        {
+            // L'hôte reçoit ses propres annonces : il vient de les appliquer en les décidant.
+            if (NetworkAuthority.IsHost)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+
+            switch ((LevelStateAspect)reader.ReadByte())
+            {
+                case LevelStateAspect.PvCoque:
+                    float hull = reader.ReadQuantized(HullScale);
+
+                    if (reader.IsIntact)
+                    {
+                        _reportedHull = hull;
+                        _hullLeft = hull;
+                    }
+
+                    break;
+
+                case LevelStateAspect.EtapeDeLaTraversee:
+                    byte step = reader.ReadByte();
+                    byte index = reader.ReadByte();
+
+                    if (!reader.IsIntact || step != StepBoss)
+                    {
+                        break;
+                    }
+
+                    _announcedBoss = index;
+
+                    // Le niveau peut n'avoir pas encore démarré ici : la mémoire ci-dessus suffira
+                    // alors, et le réveil aura lieu au démarrage.
+                    if (IsRunning && _boss == null)
+                    {
+                        WakeBoss(index);
+                    }
+
+                    break;
+            }
         }
 
         private void OnBossDefeated(PirateBoss boss)
         {
-            ReportSuccess();
+            // Un client voit tomber le même gardien mais ne conclut rien : l'issue d'un niveau se
+            // prononce une seule fois pour toute l'équipe, et c'est l'hôte qui la prononce.
+            if (NetworkAuthority.IsHost)
+            {
+                ReportSuccess();
+            }
         }
     }
 }

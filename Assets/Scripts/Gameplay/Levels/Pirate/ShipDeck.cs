@@ -10,6 +10,12 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// Les passagers ne sont pas rattachés au navire : leur déplacement s'ajoute au sien, sous
     /// forme de vitesse. Un joueur accroché au bateau serait déplacé par la hiérarchie pendant que
     /// sa propre physique le retient, et les deux se disputeraient sa position à chaque image.
+    ///
+    /// Le pont communique son élan sur toutes les machines, y compris là où la pose du navire
+    /// arrive du réseau plutôt que d'une manœuvre : c'est le navire qui sait dire son allure dans
+    /// les deux régimes, et le pont n'a pas à savoir dans lequel il se trouve. C'est ce qui rend le
+    /// saut praticable à bord — sans cet élan, sauter du pont d'un navire lancé, c'est sauter à la
+    /// mer.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class ShipDeck : MonoBehaviour

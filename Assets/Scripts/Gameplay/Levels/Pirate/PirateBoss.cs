@@ -15,6 +15,11 @@ namespace Donjon.Gameplay.Levels.Pirate
     ///
     /// Le contrôleur du niveau ne connaît que cette classe : il en réveille un et attend sa chute.
     /// Ajouter un quatrième gardien ne lui demandera pas une ligne.
+    ///
+    /// Le tirage n'a lieu qu'une fois, mais le réveil, lui, a lieu partout : le contrôleur annonce
+    /// lequel des trois est entré, et chaque machine ouvre le sien. Ce qui suit — la ronde, les
+    /// bras, les spectres — n'est décidé que là où la créature est simulée, et le reste des écrans
+    /// le reçoit par la pose et par le canal, comme pour n'importe quel ennemi.
     /// </summary>
     public abstract class PirateBoss : MonoBehaviour
     {

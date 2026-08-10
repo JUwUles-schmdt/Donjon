@@ -543,6 +543,9 @@ GameObject:
   - component: {fileID: 16856438}
   - component: {fileID: 16856437}
   - component: {fileID: 16856436}
+  - component: {fileID: 16856445}
+  - component: {fileID: 16856444}
+  - component: {fileID: 16856443}
   m_Layer: 0
   m_Name: CannonSkiff17
   m_TagString: Untagged
@@ -598,7 +601,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1432106132}
   _muzzle: {fileID: 530290279}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -698,6 +701,55 @@ Transform:
   - {fileID: 861342951}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &16856443
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 16856435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &16856444
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 16856435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1697722373
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 16856443}
+  - {fileID: 1432106133}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &16856445
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 16856435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &21709754
 GameObject:
   m_ObjectHideFlags: 0
@@ -713,6 +765,9 @@ GameObject:
   - component: {fileID: 21709755}
   - component: {fileID: 21709760}
   - component: {fileID: 21709761}
+  - component: {fileID: 21709764}
+  - component: {fileID: 21709763}
+  - component: {fileID: 21709762}
   m_Layer: 0
   m_Name: CannonSkiff3
   m_TagString: Untagged
@@ -739,7 +794,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 805080744}
   _muzzle: {fileID: 1742495586}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -868,6 +923,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyHealth
   _maxHealth: 70
   _disableOnDefeat: 1
+--- !u!114 &21709762
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21709754}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &21709763
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21709754}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 683790434
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 21709762}
+  - {fileID: 805080745}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &21709764
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21709754}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &23065808
 GameObject:
   m_ObjectHideFlags: 0
@@ -883,6 +987,9 @@ GameObject:
   - component: {fileID: 23065811}
   - component: {fileID: 23065810}
   - component: {fileID: 23065809}
+  - component: {fileID: 23065818}
+  - component: {fileID: 23065817}
+  - component: {fileID: 23065816}
   m_Layer: 0
   m_Name: CannonSkiff18
   m_TagString: Untagged
@@ -938,7 +1045,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 866889100}
   _muzzle: {fileID: 1349279372}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -1038,6 +1145,55 @@ Transform:
   - {fileID: 1605908371}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &23065816
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 23065808}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &23065817
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 23065808}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1364400361
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 23065816}
+  - {fileID: 866889101}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &23065818
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 23065808}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &26033314
 GameObject:
   m_ObjectHideFlags: 0
@@ -2158,6 +2314,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 103002602}
+  - component: {fileID: 103002603}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -2182,6 +2339,23 @@ Transform:
   - {fileID: 200019192}
   m_Father: {fileID: 1007666553}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &103002603
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 103002601}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &104833844
 GameObject:
   m_ObjectHideFlags: 0
@@ -2197,6 +2371,9 @@ GameObject:
   - component: {fileID: 104833847}
   - component: {fileID: 104833846}
   - component: {fileID: 104833845}
+  - component: {fileID: 104833854}
+  - component: {fileID: 104833853}
+  - component: {fileID: 104833852}
   m_Layer: 0
   m_Name: CannonSkiff13
   m_TagString: Untagged
@@ -2252,7 +2429,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 422600374}
   _muzzle: {fileID: 337588235}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -2352,6 +2529,55 @@ Transform:
   - {fileID: 1275317589}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &104833852
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 104833844}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &104833853
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 104833844}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3671667481
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 104833852}
+  - {fileID: 422600375}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &104833854
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 104833844}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &108078273
 GameObject:
   m_ObjectHideFlags: 0
@@ -2514,6 +2740,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 128322082}
+  - component: {fileID: 128322083}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -2538,6 +2765,23 @@ Transform:
   - {fileID: 1757361252}
   m_Father: {fileID: 574437006}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &128322083
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 128322081}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &138441168
 GameObject:
   m_ObjectHideFlags: 0
@@ -2579,6 +2823,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 161013086}
+  - component: {fileID: 161013087}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -2603,6 +2848,23 @@ Transform:
   - {fileID: 1806986228}
   m_Father: {fileID: 978524129}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &161013087
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 161013085}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &196531723
 GameObject:
   m_ObjectHideFlags: 0
@@ -4525,6 +4787,9 @@ GameObject:
   - component: {fileID: 372748539}
   - component: {fileID: 372748538}
   - component: {fileID: 372748537}
+  - component: {fileID: 372748546}
+  - component: {fileID: 372748545}
+  - component: {fileID: 372748544}
   m_Layer: 0
   m_Name: CannonSkiff16
   m_TagString: Untagged
@@ -4580,7 +4845,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 776912434}
   _muzzle: {fileID: 495763173}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -4680,6 +4945,55 @@ Transform:
   - {fileID: 823737360}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &372748544
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 372748536}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &372748545
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 372748536}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3219856763
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 372748544}
+  - {fileID: 776912435}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &372748546
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 372748536}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &380316314
 GameObject:
   m_ObjectHideFlags: 0
@@ -5107,6 +5421,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 415962383}
+  - component: {fileID: 415962384}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -5131,6 +5446,23 @@ Transform:
   - {fileID: 1327897048}
   m_Father: {fileID: 1645639460}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &415962384
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 415962382}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &422600373
 GameObject:
   m_ObjectHideFlags: 0
@@ -5140,6 +5472,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 422600374}
+  - component: {fileID: 422600375}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -5164,6 +5497,23 @@ Transform:
   - {fileID: 337588235}
   m_Father: {fileID: 1275317589}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &422600375
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 422600373}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &433010980
 GameObject:
   m_ObjectHideFlags: 0
@@ -5179,6 +5529,9 @@ GameObject:
   - component: {fileID: 433010983}
   - component: {fileID: 433010982}
   - component: {fileID: 433010981}
+  - component: {fileID: 433010990}
+  - component: {fileID: 433010989}
+  - component: {fileID: 433010988}
   m_Layer: 0
   m_Name: CannonSkiff10
   m_TagString: Untagged
@@ -5234,7 +5587,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 610540627}
   _muzzle: {fileID: 12182722}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -5334,6 +5687,55 @@ Transform:
   - {fileID: 730814243}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &433010988
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 433010980}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &433010989
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 433010980}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1297890114
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 433010988}
+  - {fileID: 610540628}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &433010990
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 433010980}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &438080941
 GameObject:
   m_ObjectHideFlags: 0
@@ -5951,116 +6353,6 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
---- !u!1 &468050416
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 468050420}
-  - component: {fileID: 468050419}
-  - component: {fileID: 468050418}
-  - component: {fileID: 468050417}
-  m_Layer: 0
-  m_Name: CannonBallTemplate
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!114 &468050417
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 468050416}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b1990018646209b4a9c12c197b835e88, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.CannonBall
-  _speed: 40
-  _damage: 30
-  _hitRadius: 1.2
-  _lifeSeconds: 4
-  _targetLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
---- !u!23 &468050418
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 468050416}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 78d5516d969852a4bbc6b0a5f6827ad6, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 1
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &468050419
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 468050416}
-  m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
---- !u!4 &468050420
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 468050416}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -50, z: 0}
-  m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &483357124
 GameObject:
   m_ObjectHideFlags: 0
@@ -6359,6 +6651,9 @@ GameObject:
   - component: {fileID: 488499469}
   - component: {fileID: 488499474}
   - component: {fileID: 488499475}
+  - component: {fileID: 488499478}
+  - component: {fileID: 488499477}
+  - component: {fileID: 488499476}
   m_Layer: 0
   m_Name: CannonSkiff5
   m_TagString: Untagged
@@ -6385,7 +6680,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1283788235}
   _muzzle: {fileID: 1858977201}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -6514,6 +6809,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyHealth
   _maxHealth: 70
   _disableOnDefeat: 1
+--- !u!114 &488499476
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 488499468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &488499477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 488499468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 2623431808
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 488499476}
+  - {fileID: 1283788236}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &488499478
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 488499468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &492106266
 GameObject:
   m_ObjectHideFlags: 0
@@ -6523,6 +6867,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 492106267}
+  - component: {fileID: 492106268}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -6547,6 +6892,23 @@ Transform:
   - {fileID: 583839384}
   m_Father: {fileID: 1411426014}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &492106268
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 492106266}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &495763172
 GameObject:
   m_ObjectHideFlags: 0
@@ -7088,7 +7450,6 @@ MonoBehaviour:
   _secondsBetweenWaves: 4
   _perWave: 3
   _maxAlive: 8
-  _boarderHealth: 1
   _deckHeight: 2.2
 --- !u!114 &556129504
 MonoBehaviour:
@@ -7221,6 +7582,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 570277104}
+  - component: {fileID: 570277105}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -7245,6 +7607,23 @@ Transform:
   - {fileID: 380316315}
   m_Father: {fileID: 1575612317}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &570277105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 570277103}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &574437005
 GameObject:
   m_ObjectHideFlags: 0
@@ -7394,6 +7773,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 610540627}
+  - component: {fileID: 610540628}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -7418,6 +7798,23 @@ Transform:
   - {fileID: 12182722}
   m_Father: {fileID: 730814243}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &610540628
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 610540626}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &611627672
 GameObject:
   m_ObjectHideFlags: 0
@@ -7433,6 +7830,9 @@ GameObject:
   - component: {fileID: 611627675}
   - component: {fileID: 611627674}
   - component: {fileID: 611627673}
+  - component: {fileID: 611627682}
+  - component: {fileID: 611627681}
+  - component: {fileID: 611627680}
   m_Layer: 0
   m_Name: CannonSkiff9
   m_TagString: Untagged
@@ -7488,7 +7888,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 161013086}
   _muzzle: {fileID: 1806986228}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -7588,6 +7988,55 @@ Transform:
   - {fileID: 978524129}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &611627680
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 611627672}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &611627681
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 611627672}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 4059339021
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 611627680}
+  - {fileID: 161013087}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &611627682
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 611627672}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &647424193
 GameObject:
   m_ObjectHideFlags: 0
@@ -7897,8 +8346,8 @@ MonoBehaviour:
   Flags: 262145
   NestedObjects: []
   NetworkedBehaviours:
-  - {fileID: 652249513}
   - {fileID: 652249519}
+  - {fileID: 1029607255}
   ForceRemoteRenderTimeframe: 0
 --- !u!1 &671552505
 GameObject:
@@ -8067,6 +8516,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 678420593}
+  - component: {fileID: 678420594}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -8091,6 +8541,23 @@ Transform:
   - {fileID: 845875569}
   m_Father: {fileID: 1852769917}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &678420594
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 678420592}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &704907461
 GameObject:
   m_ObjectHideFlags: 0
@@ -8137,6 +8604,9 @@ GameObject:
   - component: {fileID: 719103081}
   - component: {fileID: 719103086}
   - component: {fileID: 719103087}
+  - component: {fileID: 719103090}
+  - component: {fileID: 719103089}
+  - component: {fileID: 719103088}
   m_Layer: 0
   m_Name: CannonSkiff4
   m_TagString: Untagged
@@ -8163,7 +8633,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 415962383}
   _muzzle: {fileID: 1327897048}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -8292,6 +8762,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyHealth
   _maxHealth: 70
   _disableOnDefeat: 1
+--- !u!114 &719103088
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719103080}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &719103089
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719103080}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 365379405
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 719103088}
+  - {fileID: 415962384}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &719103090
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719103080}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &719256430
 GameObject:
   m_ObjectHideFlags: 0
@@ -8454,6 +8973,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 776912434}
+  - component: {fileID: 776912435}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -8478,6 +8998,23 @@ Transform:
   - {fileID: 495763173}
   m_Father: {fileID: 823737360}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &776912435
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 776912433}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &785185040
 GameObject:
   m_ObjectHideFlags: 0
@@ -8524,6 +9061,9 @@ GameObject:
   - component: {fileID: 787200777}
   - component: {fileID: 787200776}
   - component: {fileID: 787200775}
+  - component: {fileID: 787200784}
+  - component: {fileID: 787200783}
+  - component: {fileID: 787200782}
   m_Layer: 0
   m_Name: CannonSkiff14
   m_TagString: Untagged
@@ -8579,7 +9119,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1935389561}
   _muzzle: {fileID: 392978361}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -8679,6 +9219,55 @@ Transform:
   - {fileID: 1362649433}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &787200782
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 787200774}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &787200783
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 787200774}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3299984923
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 787200782}
+  - {fileID: 1935389562}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &787200784
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 787200774}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &791687241
 GameObject:
   m_ObjectHideFlags: 0
@@ -9263,6 +9852,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 805080744}
+  - component: {fileID: 805080745}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -9287,6 +9877,23 @@ Transform:
   - {fileID: 1742495586}
   m_Father: {fileID: 916620247}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &805080745
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 805080743}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &805856751
 GameObject:
   m_ObjectHideFlags: 0
@@ -9559,7 +10166,8 @@ MonoBehaviour:
   _fireAction: {fileID: 1120369429361536294, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   _barrel: {fileID: 1029607254}
   _muzzle: {fileID: 57878264}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
+  _ship: {fileID: 652249513}
   _damage: 34
   _secondsBetweenShots: 1.6
   _promptUI: {fileID: 1455813811}
@@ -10043,7 +10651,7 @@ Transform:
   m_LocalScale: {x: 1.1, y: 3, z: 1.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1943872885}
+  m_Father: {fileID: 1186982466}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &861342950
 GameObject:
@@ -10086,6 +10694,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 866889100}
+  - component: {fileID: 866889101}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -10110,6 +10719,23 @@ Transform:
   - {fileID: 1349279372}
   m_Father: {fileID: 1605908371}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &866889101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 866889099}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &872434080
 GameObject:
   m_ObjectHideFlags: 0
@@ -10262,6 +10888,9 @@ GameObject:
   - component: {fileID: 872517992}
   - component: {fileID: 872517991}
   - component: {fileID: 872517990}
+  - component: {fileID: 872517999}
+  - component: {fileID: 872517998}
+  - component: {fileID: 872517997}
   m_Layer: 0
   m_Name: CannonSkiff24
   m_TagString: Untagged
@@ -10317,7 +10946,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1459898123}
   _muzzle: {fileID: 1828612630}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -10417,6 +11046,55 @@ Transform:
   - {fileID: 982190878}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &872517997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 872517989}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &872517998
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 872517989}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3727395042
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 872517997}
+  - {fileID: 1459898124}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &872517999
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 872517989}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &874508314
 GameObject:
   m_ObjectHideFlags: 0
@@ -10522,6 +11200,9 @@ GameObject:
   - component: {fileID: 884075677}
   - component: {fileID: 884075676}
   - component: {fileID: 884075675}
+  - component: {fileID: 884075684}
+  - component: {fileID: 884075683}
+  - component: {fileID: 884075682}
   m_Layer: 0
   m_Name: CannonSkiff8
   m_TagString: Untagged
@@ -10577,7 +11258,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 2000193103}
   _muzzle: {fileID: 1102828655}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -10677,6 +11358,55 @@ Transform:
   - {fileID: 1668622255}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &884075682
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 884075674}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &884075683
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 884075674}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3403143800
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 884075682}
+  - {fileID: 2000193104}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &884075684
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 884075674}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &892980848
 GameObject:
   m_ObjectHideFlags: 0
@@ -10975,6 +11705,9 @@ GameObject:
   - component: {fileID: 897048041}
   - component: {fileID: 897048040}
   - component: {fileID: 897048039}
+  - component: {fileID: 897048048}
+  - component: {fileID: 897048047}
+  - component: {fileID: 897048046}
   m_Layer: 0
   m_Name: CannonSkiff26
   m_TagString: Untagged
@@ -11030,7 +11763,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1930471742}
   _muzzle: {fileID: 303768873}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -11130,6 +11863,55 @@ Transform:
   - {fileID: 68573282}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &897048046
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 897048038}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &897048047
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 897048038}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1083037528
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 897048046}
+  - {fileID: 1930471743}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &897048048
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 897048038}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &899134216
 GameObject:
   m_ObjectHideFlags: 0
@@ -12108,6 +12890,9 @@ GameObject:
   - component: {fileID: 954851349}
   - component: {fileID: 954851348}
   - component: {fileID: 954851347}
+  - component: {fileID: 954851356}
+  - component: {fileID: 954851355}
+  - component: {fileID: 954851354}
   m_Layer: 0
   m_Name: CannonSkiff25
   m_TagString: Untagged
@@ -12163,7 +12948,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1766299106}
   _muzzle: {fileID: 243950143}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -12263,6 +13048,55 @@ Transform:
   - {fileID: 1760959035}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &954851354
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 954851346}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &954851355
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 954851346}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3785438656
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 954851354}
+  - {fileID: 1766299107}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &954851356
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 954851346}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &961439371
 GameObject:
   m_ObjectHideFlags: 0
@@ -13272,6 +14106,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1029607254}
+  - component: {fileID: 1029607255}
   m_Layer: 0
   m_Name: CannonBarrel
   m_TagString: Untagged
@@ -13296,6 +14131,23 @@ Transform:
   - {fileID: 57878264}
   m_Father: {fileID: 547847438}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1029607255
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029607253}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1032843599
 GameObject:
   m_ObjectHideFlags: 0
@@ -13585,6 +14437,9 @@ GameObject:
   - component: {fileID: 1035394115}
   - component: {fileID: 1035394114}
   - component: {fileID: 1035394113}
+  - component: {fileID: 1035394122}
+  - component: {fileID: 1035394121}
+  - component: {fileID: 1035394120}
   m_Layer: 0
   m_Name: CannonSkiff11
   m_TagString: Untagged
@@ -13640,7 +14495,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1754285116}
   _muzzle: {fileID: 1118129285}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -13740,6 +14595,55 @@ Transform:
   - {fileID: 1416621643}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1035394120
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1035394112}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1035394121
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1035394112}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 2882101414
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1035394120}
+  - {fileID: 1754285117}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1035394122
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1035394112}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1043876407
 GameObject:
   m_ObjectHideFlags: 0
@@ -13776,7 +14680,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.BoardingSkiff
   _level: {fileID: 1736765912}
   _ship: {fileID: 652249513}
-  _boarderTemplate: {fileID: 11643902}
+  _boarderTemplate: {fileID: 4285679662748994469, guid: 8521004ebb1f2014d90e5aeac5580e8d, type: 3}
   _detectionRange: 70
   _speed: 17
   _boardingDistance: 7
@@ -14110,7 +15014,6 @@ MonoBehaviour:
   _secondsBetweenWaves: 4
   _perWave: 3
   _maxAlive: 8
-  _boarderHealth: 1
   _deckHeight: 2.2
 --- !u!114 &1047613655
 MonoBehaviour:
@@ -14407,7 +15310,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.BoardingSkiff
   _level: {fileID: 1736765912}
   _ship: {fileID: 652249513}
-  _boarderTemplate: {fileID: 11643902}
+  _boarderTemplate: {fileID: 4285679662748994469, guid: 8521004ebb1f2014d90e5aeac5580e8d, type: 3}
   _detectionRange: 70
   _speed: 17
   _boardingDistance: 7
@@ -14640,6 +15543,9 @@ GameObject:
   - component: {fileID: 1072587411}
   - component: {fileID: 1072587410}
   - component: {fileID: 1072587409}
+  - component: {fileID: 1072587418}
+  - component: {fileID: 1072587417}
+  - component: {fileID: 1072587416}
   m_Layer: 0
   m_Name: CannonSkiff7
   m_TagString: Untagged
@@ -14695,7 +15601,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 128322082}
   _muzzle: {fileID: 1757361252}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -14795,6 +15701,55 @@ Transform:
   - {fileID: 574437006}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1072587416
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1072587408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1072587417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1072587408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 2623028006
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1072587416}
+  - {fileID: 128322083}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1072587418
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1072587408}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1076361434
 GameObject:
   m_ObjectHideFlags: 0
@@ -15241,6 +16196,9 @@ GameObject:
   - component: {fileID: 1167431447}
   - component: {fileID: 1167431452}
   - component: {fileID: 1167431453}
+  - component: {fileID: 1167431456}
+  - component: {fileID: 1167431455}
+  - component: {fileID: 1167431454}
   m_Layer: 0
   m_Name: CannonSkiff2
   m_TagString: Untagged
@@ -15267,7 +16225,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1348966312}
   _muzzle: {fileID: 719256431}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -15396,6 +16354,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyHealth
   _maxHealth: 70
   _disableOnDefeat: 1
+--- !u!114 &1167431454
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1167431446}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1167431455
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1167431446}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3359149332
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1167431454}
+  - {fileID: 1348966313}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1167431456
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1167431446}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1168757978
 GameObject:
   m_ObjectHideFlags: 0
@@ -15566,7 +16573,7 @@ MonoBehaviour:
   - {fileID: 438080942}
   - {fileID: 853723134}
   - {fileID: 526165039}
-  - {fileID: 976642950}
+  - {fileID: 1604045882}
   _secondsBetweenStrikes: 3.5
   _openingDelaySeconds: 2
 --- !u!4 &1186982466
@@ -15578,12 +16585,14 @@ Transform:
   m_GameObject: {fileID: 1186982464}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.05, z: 260}
+  m_LocalPosition: {x: 0, y: 0.05, z: 900}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 438080948}
   - {fileID: 526165045}
+  - {fileID: 853723140}
+  - {fileID: 1604045888}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1194943375
@@ -15768,6 +16777,9 @@ GameObject:
   - component: {fileID: 1211441472}
   - component: {fileID: 1211441471}
   - component: {fileID: 1211441470}
+  - component: {fileID: 1211441479}
+  - component: {fileID: 1211441478}
+  - component: {fileID: 1211441477}
   m_Layer: 0
   m_Name: CannonSkiff23
   m_TagString: Untagged
@@ -15823,7 +16835,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1647528733}
   _muzzle: {fileID: 704907462}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -15923,6 +16935,55 @@ Transform:
   - {fileID: 1982307165}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1211441477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1211441469}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1211441478
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1211441469}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3534477306
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1211441477}
+  - {fileID: 1647528734}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1211441479
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1211441469}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1211696980
 GameObject:
   m_ObjectHideFlags: 0
@@ -15938,6 +16999,9 @@ GameObject:
   - component: {fileID: 1211696983}
   - component: {fileID: 1211696982}
   - component: {fileID: 1211696981}
+  - component: {fileID: 1211696990}
+  - component: {fileID: 1211696989}
+  - component: {fileID: 1211696988}
   m_Layer: 0
   m_Name: CannonSkiff19
   m_TagString: Untagged
@@ -15993,7 +17057,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 2040357757}
   _muzzle: {fileID: 116378302}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -16093,6 +17157,55 @@ Transform:
   - {fileID: 1764165817}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1211696988
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1211696980}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1211696989
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1211696980}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 2113217253
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1211696988}
+  - {fileID: 2040357758}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1211696990
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1211696980}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1213515573
 GameObject:
   m_ObjectHideFlags: 0
@@ -16406,6 +17519,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1242256453}
+  - component: {fileID: 1242256454}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -16430,6 +17544,23 @@ Transform:
   - {fileID: 799384236}
   m_Father: {fileID: 553503923}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1242256454
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1242256452}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1243062993
 GameObject:
   m_ObjectHideFlags: 0
@@ -16707,7 +17838,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.BoardingSkiff
   _level: {fileID: 1736765912}
   _ship: {fileID: 652249513}
-  _boarderTemplate: {fileID: 11643902}
+  _boarderTemplate: {fileID: 4285679662748994469, guid: 8521004ebb1f2014d90e5aeac5580e8d, type: 3}
   _detectionRange: 70
   _speed: 17
   _boardingDistance: 7
@@ -17334,6 +18465,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1283788235}
+  - component: {fileID: 1283788236}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -17358,6 +18490,23 @@ Transform:
   - {fileID: 1858977201}
   m_Father: {fileID: 2085239547}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1283788236
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1283788234}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1291136894
 GameObject:
   m_ObjectHideFlags: 0
@@ -18093,6 +19242,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1348966312}
+  - component: {fileID: 1348966313}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -18117,6 +19267,23 @@ Transform:
   - {fileID: 719256431}
   m_Father: {fileID: 138441169}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1348966313
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1348966311}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1349279371
 GameObject:
   m_ObjectHideFlags: 0
@@ -18500,7 +19667,6 @@ MonoBehaviour:
   _secondsBetweenWaves: 4
   _perWave: 3
   _maxAlive: 8
-  _boarderHealth: 1
   _deckHeight: 2.2
 --- !u!114 &1421075086
 MonoBehaviour:
@@ -18747,6 +19913,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1432106132}
+  - component: {fileID: 1432106133}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -18771,6 +19938,23 @@ Transform:
   - {fileID: 530290279}
   m_Father: {fileID: 861342951}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1432106133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1432106131}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1435838312
 GameObject:
   m_ObjectHideFlags: 0
@@ -18961,7 +20145,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.BoardingSkiff
   _level: {fileID: 1736765912}
   _ship: {fileID: 652249513}
-  _boarderTemplate: {fileID: 11643902}
+  _boarderTemplate: {fileID: 4285679662748994469, guid: 8521004ebb1f2014d90e5aeac5580e8d, type: 3}
   _detectionRange: 70
   _speed: 17
   _boardingDistance: 7
@@ -19222,6 +20406,9 @@ GameObject:
   - component: {fileID: 1456299653}
   - component: {fileID: 1456299652}
   - component: {fileID: 1456299651}
+  - component: {fileID: 1456299660}
+  - component: {fileID: 1456299659}
+  - component: {fileID: 1456299658}
   m_Layer: 0
   m_Name: CannonSkiff15
   m_TagString: Untagged
@@ -19277,7 +20464,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1738988188}
   _muzzle: {fileID: 785185041}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -19377,6 +20564,55 @@ Transform:
   - {fileID: 13053741}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1456299658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1456299650}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1456299659
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1456299650}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 790562824
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1456299658}
+  - {fileID: 1738988189}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1456299660
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1456299650}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1459898122
 GameObject:
   m_ObjectHideFlags: 0
@@ -19386,6 +20622,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1459898123}
+  - component: {fileID: 1459898124}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -19410,6 +20647,23 @@ Transform:
   - {fileID: 1828612630}
   m_Father: {fileID: 982190878}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1459898124
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1459898122}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1467165441
 GameObject:
   m_ObjectHideFlags: 0
@@ -19776,6 +21030,9 @@ GameObject:
   - component: {fileID: 1521180468}
   - component: {fileID: 1521180467}
   - component: {fileID: 1521180466}
+  - component: {fileID: 1521180475}
+  - component: {fileID: 1521180474}
+  - component: {fileID: 1521180473}
   m_Layer: 0
   m_Name: CannonSkiff21
   m_TagString: Untagged
@@ -19831,7 +21088,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 103002602}
   _muzzle: {fileID: 200019192}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -19931,6 +21188,55 @@ Transform:
   - {fileID: 1007666553}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1521180473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1521180465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1521180474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1521180465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3832189344
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1521180473}
+  - {fileID: 103002603}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1521180475
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1521180465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1527540714
 GameObject:
   m_ObjectHideFlags: 0
@@ -20126,6 +21432,9 @@ GameObject:
   - component: {fileID: 1550419862}
   - component: {fileID: 1550419861}
   - component: {fileID: 1550419860}
+  - component: {fileID: 1550419869}
+  - component: {fileID: 1550419868}
+  - component: {fileID: 1550419867}
   m_Layer: 0
   m_Name: CannonSkiff12
   m_TagString: Untagged
@@ -20181,7 +21490,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 678420593}
   _muzzle: {fileID: 845875569}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -20281,6 +21590,55 @@ Transform:
   - {fileID: 1852769917}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1550419867
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1550419859}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1550419868
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1550419859}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3932302634
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1550419867}
+  - {fileID: 678420594}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1550419869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1550419859}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1551994592
 GameObject:
   m_ObjectHideFlags: 0
@@ -20290,6 +21648,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1551994593}
+  - component: {fileID: 1551994594}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -20314,6 +21673,23 @@ Transform:
   - {fileID: 230626127}
   m_Father: {fileID: 108674521}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1551994594
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1551994592}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1567127448
 GameObject:
   m_ObjectHideFlags: 0
@@ -20602,172 +21978,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1576941810}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1583997771
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1583997778}
-  - component: {fileID: 1583997777}
-  - component: {fileID: 1583997776}
-  - component: {fileID: 1583997775}
-  - component: {fileID: 1583997774}
-  - component: {fileID: 1583997773}
-  - component: {fileID: 1583997772}
-  m_Layer: 0
-  m_Name: PirateTemplate
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!114 &1583997772
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1583997771}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 02e0d59831a5ee34d8351db412bed718, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.PirateBoarder
-  _ship: {fileID: 0}
-  _objective: {fileID: 0}
-  _moveSpeed: 3.4
-  _bodyRadius: 0.5
-  _damagePerHit: 9
-  _secondsBetweenHits: 1.8
-  _range: 2.2
-  _telegraphSeconds: 0.45
---- !u!114 &1583997773
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1583997771}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 603c8a9c790793345be1e2c88c506757, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyHealth
-  _maxHealth: 30
-  _disableOnDefeat: 1
---- !u!114 &1583997774
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1583997771}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 604b2329e895593449107582a2278a58, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
-  _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
-  _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
-  _pulsesPerSecond: 4
---- !u!23 &1583997775
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1583997771}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 73e8f7522119b3047b9aa1901f1f102b, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 1
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!136 &1583997776
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1583997771}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.5
-  m_Height: 2
-  m_Direction: 1
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!33 &1583997777
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1583997771}
-  m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
---- !u!4 &1583997778
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1583997771}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -50, z: 0}
-  m_LocalScale: {x: 0.9, y: 0.9, z: 0.9}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1602097208
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -20848,6 +22058,9 @@ GameObject:
   - component: {fileID: 1602779731}
   - component: {fileID: 1602779730}
   - component: {fileID: 1602779729}
+  - component: {fileID: 1602779738}
+  - component: {fileID: 1602779737}
+  - component: {fileID: 1602779736}
   m_Layer: 0
   m_Name: CannonSkiff6
   m_TagString: Untagged
@@ -20903,7 +22116,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 570277104}
   _muzzle: {fileID: 380316315}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -21003,6 +22216,55 @@ Transform:
   - {fileID: 1575612317}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1602779736
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602779728}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1602779737
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602779728}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1987392580
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1602779736}
+  - {fileID: 570277105}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1602779738
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602779728}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1604045881
 GameObject:
   m_ObjectHideFlags: 0
@@ -21167,7 +22429,7 @@ Transform:
   m_LocalScale: {x: 1.1, y: 3, z: 1.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1943872885}
+  m_Father: {fileID: 1186982466}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1605908370
 GameObject:
@@ -21508,6 +22770,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1647528733}
+  - component: {fileID: 1647528734}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -21532,6 +22795,23 @@ Transform:
   - {fileID: 704907462}
   m_Father: {fileID: 1982307165}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1647528734
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1647528732}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1656279466
 GameObject:
   m_ObjectHideFlags: 0
@@ -22137,7 +23417,6 @@ MonoBehaviour:
   _secondsBetweenWaves: 4
   _perWave: 3
   _maxAlive: 8
-  _boarderHealth: 1
   _deckHeight: 2.2
 --- !u!114 &1695314336
 MonoBehaviour:
@@ -22527,9 +23806,9 @@ MonoBehaviour:
   _finishZone: {fileID: 1213515574}
   _finishRadius: 12
   _bosses:
-  - {fileID: 2045101683}
-  - {fileID: 1765349536}
-  - {fileID: 1421075085}
+  - {fileID: 1186982465}
+  - {fileID: 1124228828}
+  - {fileID: 2089018934}
 --- !u!4 &1736765913
 Transform:
   m_ObjectHideFlags: 0
@@ -22554,6 +23833,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1738988188}
+  - component: {fileID: 1738988189}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -22578,6 +23858,23 @@ Transform:
   - {fileID: 785185041}
   m_Father: {fileID: 13053741}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1738988189
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1738988187}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1742495585
 GameObject:
   m_ObjectHideFlags: 0
@@ -22679,6 +23976,9 @@ GameObject:
   - component: {fileID: 1752901058}
   - component: {fileID: 1752901057}
   - component: {fileID: 1752901056}
+  - component: {fileID: 1752901065}
+  - component: {fileID: 1752901064}
+  - component: {fileID: 1752901063}
   m_Layer: 0
   m_Name: CannonSkiff22
   m_TagString: Untagged
@@ -22734,7 +24034,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 492106267}
   _muzzle: {fileID: 583839384}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -22834,6 +24134,55 @@ Transform:
   - {fileID: 1411426014}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1752901063
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1752901055}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1752901064
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1752901055}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1496456662
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1752901063}
+  - {fileID: 492106268}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1752901065
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1752901055}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1754079320
 GameObject:
   m_ObjectHideFlags: 0
@@ -22897,6 +24246,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1754285116}
+  - component: {fileID: 1754285117}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -22921,6 +24271,23 @@ Transform:
   - {fileID: 1118129285}
   m_Father: {fileID: 1416621643}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1754285117
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1754285115}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1757361251
 GameObject:
   m_ObjectHideFlags: 0
@@ -23268,6 +24635,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1766299106}
+  - component: {fileID: 1766299107}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -23292,6 +24660,23 @@ Transform:
   - {fileID: 243950143}
   m_Father: {fileID: 1760959035}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1766299107
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1766299105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1781043555
 GameObject:
   m_ObjectHideFlags: 0
@@ -23424,6 +24809,9 @@ GameObject:
   - component: {fileID: 1798949680}
   - component: {fileID: 1798949685}
   - component: {fileID: 1798949686}
+  - component: {fileID: 1798949689}
+  - component: {fileID: 1798949688}
+  - component: {fileID: 1798949687}
   m_Layer: 0
   m_Name: CannonSkiff1
   m_TagString: Untagged
@@ -23450,7 +24838,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1551994593}
   _muzzle: {fileID: 230626127}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -23579,6 +24967,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyHealth
   _maxHealth: 70
   _disableOnDefeat: 1
+--- !u!114 &1798949687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1798949679}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1798949688
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1798949679}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1271353105
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1798949687}
+  - {fileID: 1551994594}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1798949689
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1798949679}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1806986227
 GameObject:
   m_ObjectHideFlags: 0
@@ -23822,6 +25259,9 @@ GameObject:
   - component: {fileID: 1841536625}
   - component: {fileID: 1841536624}
   - component: {fileID: 1841536623}
+  - component: {fileID: 1841536632}
+  - component: {fileID: 1841536631}
+  - component: {fileID: 1841536630}
   m_Layer: 0
   m_Name: CannonSkiff20
   m_TagString: Untagged
@@ -23877,7 +25317,7 @@ MonoBehaviour:
   _range: 30
   _barrel: {fileID: 1242256453}
   _muzzle: {fileID: 799384236}
-  _ballTemplate: {fileID: 647424193}
+  _ballTemplate: {fileID: 4591734488734790034, guid: d2b3c8c07c9447f44b35e6e3f323f21c, type: 3}
   _ballSpeed: 32
   _aimSeconds: 0.8
   _turnSpeed: 120
@@ -23977,6 +25417,55 @@ Transform:
   - {fileID: 553503923}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1841536630
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1841536622}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1841536631
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1841536622}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 2712664125
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1841536630}
+  - {fileID: 1242256454}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1841536632
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1841536622}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1852769916
 GameObject:
   m_ObjectHideFlags: 0
@@ -24229,6 +25718,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1930471742}
+  - component: {fileID: 1930471743}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -24253,6 +25743,23 @@ Transform:
   - {fileID: 303768873}
   m_Father: {fileID: 68573282}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1930471743
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1930471741}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1935389560
 GameObject:
   m_ObjectHideFlags: 0
@@ -24262,6 +25769,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1935389561}
+  - component: {fileID: 1935389562}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -24286,6 +25794,23 @@ Transform:
   - {fileID: 392978361}
   m_Father: {fileID: 1362649433}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1935389562
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1935389560}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &1939551397
 GameObject:
   m_ObjectHideFlags: 0
@@ -24453,9 +25978,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1019886520}
-  - {fileID: 1604045888}
   - {fileID: 791687248}
-  - {fileID: 853723140}
   - {fileID: 487993694}
   - {fileID: 1420856253}
   - {fileID: 196531730}
@@ -24600,7 +26123,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.BoardingSkiff
   _level: {fileID: 1736765912}
   _ship: {fileID: 652249513}
-  _boarderTemplate: {fileID: 11643902}
+  _boarderTemplate: {fileID: 4285679662748994469, guid: 8521004ebb1f2014d90e5aeac5580e8d, type: 3}
   _detectionRange: 70
   _speed: 17
   _boardingDistance: 7
@@ -24906,6 +26429,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2000193103}
+  - component: {fileID: 2000193104}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -24930,6 +26454,23 @@ Transform:
   - {fileID: 1102828655}
   m_Father: {fileID: 1668622255}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2000193104
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000193102}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &2008950090
 GameObject:
   m_ObjectHideFlags: 0
@@ -24966,7 +26507,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.BoardingSkiff
   _level: {fileID: 1736765912}
   _ship: {fileID: 652249513}
-  _boarderTemplate: {fileID: 11643902}
+  _boarderTemplate: {fileID: 4285679662748994469, guid: 8521004ebb1f2014d90e5aeac5580e8d, type: 3}
   _detectionRange: 70
   _speed: 17
   _boardingDistance: 7
@@ -25283,6 +26824,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2040357757}
+  - component: {fileID: 2040357758}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -25307,6 +26849,23 @@ Transform:
   - {fileID: 116378302}
   m_Father: {fileID: 1764165817}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2040357758
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2040357756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
 --- !u!1 &2045101682
 GameObject:
   m_ObjectHideFlags: 0
@@ -25661,13 +27220,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4a43c81444eb2947ad281c064a3d8f0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Pirate.GhostShipBoss
-  _boarderTemplate: {fileID: 800853837}
+  _boarderTemplate: {fileID: 6198458539476511257, guid: fad25c6c2819aae46abb2bbbbdb296cc, type: 3}
   _standoff: 9
   _speed: 16
   _secondsBetweenWaves: 4
   _perWave: 3
   _maxAlive: 8
-  _boarderHealth: 1
   _deckHeight: 2.2
 --- !u!114 &2089018935
 MonoBehaviour:
@@ -26693,7 +28251,6 @@ SceneRoots:
   - {fileID: 21709759}
   - {fileID: 719103085}
   - {fileID: 488499473}
-  - {fileID: 468050420}
   - {fileID: 11643909}
   - {fileID: 2008950097}
   - {fileID: 1054024169}
@@ -26712,7 +28269,6 @@ SceneRoots:
   - {fileID: 1765349542}
   - {fileID: 2089018940}
   - {fileID: 1694957860}
-  - {fileID: 1583997778}
   - {fileID: 1602779735}
   - {fileID: 1072587415}
   - {fileID: 884075681}

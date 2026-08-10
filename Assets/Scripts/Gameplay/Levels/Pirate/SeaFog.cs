@@ -1,3 +1,4 @@
+using Donjon.Core.Net;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Pirate
@@ -11,9 +12,14 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// soit une menace, et il suffisait de barrer autour. Une brume qui va et vient rend la vigie
     /// utile — on entend la bordée avant de voir le canon — sans jamais aveugler pour de bon.
     ///
-    /// Le tirage est local et purement visuel. Deux machines n'auront pas la même brume au même
-    /// instant, ce qui ne change rien à ce qui se joue : elle ne cache que le décor, jamais une
-    /// position ou un coup, qui restent décidés ailleurs.
+    /// Elle descend de la graine de la partie, si bien que les deux équipiers traversent la même
+    /// mer : une brume qui tomberait chez l'un et pas chez l'autre donnerait à l'un un avantage que
+    /// personne ne lui a accordé, sur un niveau où voir venir est tout ce qui compte.
+    ///
+    /// Elle tire dans une suite à elle, et non dans celle du niveau. C'est ce qui la rend inoffensive
+    /// : elle tire au fil d'une horloge, et deux horloges ne comptent jamais les mêmes secondes —
+    /// puiser dans la suite commune décalerait tout ce que le niveau y tire ensuite, pour une
+    /// densité de brouillard.
     /// </summary>
     public class SeaFog : MonoBehaviour
     {
@@ -41,6 +47,9 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         [SerializeField] private Color _fogColor = new Color(0.62f, 0.68f, 0.74f);
 
+        /// <summary>La suite de tirages de la brume, ouverte à son arrivée sur la mer.</summary>
+        private SessionRandom _weather;
+
         private bool _wasFogEnabled;
         private FogMode _previousMode;
         private float _previousDensity;
@@ -64,10 +73,12 @@ namespace Donjon.Gameplay.Levels.Pirate
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = _fogColor;
 
+            _weather = new SessionRandom(SessionRandom.Seed);
+
             _current = _clearDensity;
             _target = _clearDensity;
             _isInBank = false;
-            _switchesAt = Time.time + Random.Range(_clearSecondsMin, _clearSecondsMax);
+            _switchesAt = Time.time + _weather.Range(_clearSecondsMin, _clearSecondsMax);
         }
 
         private void OnDisable()
@@ -80,15 +91,15 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private void Update()
         {
-            if (Time.time >= _switchesAt)
+            if (_weather != null && Time.time >= _switchesAt)
             {
                 _isInBank = !_isInBank;
 
-                _target = _isInBank ? Random.Range(_bankDensityMin, _bankDensityMax) : _clearDensity;
+                _target = _isInBank ? _weather.Range(_bankDensityMin, _bankDensityMax) : _clearDensity;
 
                 _switchesAt = Time.time + (_isInBank
-                    ? Random.Range(_bankSecondsMin, _bankSecondsMax)
-                    : Random.Range(_clearSecondsMin, _clearSecondsMax));
+                    ? _weather.Range(_bankSecondsMin, _bankSecondsMax)
+                    : _weather.Range(_clearSecondsMin, _clearSecondsMax));
             }
 
             // La densité rejoint sa cible au lieu d'y sauter : une brume qui apparaît d'une image à

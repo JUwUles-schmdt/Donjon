@@ -79,6 +79,49 @@ namespace Donjon.Core.Net
         /// annoncer le passage plutôt que de laisser chacun le déduire évite deux dédales creusés à
         /// deux moments, donc deux points de la suite de hasard.
         /// </summary>
-        PhaseDuPatron = 7
+        PhaseDuPatron = 7,
+
+        /// <summary>
+        /// Le gardien d'un niveau vient d'entrer. Indéductible pour la même raison que le numéro de
+        /// vague : c'est le lâcher de vagues qui constate qu'il n'en reste plus une seule, et cette
+        /// liste est vide chez qui ne fait naître personne. Sans cette annonce, l'arène du colisée
+        /// gardait son gardien éteint sur tous les écrans sauf celui de l'hôte, qui s'y battait
+        /// seul contre une créature que ses coéquipiers ne voyaient pas.
+        /// </summary>
+        PatronEveille = 8,
+
+        /// <summary>
+        /// Un poste du navire change de main : lequel, et qui le tient désormais.
+        ///
+        /// Un poste est un objet du monde, et deux joueurs ne peuvent pas le tenir chacun de leur
+        /// côté — d'où une décision unique, prise chez l'hôte. Elle porte l'identifiant du tenant
+        /// parce que c'est la seule façon pour une machine tierce de savoir <b>qui</b> est à la
+        /// barre : elle voit bien un coéquipier planté devant le gouvernail, rien ne lui dit qu'il
+        /// le tient. L'absence de tenant s'écrit par un identifiant négatif, aucun joueur n'en
+        /// portant.
+        /// </summary>
+        PosteTenu = 9,
+
+        /// <summary>
+        /// Ce qui reste de la coque du navire.
+        ///
+        /// Indéductible chez un client : les boulets ennemis n'atteignent leur cible que là où on
+        /// les fait voler, et c'est l'hôte qui prononce l'impact. Sans cette annonce, la teinte de
+        /// la coque — seule jauge du niveau — resterait au bois neuf pendant que le navire coule.
+        /// </summary>
+        PvCoque = 10,
+
+        /// <summary>
+        /// Où en est la traversée : la route, ou le gardien de l'arrivée, et lequel des trois.
+        ///
+        /// L'arrivée se constaterait bien sur la pose répliquée du navire, mais le gardien, lui,
+        /// est tiré au sort — et un tirage fait deux fois donne deux gardiens. Les deux voyagent
+        /// donc ensemble : c'est le même instant, et le second n'a de sens que par le premier.
+        ///
+        /// La phase du gardien lui-même n'est pas ici. Un gardien est une créature du réseau comme
+        /// les autres, et ce qu'il arme part par sa posture, sur le canal des ennemis, exactement
+        /// comme le patron du vaisseau alien. Le redire ici ferait deux états à tenir d'accord.
+        /// </summary>
+        EtapeDeLaTraversee = 11
     }
 }

@@ -1,4 +1,5 @@
 using Donjon.Core.Combat;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Player;
 using UnityEngine;
 
@@ -9,6 +10,11 @@ namespace Donjon.Gameplay.Levels.Pirate
     ///
     /// C'est ce qui donne son poids au pont. Sans cela, quitter le bateau ne coûtait rien et le
     /// niveau se traversait à pied.
+    ///
+    /// La noyade est prononcée là où l'on simule les avatars, et nulle part ailleurs. Tous les
+    /// avatars de la partie sont présents sur chaque machine, y compris ceux qu'on ne pilote pas :
+    /// la mer les voyait donc tomber à quatre endroits à la fois, et un joueur pouvait se noyer sur
+    /// un seul écran — le sien restant sec, celui de son coéquipier le montrant à terre.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class LethalWater : MonoBehaviour
@@ -28,7 +34,7 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private void Drown(Collider collider)
         {
-            if (collider == null)
+            if (collider == null || !NetworkAuthority.IsHost)
             {
                 return;
             }

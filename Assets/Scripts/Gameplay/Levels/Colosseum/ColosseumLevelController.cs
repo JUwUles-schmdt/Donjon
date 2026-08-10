@@ -63,6 +63,16 @@ namespace Donjon.Gameplay.Levels.Colosseum
         /// <summary>L'effectif reçu de l'hôte, chez qui ne compte rien.</summary>
         private int _reportedStanding;
 
+        /// <summary>
+        /// L'entrée du gardien, telle qu'elle a été annoncée.
+        ///
+        /// Gardée parce que l'annonce peut précéder le démarrage du niveau chez celui qui la
+        /// reçoit : le canal écoute dès le chargement de la scène, alors que le contrôleur n'ouvre
+        /// son arène qu'une fois l'équipe au complet — et son démarrage éteint le gardien. Sans
+        /// cette mémoire, un client arrivé en retard le verrait s'éteindre pour de bon.
+        /// </summary>
+        private bool _announcedBossAwake;
+
         /// <summary>Vagues déjà repoussées.</summary>
         public int WavesDone => _wavesDone;
 
@@ -138,6 +148,13 @@ namespace Donjon.Gameplay.Levels.Colosseum
                 _boss.Defeated += OnBossDefeated;
             }
 
+            // Un client dont le gardien était déjà annoncé le remet debout : son démarrage vient de
+            // l'éteindre, et plus rien d'autre ne le rallumerait.
+            if (!NetworkAuthority.IsHost && _announcedBossAwake)
+            {
+                WakeBoss();
+            }
+
             ScheduleWave();
         }
 
@@ -197,10 +214,10 @@ namespace Donjon.Gameplay.Levels.Colosseum
         /// </summary>
         private void BeginBossFight()
         {
-            _isBossFight = true;
-
             if (_boss == null)
             {
+                _isBossFight = true;
+
                 // Une arène sans gardien se gagne aux vagues plutôt que de rester ouverte : mieux
                 // vaut un niveau qui s'achève trop tôt qu'un niveau dont on ne sort pas.
                 Debug.LogWarning($"{nameof(ColosseumLevelController)} : aucun gardien monté, l'arène se gagne aux vagues.");
@@ -213,9 +230,46 @@ namespace Donjon.Gameplay.Levels.Colosseum
                 return;
             }
 
-            _boss.gameObject.SetActive(true);
-            _boss.ApplyTeamScaling();
+            WakeBoss();
             AnnounceWave();
+            AnnounceBossAwake();
+        }
+
+        /// <summary>
+        /// Met le gardien debout. Écrite pour être jouée aussi bien par celui qui décide que par
+        /// celui qui l'apprend, et rejouable sans dommage : c'est le seul moyen que les deux
+        /// équipiers voient entrer la même créature, plutôt qu'un seul se battre contre elle.
+        ///
+        /// Le gardien n'est pas déraciné en prefab pour autant. Il est référencé depuis la scène
+        /// par ce contrôleur, et le faire naître de l'hôte casserait cette liaison pour ne rien
+        /// gagner : ce qui est déjà là n'a pas à naître, il n'a qu'à être réveillé au même instant.
+        /// </summary>
+        private void WakeBoss()
+        {
+            _isBossFight = true;
+
+            if (_boss == null)
+            {
+                return;
+            }
+
+            _boss.gameObject.SetActive(true);
+
+            // Sans effet au second appel : l'effectif ne majore les points de vie qu'une fois, et
+            // les siens reviendront de toute façon annoncés par celui qui les retranche.
+            _boss.ApplyTeamScaling();
+        }
+
+        /// <summary>
+        /// Dit que le gardien est entré. Un fanion de plus sur l'annonce de vague aurait suffi à le
+        /// signaler, mais pas à le réveiller : le réveil est un instant, et un aspect qui ne dit que
+        /// cela se lit chez qui n'a pas encore démarré son niveau, et se rejoue à son démarrage.
+        /// </summary>
+        private void AnnounceBossAwake()
+        {
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)LevelStateAspect.PatronEveille);
+            NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
         }
 
         private void OnWaveCleared()
@@ -319,6 +373,18 @@ namespace Donjon.Gameplay.Levels.Colosseum
                     if (reader.IsIntact)
                     {
                         _reportedStanding = standing;
+                    }
+
+                    break;
+
+                case LevelStateAspect.PatronEveille:
+                    _announcedBossAwake = true;
+
+                    // Le niveau peut n'avoir pas encore démarré ici : la mémoire ci-dessus suffira
+                    // alors, et le réveil aura lieu au démarrage.
+                    if (IsRunning)
+                    {
+                        WakeBoss();
                     }
 
                     break;

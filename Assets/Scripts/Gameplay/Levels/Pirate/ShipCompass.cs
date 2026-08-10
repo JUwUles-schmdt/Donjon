@@ -17,6 +17,10 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// Le nom porte son navire, et pas seulement par convention : <c>Compass</c> tout court
     /// désigne déjà la boussole du téléphone dans UnityEngine, et le montage ne savait plus de
     /// laquelle des deux on parlait.
+    ///
+    /// Elle ne demande rien au réseau et n'a pas à le faire : elle est fille du navire, dont la
+    /// pose est répliquée, et elle montre une arrivée qui ne bouge pas. Deux équipiers lisent donc
+    /// le même cap et la même distance sans qu'un octet ait circulé pour cela.
     /// </summary>
     public class ShipCompass : MonoBehaviour
     {

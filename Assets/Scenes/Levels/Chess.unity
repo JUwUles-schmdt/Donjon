@@ -1306,6 +1306,9 @@ GameObject:
   - component: {fileID: 268164548}
   - component: {fileID: 268164547}
   - component: {fileID: 268164552}
+  - component: {fileID: 268164555}
+  - component: {fileID: 268164554}
+  - component: {fileID: 268164553}
   m_Layer: 0
   m_Name: Cavalier
   m_TagString: Untagged
@@ -1336,6 +1339,7 @@ MonoBehaviour:
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
   _cloneBudget: 2
+  _clonePrefab: {fileID: 3197493401066875713, guid: 22f70200af3659f47b9548c38a796468, type: 3}
   _teleportDistance: 2.5
   _chargeRange: 14
   _chargeSpeed: 20
@@ -1455,6 +1459,54 @@ MonoBehaviour:
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
   _pulsesPerSecond: 4
+--- !u!114 &268164553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 268164546}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &268164554
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 268164546}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3556346423
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 268164553}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &268164555
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 268164546}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &284864462
 GameObject:
   m_ObjectHideFlags: 0
@@ -2462,6 +2514,9 @@ GameObject:
   - component: {fileID: 370748724}
   - component: {fileID: 370748723}
   - component: {fileID: 370748728}
+  - component: {fileID: 370748731}
+  - component: {fileID: 370748730}
+  - component: {fileID: 370748729}
   m_Layer: 0
   m_Name: Dame
   m_TagString: Untagged
@@ -2492,6 +2547,7 @@ MonoBehaviour:
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
   _cloneBudget: 2
+  _clonePrefab: {fileID: 8149349546411630733, guid: a97822704233fcc45b2c182d8f6caff5, type: 3}
   _teleportDistance: 2.5
   _chargeRange: 14
   _chargeSpeed: 20
@@ -2611,6 +2667,54 @@ MonoBehaviour:
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
   _pulsesPerSecond: 4
+--- !u!114 &370748729
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 370748722}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &370748730
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 370748722}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1255989056
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 370748729}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &370748731
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 370748722}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &402882018
 GameObject:
   m_ObjectHideFlags: 0
@@ -2924,6 +3028,9 @@ GameObject:
   - component: {fileID: 450383831}
   - component: {fileID: 450383830}
   - component: {fileID: 450383835}
+  - component: {fileID: 450383838}
+  - component: {fileID: 450383837}
+  - component: {fileID: 450383836}
   m_Layer: 0
   m_Name: Roi
   m_TagString: Untagged
@@ -2954,6 +3061,7 @@ MonoBehaviour:
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
   _cloneBudget: 2
+  _clonePrefab: {fileID: 6277987419530980716, guid: b54548913c63802469c0ecd78b4f59f3, type: 3}
   _teleportDistance: 2.5
   _chargeRange: 14
   _chargeSpeed: 20
@@ -3072,6 +3180,54 @@ MonoBehaviour:
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
   _pulsesPerSecond: 4
+--- !u!114 &450383836
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 450383829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &450383837
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 450383829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 409389188
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 450383836}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &450383838
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 450383829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &453958049
 GameObject:
   m_ObjectHideFlags: 0
@@ -4751,6 +4907,9 @@ GameObject:
   - component: {fileID: 660688445}
   - component: {fileID: 660688444}
   - component: {fileID: 660688449}
+  - component: {fileID: 660688452}
+  - component: {fileID: 660688451}
+  - component: {fileID: 660688450}
   m_Layer: 0
   m_Name: Fou
   m_TagString: Untagged
@@ -4781,6 +4940,7 @@ MonoBehaviour:
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
   _cloneBudget: 2
+  _clonePrefab: {fileID: 6306575411802104688, guid: 0d58f33db3ff46f4b9a9abe50d1fb607, type: 3}
   _teleportDistance: 2.5
   _chargeRange: 14
   _chargeSpeed: 20
@@ -4900,6 +5060,54 @@ MonoBehaviour:
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
   _pulsesPerSecond: 4
+--- !u!114 &660688450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 660688443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &660688451
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 660688443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 727351745
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 660688450}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &660688452
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 660688443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &661105820
 GameObject:
   m_ObjectHideFlags: 0
@@ -9170,6 +9378,9 @@ GameObject:
   - component: {fileID: 1202940829}
   - component: {fileID: 1202940828}
   - component: {fileID: 1202940833}
+  - component: {fileID: 1202940836}
+  - component: {fileID: 1202940835}
+  - component: {fileID: 1202940834}
   m_Layer: 0
   m_Name: Pion
   m_TagString: Untagged
@@ -9200,6 +9411,7 @@ MonoBehaviour:
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
   _cloneBudget: 2
+  _clonePrefab: {fileID: 2712002357885310898, guid: 3a8cdecea5ed9ed418fb8c3d03021b64, type: 3}
   _teleportDistance: 2.5
   _chargeRange: 14
   _chargeSpeed: 20
@@ -9319,6 +9531,54 @@ MonoBehaviour:
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
   _pulsesPerSecond: 4
+--- !u!114 &1202940834
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1202940827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1202940835
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1202940827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 424944588
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1202940834}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1202940836
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1202940827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1211377853
 GameObject:
   m_ObjectHideFlags: 0
@@ -12615,6 +12875,9 @@ GameObject:
   - component: {fileID: 1602520505}
   - component: {fileID: 1602520504}
   - component: {fileID: 1602520509}
+  - component: {fileID: 1602520512}
+  - component: {fileID: 1602520511}
+  - component: {fileID: 1602520510}
   m_Layer: 0
   m_Name: Tour
   m_TagString: Untagged
@@ -12645,6 +12908,7 @@ MonoBehaviour:
   _abilityChance: 0.5
   _secondsBetweenAbilities: 6
   _cloneBudget: 2
+  _clonePrefab: {fileID: 5485331353108656497, guid: bf65bd63117e21a4c8f666edb6ca3325, type: 3}
   _teleportDistance: 2.5
   _chargeRange: 14
   _chargeSpeed: 20
@@ -12764,6 +13028,54 @@ MonoBehaviour:
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
   _pulsesPerSecond: 4
+--- !u!114 &1602520510
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602520503}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  DisableSharedModeInterpolation: 0
+--- !u!114 &1602520511
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602520503}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3391212209
+  ObjectInterest: 1
+  Flags: 262145
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 1602520510}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &1602520512
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602520503}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
 --- !u!1 &1607114472
 GameObject:
   m_ObjectHideFlags: 0

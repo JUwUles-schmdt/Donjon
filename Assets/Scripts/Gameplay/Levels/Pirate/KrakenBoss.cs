@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Donjon.Core.Net;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Pirate
@@ -12,7 +13,13 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// et c'est précisément le rythme que le canon ne sait pas jouer.
     ///
     /// Il n'attaque jamais de deux bras à la fois. Deux annonces simultanées se couvriraient l'une
-    /// l'autre, et il ne resterait plus à l'équipe qu'à espérer avoir choisi le bon côté.
+    /// l'autre, et il ne resterait plus à l'équipe qu'à espérer avoir choisi le bon côté — et c'est
+    /// exactement ce que deux machines qui lanceraient chacune un bras produiraient.
+    ///
+    /// Lui-même n'a ni identité réseau ni pose à répliquer, et c'est délibéré : il tient le navire,
+    /// donc il est là où le navire est, et le navire est déjà répliqué. Ce qui a besoin d'une
+    /// identité, ce sont ses bras — ce sont eux qu'on abat, et une machine qui les compterait pour
+    /// elle-même en verrait tomber d'autres que sa voisine.
     /// </summary>
     public class KrakenBoss : PirateBoss
     {
@@ -58,11 +65,15 @@ namespace Donjon.Gameplay.Levels.Pirate
 
             if (CountAlive() == 0)
             {
+                // Constaté partout : les bras sont répliqués, les deux machines en comptent donc le
+                // même nombre debout, et n'ont rien à s'annoncer pour tomber d'accord sur sa chute.
                 ReportDefeated();
                 return;
             }
 
-            if (Time.time < _nextStrikeTime)
+            // Le choix du bras qui frappe, en revanche, est un tirage : fait deux fois, il lèverait
+            // un bras chez l'un pendant qu'un autre se dresse chez son coéquipier.
+            if (!NetworkAuthority.IsHost || Time.time < _nextStrikeTime)
             {
                 return;
             }

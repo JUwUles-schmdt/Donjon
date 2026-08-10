@@ -1,4 +1,5 @@
 using Donjon.Core.Combat;
+using Donjon.Core.Net;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Pirate
@@ -15,6 +16,10 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// Elle refuse les coups venus d'un joueur, comme le font les joueurs entre eux : le canon de
     /// poupe tire par-dessus son propre pont, et rien ne doit permettre à un servant maladroit de
     /// couler le navire sur lequel il se tient.
+    ///
+    /// Elle n'encaisse que là où la traversée est arbitrée. Un boulet ennemi n'existe qu'une fois,
+    /// mais il croise la coque sur toutes les machines à la fois : entamée partout, elle aurait
+    /// cédé plusieurs fois pour un seul coup reçu.
     /// </summary>
     public class ShipHull : MonoBehaviour, IDamageable
     {
@@ -24,7 +29,7 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         public void TakeDamage(DamageInfo damage)
         {
-            if (damage.FromPlayer || _level == null)
+            if (damage.FromPlayer || _level == null || !NetworkAuthority.IsHost)
             {
                 return;
             }

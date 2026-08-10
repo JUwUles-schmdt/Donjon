@@ -83,6 +83,28 @@ namespace Donjon.Gameplay.Player
         /// </summary>
         public bool InteractHeld { get; private set; }
 
+        /// <summary>
+        /// La touche d'attaque, telle qu'elle arrive de la machine du joueur.
+        ///
+        /// Elle est relevée ici pour la même raison que la précédente : le canon de poupe tire chez
+        /// l'hôte, et l'hôte n'a pas d'autre moyen de savoir que le servant a pressé la détente. La
+        /// frappe à l'arme, elle, ne passe pas par là — elle part de la machine de celui qui frappe.
+        /// </summary>
+        public bool AttackHeld { get; private set; }
+
+        /// <summary>
+        /// Où regarde le joueur : son cap et son inclinaison, en repère du monde.
+        ///
+        /// Le cap se lirait sur la rotation de l'avatar, qui est répliquée ; l'inclinaison, non —
+        /// elle vit dans un pivot de caméra que seule la machine du joueur allume. Elle arrive
+        /// pourtant chez l'hôte avec les intentions, et c'est de là qu'un canon pointe : viser au
+        /// seul cap ferait tirer à plat une pièce que son servant lève vers un vaisseau fantôme.
+        /// </summary>
+        public Vector3 LookDirection => Quaternion.Euler(_pitch, _yaw, 0f) * Vector3.forward;
+
+        /// <summary>L'identifiant du joueur qui tient cet avatar, ou moins un hors ligne.</summary>
+        public int NetworkPlayerId => NetworkAuthority.PlayerIdOf(Object);
+
         // L'état que le pas de simulation modifie tient dans des champs ordinaires, et non dans de
         // l'état répliqué.
         //
@@ -331,11 +353,21 @@ namespace Donjon.Gameplay.Player
             // l'hôte pour manœuvrer, un pilote étant précisément un joueur immobilisé.
             RawMoveIntent = input.Move;
             InteractHeld = input.IsPressed(PlayerNetworkInput.InteractBit);
+            AttackHeld = input.IsPressed(PlayerNetworkInput.AttackBit);
 
             _moveInput = IsDowned || _isControlLocked ? Vector2.zero : input.Move;
 
             Transform checkPoint = _groundCheck != null ? _groundCheck : transform;
             _isGrounded = Physics.CheckSphere(checkPoint.position, _groundCheckRadius, _groundLayer);
+
+            // L'élan d'un support quitté ne s'éteint qu'à la retombée, et sur un sol qu'on ne porte
+            // plus. Hors ligne, c'est l'image qui s'en charge ; en partie, cette image-là rend la
+            // main avant d'y arriver, et l'élan restait acquis pour de bon — qui sautait du pont
+            // gardait la vitesse du navire jusqu'à la fin du niveau et dérivait au-dessus de la mer.
+            if (!_isRidingPlatform && _isGrounded)
+            {
+                _platformVelocity = Vector3.zero;
+            }
 
             Yaw += input.Look.x * _mouseSensitivity;
             _pitch = Mathf.Clamp(_pitch - input.Look.y * _mouseSensitivity, _minPitch, _maxPitch);

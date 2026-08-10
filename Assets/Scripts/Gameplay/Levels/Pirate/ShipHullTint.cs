@@ -13,6 +13,10 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// Le blanc n'est pas une couleur d'avarie choisie au hasard : c'est celle qui s'éloigne le
     /// plus du bois et de la mer, les deux seules choses qu'on ait autour de soi. Un bateau qui
     /// blanchit se voit de la barre comme du canon.
+    ///
+    /// Elle lit la coque du niveau et rien d'autre, y compris là où celle-ci arrive annoncée plutôt
+    /// que constatée : la teinte n'a pas à savoir qui a prononcé le coup. C'est ce qui la laisse
+    /// juste sur les quatre écrans sans qu'elle ait un mot à dire au réseau.
     /// </summary>
     public class ShipHullTint : MonoBehaviour
     {
