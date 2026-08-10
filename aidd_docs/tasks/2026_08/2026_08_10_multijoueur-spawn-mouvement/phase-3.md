@@ -71,6 +71,16 @@ flowchart TD
 > aucun ennemi » reste donc sans explication écrite. La tâche `0)` reste à faire : elle demande le
 > relevé à deux joueurs, pas une revue de code.
 
+> **Réponse partielle à la tâche `0)` (2026-08-10, chantier `2026_08_10_verification-multijoueur-niveaux`).**
+> [`../2026_08_10_verification-multijoueur-niveaux/releve.md`](../2026_08_10_verification-multijoueur-niveaux/releve.md)
+> porte désormais un verdict pour les huit niveaux, avec ce que le disque dit pour chacun des trois
+> niveaux nommés par Jules — cave aux rats, dédale aux coffres, haute mer. Elle ne ferme pas la
+> tâche : pour ces trois-là, la cause du symptôme rapporté reste explicitement **non établie**, ce
+> que ce relevé écrit noir sur blanc plutôt que de l'inventer. Ce qui tranchera est en jeu, pas sur
+> le disque : les trois lignes dédiées de
+> [`../2026_08_10_verification-multijoueur-niveaux/recette.md`](../2026_08_10_verification-multijoueur-niveaux/recette.md).
+> Cette phase reste `pending` tant que ces lignes n'ont pas été cochées par Jules.
+
 ### `1)` Le refus bruyant
 
 > Le repli silencieux est ce qui a laissé la panne partir en jeu. Un montage incomplet doit s'annoncer à la première image, pas se déduire d'un niveau vide.

@@ -85,6 +85,16 @@ flowchart TD
 > prefabs et les 8 scènes. Vérification ensuite sans ouvrir l'éditeur : le GUID ci-dessus doit
 > apparaître dans les 16 prefabs et dans les scènes qui portent un mobile monté (navire, charrette).
 
+> **Ce qui referme cette phase (2026-08-10, chantier `2026_08_10_verification-multijoueur-niveaux`).**
+> Le constat ci-dessus est maintenant mécanique : `MontageValidator`
+> (`Assets/Scripts/Editor/MontageValidator.cs`) relit les prefabs et les scènes et se plaint
+> nommément si `SimulationPump` manque là où une identité réseau est posée — plainte vérifiée
+> aujourd'hui rouge par construction, tant que le passage du menu ci-dessus n'a pas eu lieu. La
+> ligne 1 de
+> [`../2026_08_10_verification-multijoueur-niveaux/recette.md`](../2026_08_10_verification-multijoueur-niveaux/recette.md)
+> est ce passage du menu, sa ligne 2 est ce test. Cette phase reste `pending` : elle ne passe
+> `done` qu'une fois ces deux lignes cochées par Jules, pas avant.
+
 ### `4)` Vérification
 
 1. Tests EditMode : hors ligne la pompe joue les conduites, et une conduite non simulée n'est pas jouée.
