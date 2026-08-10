@@ -1,6 +1,6 @@
 ---
 objective: "En partie à plusieurs, chaque niveau peuple ses ennemis et tout ce qui doit bouger bouge — ennemis et navire pirate — exactement comme un joueur seul le voit aujourd'hui."
-status: in-progress
+status: implemented
 ---
 
 <!-- Fill or omit these sections; never add, rename, or reorder one. -->
