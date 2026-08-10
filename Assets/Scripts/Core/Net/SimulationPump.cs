@@ -12,13 +12,15 @@ namespace Donjon.Core.Net
     /// chez celui qui simule l'objet. Hors ligne, il n'y a pas de tick, donc rien ne le réécrit, ce
     /// qui explique que le solo n'ait jamais rien montré de ce défaut.
     ///
-    /// La pompe ne sait rien du réseau au-delà de la question « y a-t-il un tick ou pas ? » : elle ne
-    /// décide de rien pour le compte d'une conduite, elle ne fait que choisir *quand* la jouer. La
-    /// question « si on décide » reste posée par chaque conduite elle-même — <c>NetworkedEnemy.Simulates</c>
-    /// pour un ennemi, l'autorité propre de <c>ShipController</c> pour le navire — exactement comme
-    /// avant ce chantier. Une conduite qui ne décidait rien chez un client ne se met donc pas à
-    /// décider parce que la pompe l'appelle : elle continue de constater qu'elle n'est pas simulée
-    /// ici et de ne rien faire, la seule différence étant *où* cette question est posée.
+    /// La pompe ne décide de rien pour le compte d'une conduite : elle choisit *quand* la jouer, et
+    /// tient elle-même la promesse de la phase 1 — « chez un client, jamais » — en se taisant sur
+    /// tout objet qu'elle ne simule pas (<see cref="FixedUpdateNetwork"/>). La question « si on
+    /// décide *de ce que fait la conduite* » reste posée par chaque conduite elle-même —
+    /// <c>NetworkedEnemy.Simulates</c> pour un ennemi, l'autorité propre de <c>ShipController</c>
+    /// pour le navire — exactement comme avant ce chantier. Une conduite qui ne décidait rien chez
+    /// un client ne se met donc pas à décider parce que la pompe l'appelle : elle continue de
+    /// constater qu'elle n'est pas simulée ici et de ne rien faire, la garde de la pompe n'étant là
+    /// que pour que la promesse et son gardien vivent au même endroit.
     ///
     /// Ses conduites sont recensées une fois, à l'éveil : les relire à chaque pas coûterait un
     /// <c>GetComponents</c> par image et par créature, ce qui se paierait à l'écran dès qu'une vague
@@ -52,9 +54,21 @@ namespace Donjon.Core.Net
             Tick(Time.deltaTime);
         }
 
-        /// <summary>Le pas de simulation, à la cadence du simulateur — jamais hors ligne, où Fusion n'appelle rien.</summary>
+        /// <summary>
+        /// Le pas de simulation, à la cadence du simulateur — jamais hors ligne, où Fusion n'appelle
+        /// rien. La garde <see cref="NetworkAuthority.Simulates"/> tient ici la promesse de la phase 1 —
+        /// « chez un client, jamais » — au même endroit que ce qui la porte : chaque conduite se garde
+        /// déjà elle-même (<c>NetworkedEnemy.Simulates</c>, l'autorité propre de <c>ShipController</c>),
+        /// ce qui rend cette garde-ci sans effet aujourd'hui, mais une conduite ajoutée demain sans sa
+        /// propre garde ne décidera plus chez tout le monde en silence.
+        /// </summary>
         public override void FixedUpdateNetwork()
         {
+            if (!NetworkAuthority.Simulates(Object))
+            {
+                return;
+            }
+
             Tick(Runner.DeltaTime);
         }
 
