@@ -1,5 +1,5 @@
 ---
-status: done
+status: pending
 ---
 
 <!-- Fill or omit these sections; never add, rename, or reorder one. -->
@@ -66,6 +66,24 @@ flowchart TD
 
 1. Tout prefab qui reçoit `NetworkObject` + `NetworkTransform` reçoit aussi la pompe, au même endroit et pour la même raison.
 2. Ne pas écrire de `.meta` à la main : la régénération des prefabs passe par le menu de montage, et c'est l'éditeur qui les produit.
+
+> **Constat (2026-08-10, après la revue) : la pompe est dans les deux fabriques, et sur aucun asset.**
+> Le GUID de `SimulationPump` (`f927c80824e6075438ccc10324ade678`) n'apparaît dans **aucun** des
+> 16 prefabs d'ennemis ni dans **aucune** des 8 scènes de niveau. Les assets sur disque ont tous
+> été écrits le 2026-08-10 entre 09:04:34 et 09:04:42, en un seul passage du menu de montage,
+> **avant** les dernières retouches des deux fabriques (`EnemyPrefabBuilder.cs` à 10:34) — et à un
+> moment où l'assembly de tests était cassée depuis le 2026-08-08, si bien que l'éditeur travaillait
+> sur des assemblies périmées.
+>
+> Conséquence : les 12 conduites converties en phases 1 et 2 n'ont plus d'`Update` à elles et
+> personne pour appeler leur `Simulate`. **Elles sont inertes, y compris en solo** — un rat de la
+> cave ne bouge plus du tout, hors ligne comme à deux. Le code est juste, le montage ne l'a jamais
+> reçu.
+>
+> Ce que ça demande, et que seul Jules peut faire : rouvrir Unity (les assemblies se recompilent
+> maintenant que l'asmdef est corrigée), puis `Donjon > Monter le projet` pour réécrire les 16
+> prefabs et les 8 scènes. Vérification ensuite sans ouvrir l'éditeur : le GUID ci-dessus doit
+> apparaître dans les 16 prefabs et dans les scènes qui portent un mobile monté (navire, charrette).
 
 ### `4)` Vérification
 
