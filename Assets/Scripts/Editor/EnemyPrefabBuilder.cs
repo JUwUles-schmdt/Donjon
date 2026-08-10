@@ -73,6 +73,18 @@ namespace Donjon.Editor
         public const string CannonBallName = "CannonBall";
 
         /// <summary>
+        /// Le coffre du dédale : il n'est pas une créature et ne se combat pas, mais il naît de
+        /// l'hôte pour la même raison qu'un ennemi — deux coffres tirés chacun de son côté ne sont
+        /// au même endroit que si le tirage qui les place ne dévie jamais d'un octet entre les deux
+        /// machines, ce que rien ne garantit vraiment. Une fois né, son ouverture reste pourtant
+        /// affaire de chacun : voir <see cref="Chest"/>, qui ne change pas pour autant.
+        /// </summary>
+        public const string ChestName = "Chest";
+
+        /// <summary>Le trésor du fond du dédale, qui marque la sortie.</summary>
+        public const string TreasureName = "VaultTreasure";
+
+        /// <summary>
         /// Les six gardes des salles d'échecs. Chacune se définit par ses chiffres et par le tour
         /// qu'elle sait jouer, aucune n'ayant de code à elle.
         ///
@@ -140,6 +152,8 @@ namespace Donjon.Editor
             Save(PirateBoarderName, BuildPirateBoarder());
             Save(GhostSpectreName, BuildGhostSpectre());
             SaveProp(CannonBallName, BuildCannonBall());
+            SaveProp(ChestName, BuildChest());
+            SaveProp(TreasureName, BuildTreasure());
 
             for (int i = 0; i < ChessProfiles.Length; i++)
             {
@@ -425,6 +439,83 @@ namespace Donjon.Editor
 
             ball.AddComponent<CannonBall>();
             return ball;
+        }
+
+        /// <summary>
+        /// Le coffre du dédale : une caisse qu'on ouvre, et l'invite qui va avec.
+        ///
+        /// Le coffre lui-même n'est plus qu'un point sans forme ni échelle — c'est ce qui permet à
+        /// la trouvaille de faire face à la caméra au-dessus du couvercle, un panneau qui tourne
+        /// sous un parent étiré se déformant à chaque pas qu'on fait autour de lui. La caisse qu'on
+        /// voit est un enfant, réglé une fois pour toutes.
+        /// </summary>
+        private static GameObject BuildChest()
+        {
+            GameObject chest = new GameObject(ChestName);
+
+            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "Box";
+            box.transform.SetParent(chest.transform, false);
+            box.transform.localPosition = Vector3.zero;
+            box.transform.localScale = new Vector3(1.1f, 0.8f, 0.8f);
+            RemoveCollider(box);
+            MaterialBuilder.Paint(box, "Chest", Palette.Chest);
+
+            // Le volume d'approche est bien plus large que la caisse elle-même, sans quoi il
+            // faudrait se coller au bois pour que l'invite apparaisse.
+            SphereCollider reach = chest.AddComponent<SphereCollider>();
+            reach.isTrigger = true;
+            reach.radius = 2.2f;
+
+            Chest component = chest.AddComponent<Chest>();
+            EditorSerialization.SetReference(component, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
+            EditorSerialization.SetReference(component, "_lid", box.GetComponent<Renderer>());
+            EditorSerialization.SetReference(component, "_popup", UiBuilder.BuildLootPopup(chest.transform));
+
+            // Une invite, comme la barre et le canon en ont une.
+            EditorSerialization.SetReference(
+                component,
+                "_promptUI",
+                UiBuilder.BuildStationPrompt("ChestPrompt", "E — Ouvrir le coffre", 120f));
+            EditorSerialization.SetArray(component, "_lootIcons", PowerUpIconBuilder.BuildAll());
+
+            return chest;
+        }
+
+        /// <summary>
+        /// Le trésor du fond du dédale, et sa lueur. Le dédale est une grille de couloirs
+        /// identiques où toutes les directions se valent ; une lueur dorée au bout de l'un d'eux est
+        /// la seule chose qui puisse distinguer la bonne, et elle le fait sans rien dire ni afficher.
+        /// </summary>
+        private static GameObject BuildTreasure()
+        {
+            GameObject treasure = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            treasure.name = TreasureName;
+            treasure.transform.localScale = new Vector3(3.2f, 2.2f, 2.4f);
+            MaterialBuilder.Paint(treasure, "Chest", Palette.Chest);
+
+            // Le couvercle est décrit dans le repère du coffre, qui est étiré : ses proportions y
+            // sont celles d'un cube, et c'est l'étirement de la caisse qui les rend justes.
+            GameObject lid = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            lid.name = "Lid";
+            lid.transform.SetParent(treasure.transform, false);
+            lid.transform.localPosition = new Vector3(0f, 0.62f, 0f);
+            lid.transform.localScale = new Vector3(1.06f, 0.3f, 1.06f);
+            RemoveCollider(lid);
+            MaterialBuilder.Paint(lid, "TreasureLid", Palette.TreasureLid);
+
+            GameObject glow = new GameObject("Glow");
+            glow.transform.SetParent(treasure.transform, false);
+            glow.transform.localPosition = new Vector3(0f, 1.4f, 0f);
+
+            Light light = glow.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = Palette.Torch;
+            light.range = 22f;
+            light.intensity = 3.2f;
+            light.shadows = LightShadows.None;
+
+            return treasure;
         }
 
         /// <summary>

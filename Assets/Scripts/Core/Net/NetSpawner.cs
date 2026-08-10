@@ -24,6 +24,14 @@ namespace Donjon.Core.Net
     /// tourner ;</item>
     /// <item>en partie, sur un prefab réseau, l'hôte crée et les clients reçoivent.</item>
     /// </list>
+    ///
+    /// Un quatrième cas existe, et c'est le seul qui doive faire du bruit : un modèle <b>en partie</b>
+    /// qui porte une identité réseau sans être un prefab écrit sur le disque — un objet resté parqué
+    /// dans sa scène, comme les modèles que ce chantier a trouvés encore montés à la main. Fusion
+    /// n'accepte de faire naître qu'un prefab qu'il connaît ; le lui tendre malgré tout échouait
+    /// silencieusement, et le niveau restait vide sans qu'aucun message ne le dise. Le repli hors
+    /// ligne, lui, reste muet à dessein : c'est lui qui garde une scène ouverte seule jouable, sans
+    /// amorce ni session, et c'est un critère de recette du projet.
     /// </summary>
     public static class NetSpawner
     {
@@ -51,16 +59,34 @@ namespace Donjon.Core.Net
             }
 
             NetworkRunner runner = NetworkAuthority.Runner;
+            bool hasNetworkIdentity = prefab.GetComponent<NetworkObject>() != null;
 
             // Un modèle sans identité réseau ne peut pas voyager : il se recopie donc chez chacun,
             // comme avant ce chantier. C'est ce qui laisse les niveaux non encore convertis jouables
-            // pendant qu'on les reprend un par un.
-            if (runner == null || prefab.GetComponent<NetworkObject>() == null)
+            // pendant qu'on les reprend un par un — et c'est vrai hors ligne comme en partie.
+            if (runner == null || !hasNetworkIdentity)
             {
                 GameObject local = Object.Instantiate(prefab, position, rotation);
                 local.SetActive(true);
                 Remember(local);
                 return local;
+            }
+
+            // En partie, un modèle qui porte une identité réseau doit être un prefab que Fusion
+            // connaît — jamais un objet resté dans sa scène. Un objet de scène a toujours une scène
+            // valide, y compris une fois instancié ; un prefab chargé depuis le disque n'en a
+            // aucune. La distinction ne coûte rien et évite l'échec silencieux qui a laissé partir
+            // la panne : Fusion refuse de faire naître ce qu'il ne connaît pas, et le refus d'hier
+            // ne se voyait nulle part.
+            if (prefab.scene.IsValid())
+            {
+                Debug.LogError(
+                    $"{nameof(NetSpawner)} : « {prefab.name} », dans « {SceneManager.GetActiveScene().name} », "
+                    + "porte une identité réseau mais reste un objet de la scène — Fusion ne peut faire naître "
+                    + "qu'un prefab écrit sur le disque. Régénère les prefabs du montage et fais référencer "
+                    + "celui-là au lieu de cet objet de scène.",
+                    prefab);
+                return null;
             }
 
             if (!runner.IsServer)

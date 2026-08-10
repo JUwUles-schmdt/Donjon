@@ -642,7 +642,10 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(maze, "_floorMaterial", MaterialBuilder.Get("CaveFloor", Palette.CaveFloor));
 
             EditorSerialization.SetReference(controller, "_maze", maze);
-            EditorSerialization.SetReference(controller, "_chestTemplate", BuildChestTemplate());
+            // Coffre et trésor sont désormais des prefabs du réseau, chargés ici et non plus
+            // construits en scène : le dédale est ouvert depuis longtemps, et un prefab pris avant
+            // son ouverture serait une référence morte qui s'écrit « None » sans la moindre erreur.
+            EditorSerialization.SetReference(controller, "_chestTemplate", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.ChestName));
             EditorSerialization.SetInt(controller, "_chestCount", 10);
 
             // Ce qu'un montage antérieur avait parqué sous le sol doit partir : le géant naît
@@ -662,7 +665,7 @@ namespace Donjon.Editor
 
             // Trois cases de dédale : de quoi s'enfoncer dans le plan avant d'en croiser un.
             EditorSerialization.SetFloat(controller, "_beastSafeDistance", AlienMazeCell * 3f);
-            EditorSerialization.SetReference(controller, "_treasureTemplate", BuildVaultTreasureTemplate());
+            EditorSerialization.SetReference(controller, "_treasureTemplate", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.TreasureName));
             EditorSerialization.SetReference(controller, "_minotaur", BuildMinotaur());
             EditorSerialization.SetFloat(controller, "_minotaurDelaySeconds", 2f);
         }
@@ -792,52 +795,6 @@ namespace Donjon.Editor
             MakeNetworked(go);
         }
 
-        /// <summary>Retire un composant qu'un montage antérieur avait posé et qui n'a plus lieu d'être.</summary>
-        private static void RemoveComponent<T>(GameObject go) where T : Component
-        {
-            T component = go.GetComponent<T>();
-
-            if (component != null)
-            {
-                Object.DestroyImmediate(component);
-            }
-        }
-
-        /// <summary>
-        /// Le trésor du fond : un coffre monumental posé sur la case de sortie, et sa lueur.
-        ///
-        /// La lumière n'est pas un ornement. Le dédale est une grille de couloirs identiques où
-        /// toutes les directions se valent ; une lueur dorée au bout de l'un d'eux est la seule
-        /// chose qui puisse distinguer la bonne, et elle le fait sans rien dire ni rien afficher.
-        /// </summary>
-        private static GameObject BuildVaultTreasureTemplate()
-        {
-            GameObject treasure = EnsurePrimitive("VaultTreasureTemplate", PrimitiveType.Cube, new Vector3(0f, -50f, 0f));
-            treasure.transform.localScale = new Vector3(3.2f, 2.2f, 2.4f);
-            MaterialBuilder.Paint(treasure, "Chest", Palette.Chest);
-
-            // Le couvercle est décrit dans le repère du coffre, qui est étiré : ses proportions y
-            // sont celles d'un cube, et c'est l'étirement de la caisse qui les rend justes.
-            GameObject lid = EnsurePrimitiveChild(treasure.transform, "Lid", PrimitiveType.Cube);
-            lid.transform.localPosition = new Vector3(0f, 0.62f, 0f);
-            lid.transform.localScale = new Vector3(1.06f, 0.3f, 1.06f);
-            RemoveCollider(lid);
-            MaterialBuilder.Paint(lid, "TreasureLid", Palette.TreasureLid);
-
-            GameObject glow = FindOrCreateChild(treasure.transform, "Glow");
-            glow.transform.localPosition = new Vector3(0f, 1.4f, 0f);
-
-            Light light = EnsureComponent<Light>(glow);
-            light.type = LightType.Point;
-            light.color = Palette.Torch;
-            light.range = 22f;
-            light.intensity = 3.2f;
-            light.shadows = LightShadows.None;
-
-            treasure.SetActive(false);
-            return treasure;
-        }
-
         /// <summary>Rend un enfant du nom demandé, créé à partir d'une primitive s'il manque.</summary>
         private static GameObject EnsurePrimitiveChild(Transform parent, string name, PrimitiveType type)
         {
@@ -852,78 +809,6 @@ namespace Donjon.Editor
             child.name = name;
             child.transform.SetParent(parent, false);
             return child;
-        }
-
-        /// <summary>
-        /// Le coffre modèle, éteint : c'est lui que le niveau recopie dans les cases qu'il a
-        /// tirées. Son volume d'approche est un déclencheur bien plus large que le coffre lui-même,
-        /// sans quoi il faudrait se coller au bois pour que l'invite apparaisse.
-        /// </summary>
-        private static GameObject BuildChestTemplate()
-        {
-            // La caisse est un enfant, et le coffre lui-même n'est plus qu'un point sans forme ni
-            // échelle. C'est ce qui permet à la trouvaille de faire face à la caméra au-dessus du
-            // couvercle : un panneau qui tourne sous un parent étiré en large se déforme à chaque
-            // pas qu'on fait autour de lui.
-            GameObject chest = FindOrCreate("ChestTemplate");
-            chest.transform.position = new Vector3(0f, -50f, 0f);
-            chest.transform.rotation = Quaternion.identity;
-            chest.transform.localScale = Vector3.one;
-            StripMesh(chest);
-
-            // Seule la boîte de l'ancien cube s'en va, et pas n'importe quel collisionneur : la
-            // sphère d'approche posée juste après est celle dont le coffre déclare avoir besoin, et
-            // Unity refuse — à juste titre — de retirer ce qu'un composant exige.
-            RemoveComponent<BoxCollider>(chest);
-
-            GameObject box = EnsurePrimitiveChild(chest.transform, "Box", PrimitiveType.Cube);
-            box.transform.localPosition = Vector3.zero;
-            box.transform.localScale = new Vector3(1.1f, 0.8f, 0.8f);
-            RemoveCollider(box);
-            MaterialBuilder.Paint(box, "Chest", Palette.Chest);
-
-            SphereCollider reach = EnsureComponent<SphereCollider>(chest);
-            reach.isTrigger = true;
-            reach.radius = 2.2f;
-
-            Chest component = EnsureComponent<Chest>(chest);
-            EditorSerialization.SetReference(component, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
-            EditorSerialization.SetReference(component, "_lid", box.GetComponent<Renderer>());
-            EditorSerialization.SetReference(component, "_popup", UiBuilder.BuildLootPopup(chest.transform));
-
-            // Une invite, comme la barre et le canon en ont une : le coffre était muet, et rien ne
-            // disait qu'il s'ouvrait. Elle est partagée par les dix coffres du dédale — on n'en
-            // approche jamais deux à la fois, et chaque exemplaire recopié garde ce même renvoi.
-            EditorSerialization.SetReference(
-                component,
-                "_promptUI",
-                UiBuilder.BuildStationPrompt("ChestPrompt", "E — Ouvrir le coffre", 120f));
-            EditorSerialization.SetArray(component, "_lootIcons", PowerUpIconBuilder.BuildAll());
-
-            chest.SetActive(false);
-            return chest;
-        }
-
-        /// <summary>
-        /// Retire la forme d'un objet qu'un montage antérieur avait fait naître primitive. Sans
-        /// cela, une caisse déplacée dans un enfant laisserait la précédente sur le parent, et le
-        /// coffre en aurait deux, l'une dans l'autre.
-        /// </summary>
-        private static void StripMesh(GameObject go)
-        {
-            MeshRenderer renderer = go.GetComponent<MeshRenderer>();
-
-            if (renderer != null)
-            {
-                Object.DestroyImmediate(renderer);
-            }
-
-            MeshFilter filter = go.GetComponent<MeshFilter>();
-
-            if (filter != null)
-            {
-                Object.DestroyImmediate(filter);
-            }
         }
 
         /// <summary>Demi-côté de l'arène du colisée, qui sert de mesure à tout le reste.</summary>
@@ -1635,46 +1520,6 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(compass, "_needle", needle.transform);
             EditorSerialization.SetReference(compass, "_target", finish);
             EditorSerialization.SetReference(compass, "_distanceLabel", UiBuilder.BuildCompassLabel(mount.transform));
-        }
-
-        /// <summary>
-        /// Le boulet modèle, éteint et posé hors du navire : recopié à chaque coup. Hors du navire
-        /// parce qu'un modèle rangé dans la coque naîtrait à ses proportions.
-        /// </summary>
-        private static GameObject BuildCannonBallTemplate()
-        {
-            GameObject ball = EnsurePrimitive("CannonBallTemplate", PrimitiveType.Sphere, new Vector3(0f, -50f, 0f));
-            ball.transform.localScale = Vector3.one * 0.5f;
-            RemoveCollider(ball);
-            MaterialBuilder.Paint(ball, "Cannon", Palette.Cannon);
-
-            EnsureComponent<CannonBall>(ball);
-            ball.SetActive(false);
-            return ball;
-        }
-
-        /// <summary>
-        /// Le pirate modèle, éteint : c'est lui que recopient les chaloupes d'abordage et le
-        /// vaisseau fantôme. Un seul modèle pour les deux, parce qu'un pirate est un pirate.
-        /// </summary>
-        private static GameObject BuildBoarderTemplate()
-        {
-            GameObject boarder = EnsurePrimitive("PirateTemplate", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
-            boarder.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
-            MaterialBuilder.Paint(boarder, "Pirate", Palette.Pirate);
-
-            EnsureComponent<EnemyTelegraph>(boarder);
-            EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(boarder), "_maxHealth", 30f);
-
-            PirateBoarder component = EnsureComponent<PirateBoarder>(boarder);
-            EditorSerialization.SetFloat(component, "_moveSpeed", 3.4f);
-            EditorSerialization.SetFloat(component, "_damagePerHit", 9f);
-            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.8f);
-            EditorSerialization.SetFloat(component, "_range", 2.2f);
-            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.45f);
-
-            boarder.SetActive(false);
-            return boarder;
         }
 
         /// <summary>
