@@ -55,6 +55,15 @@ namespace Donjon.Core.Net
         {
             if (prefab == null)
             {
+                // Un modèle nul est toujours un bug d'appelant — le montage a perdu la référence
+                // avant de la passer ici, souvent le piège documenté du dépôt : un asset chargé
+                // avant l'ouverture de la scène s'écrit « None » sans la moindre erreur. C'est l'une
+                // des causes plausibles d'un niveau qui ne peuple rien, silencieuse jusqu'ici ; elle
+                // se nomme désormais, en ligne comme hors ligne, plutôt que de laisser deviner.
+                Debug.LogError(
+                    $"{nameof(NetSpawner)} : appelé avec un modèle nul, dans « {SceneManager.GetActiveScene().name} » — "
+                    + "la référence a été perdue avant l'appel, souvent parce qu'un asset a été chargé avant "
+                    + "l'ouverture de la scène. Rien ne peut naître.");
                 return null;
             }
 

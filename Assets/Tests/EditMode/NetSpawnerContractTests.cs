@@ -62,10 +62,15 @@ namespace Donjon.Tests.EditMode
             Assert.AreEqual(rotation, _spawned.transform.rotation);
         }
 
+        /// <summary>
+        /// Un modèle nul est un bug d'appelant, l'une des causes plausibles d'un niveau qui ne
+        /// peuple rien — voir la phase 3. Il ne lève rien, mais il ne reste plus silencieux non plus.
+        /// </summary>
         [Test]
-        public void UnPrefabNul_NeFaitRienEtNeLeveRien()
+        public void UnPrefabNul_NeLeveRienMaisSePlaintNommement()
         {
             GameObject result = null;
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("^NetSpawner : appelé avec un modèle nul"));
             Assert.DoesNotThrow(() => result = NetSpawner.Spawn(null, Vector3.zero, Quaternion.identity));
             Assert.IsNull(result);
         }

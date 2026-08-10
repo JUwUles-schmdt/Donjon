@@ -1,5 +1,5 @@
 ---
-status: done
+status: pending
 ---
 
 <!-- Fill or omit these sections; never add, rename, or reorder one. -->
@@ -49,6 +49,27 @@ flowchart TD
    `Alien.unity` `_rowTemplate`, `Vault.unity` `_chestTemplate` et `_treasureTemplate`,
    `Pirate.unity` `_boarderTemplate` à deux emplacements sur cinq.
 3. Un modèle de scène porteur d'une identité réseau fait échouer la naissance chez l'hôte, et le niveau reste vide partout. Un modèle sans identité se recopie chez chacun, et les deux joueurs voient deux mondes. Distinguer lequel des deux cas frappe chaque niveau relevé.
+
+> **Constat (revue du 2026-08-10) : la cause n'est pas trouvée.** Aucune liste de niveaux vides
+> n'a été écrite, et le relevé à deux joueurs demandé au point `1.` n'a pas eu lieu — la tâche a
+> été close sans que la question du TBD de la spec ait reçu de réponse.
+>
+> Deux pistes ont été examinées et éliminées, ce qui n'est pas la même chose que trouver la cause :
+> - **`_rowTemplate`** (`ShopPanel.cs:16`, `ArmoryPanel.cs:19`) est un gabarit de rangée d'UI, sans
+>   rapport avec le peuplement d'un niveau ou avec `NetSpawner`. Fausse piste.
+> - **Aucun modèle passé à `NetSpawner.Spawn` au commit de base ne combinait objet de scène et
+>   `NetworkObject`** — c'est-à-dire le seul chemin qui, dans ce fichier, échoue en silence. Le
+>   repli local (`prefab.GetComponent<NetworkObject>() == null`) s'appliquait donc systématiquement,
+>   et ce chemin ne pouvait produire aucun niveau vide au commit de base. Fausse piste aussi.
+>
+> Ce que ces deux éliminations laissent ouvert, faute d'un relevé en jeu pour trancher entre elles :
+> un modèle passé nul à `Spawn` (silencieux jusqu'à ce correctif, voir `NetSpawner.cs` et
+> `NetSpawnerContractTests.UnPrefabNul_NeLeveRienMaisSePlaintNommement`), un prefab absent de la
+> table Fusion au moment testé par Jules (chemin déjà bruyant, `NetSpawner.cs:101`), ou une cause
+> encore hors de ce fichier — une vague qui ne se déclenche pas, un niveau dont le montage a changé
+> entre le rapport de Jules et cette revue. Le symptôme original « certains niveaux ne peuplent
+> aucun ennemi » reste donc sans explication écrite. La tâche `0)` reste à faire : elle demande le
+> relevé à deux joueurs, pas une revue de code.
 
 ### `1)` Le refus bruyant
 

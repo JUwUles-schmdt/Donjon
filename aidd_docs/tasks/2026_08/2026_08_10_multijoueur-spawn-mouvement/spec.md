@@ -45,3 +45,8 @@ En partie à plusieurs, chaque niveau peuple ses ennemis et tout ce qui doit bou
 - **Les trois symptômes n'apparaissent qu'en multijoueur** ; le solo est intact. C'est le fait le plus discriminant du dossier : le défaut est dans ce que la partie à plusieurs fait de plus, pas dans le chemin commun.
 - La spec parente notait déjà que le relais des gestes d'arme, écrit le 2026-08-07, n'avait **jamais été essayé en jeu**. Le « vérifie que tout le reste peut marcher » de la demande couvre cette dette-là.
 - TBD : quels niveaux précisément ne peuplent aucun ennemi, et lesquels en peuplent ? Jules a rapporté « certains niveaux » sans les nommer. La recette ci-dessus vise tous les niveaux, donc la réponse ne bloque pas le chantier, mais elle oriente la recherche de la cause.
+  **Toujours TBD après la phase 3 (revue du 2026-08-10)** : aucun relevé à deux joueurs n'a été
+  fait. Deux causes plausibles ont été éliminées par lecture de code — `_rowTemplate` (gabarit d'UI
+  sans rapport) et le repli silencieux de `NetSpawner` sur un objet de scène (aucun modèle du
+  commit de base ne combinait objet de scène et `NetworkObject`, ce chemin ne pouvait donc rien
+  produire de vide) — sans que la cause réelle soit identifiée. Voir `phase-3.md`, tâche `0)`.
