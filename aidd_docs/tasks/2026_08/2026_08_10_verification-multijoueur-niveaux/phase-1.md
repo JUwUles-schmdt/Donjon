@@ -70,7 +70,7 @@ flowchart TD
 
 ### `3)` Vérification
 
-1. Compiler par copies `zz_*.csproj` + `dotnet build`, puis les supprimer. Le csproj de tests généré par Unity est périmé : la copie reçoit les cinq DLL Fusion et la référence vers l'assembly Fusion d'Unity.
+1. Compiler par copies `zz_*.csproj` + `dotnet build`, puis les supprimer. Le csproj de tests généré par Unity est périmé : la copie reçoit les cinq DLL Fusion et la référence vers l'assembly Fusion d'Unity. Les `.csproj` générés par Unity ne listent que les fichiers déjà importés (donc déjà pourvus d'un `.meta`) : tout fichier `.cs` créé depuis la dernière génération — ici `MontageValidator.cs` et `MontageValidatorTests.cs` — en est absent et fait échouer la copie en `CS0103`. Ajouter un `<Compile Include="…" />` par fichier neuf dans la copie `zz_` concernée avant de lancer `dotnet build`.
 2. Ne toucher aucun `.meta`, aucune scène, aucun prefab.
 3. Écrire noir sur blanc que le test est attendu **rouge** tant que le menu de montage n'a pas été repassé, et ce qu'il dira alors.
 

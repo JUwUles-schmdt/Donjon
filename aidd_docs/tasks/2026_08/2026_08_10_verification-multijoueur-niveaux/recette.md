@@ -29,9 +29,13 @@ observée serait immobile pour une raison déjà connue, pas pour celle qu'on ch
 | Le relais des intentions d'un client vers l'hôte        | Un joueur autre que l'hôte prend la barre, puis le canon.                          | Le poste s'attribue à ce joueur et l'annonce est identique chez les deux — pas seulement constatée chez l'hôte. |
 | La traversée de la haute mer                            | Jouer la traversée complète du niveau Pirate à deux, de la route à un combat de boss. | Les deux joueurs voient la même étape (route, ou boss et lequel) au même moment, sans décalage entre les deux écrans. |
 
-## 4. À un joueur — les cinq autres niveaux
+## 4. À un joueur — les huit niveaux
 
-> Rien dans le relevé (`releve.md`) ne met ces cinq niveaux en doute ; une partie seule suffit à les tenir.
+> Les cinq premiers : rien dans le relevé (`releve.md`) ne met leur montage en doute, une partie
+> seule suffit à les tenir. RatHunt, Vault et Pirate suivent séparément ci-dessous : ce sont les
+> trois niveaux dont le montage change au prochain passage du menu — coffre, trésor et deux
+> abordeurs deviennent des prefabs au lieu d'objets de scène — donc les plus exposés à une
+> régression solo, précisément ce que le done-when 5 de `spec.md` demande de tenir sur les huit.
 
 | Niveau     | Geste                                                    | Ce qu'il faut voir                                                             |
 | ---------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -40,6 +44,9 @@ observée serait immobile pour une raison déjà connue, pas pour celle qu'on ch
 | Cleaning   | Jouer le niveau seul.                                         | Les taches apparaissent à leurs emplacements et se nettoient normalement.             |
 | Colosseum  | Jouer le niveau seul sur plusieurs vagues.                     | Les ennemis de vague apparaissent et se déplacent, le gardien final se réveille.       |
 | Convoy     | Jouer le niveau seul sur plusieurs vagues.                     | Les brigands apparaissent et se déplacent, la charrette réagit à leur présence.        |
+| RatHunt (cave aux rats) | Jouer le niveau seul, laisser les sept terriers lâcher leurs rats. | Des rats apparaissent aux terriers actifs et courent/fuient au lieu de rester immobiles — exactement ce que la ligne à deux (section 2) vérifie aussi, mais seul. |
+| Vault (dédale aux coffres) | Parcourir le dédale seul jusqu'à croiser plusieurs coffres et le trésor final. | Coffres et trésor apparaissent comme avant, à présent nés d'un prefab plutôt que recopiés depuis un objet de scène ; chacun garde la possibilité d'ouvrir ses propres coffres (inchangé, non-goal). |
+| Pirate (haute mer) | Jouer un abordage complet seul, chaloupe amenée à couple. | Des pirates abordeurs apparaissent à chacun des emplacements d'abordage sollicités, y compris les deux qui étaient encore des objets de scène. |
 
 ## 5. Ce qui n'est pas une panne à ce stade
 
