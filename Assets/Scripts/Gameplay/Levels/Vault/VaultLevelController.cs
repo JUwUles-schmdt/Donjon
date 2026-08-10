@@ -83,13 +83,13 @@ namespace Donjon.Gameplay.Levels.Vault
         private GameObject _treasure;
         private Vector3 _arenaCenter;
         private float _minotaurEntersAt;
-        private int _chestsOpened;
         private bool _isMinotaurFight;
 
-        /// <summary>Coffres ouverts depuis le début de la descente.</summary>
-        public int ChestsOpened => _chestsOpened;
-
-        public int ChestCount => _chests.Count;
+        // ChestsOpened et ChestCount vivaient ici, mais sans aucun lecteur dans le dépôt, et
+        // ChestCount sous-comptait chez un client depuis la conversion en prefabs : NetSpawner.Spawn
+        // y rend null, et un coffre qui ne naît pas ne rejoint jamais _chests. Supprimées plutôt que
+        // laissées fausses — un lecteur futur les réintroduira alimentées par ce qui est réellement
+        // présent dans la scène, pas par ce que cette seule machine a fait naître.
 
         /// <summary>Vrai une fois les murs tombés, quand il ne reste que le minotaure.</summary>
         public bool IsMinotaurFight => _isMinotaurFight;
@@ -103,7 +103,6 @@ namespace Donjon.Gameplay.Levels.Vault
                 return;
             }
 
-            _chestsOpened = 0;
             _isMinotaurFight = false;
 
             if (_minotaur != null)
@@ -293,14 +292,6 @@ namespace Donjon.Gameplay.Levels.Vault
                 }
 
                 chest.name = $"Coffre {i + 1}";
-
-                Chest component = chest.GetComponent<Chest>();
-
-                if (component != null)
-                {
-                    component.Opened += OnChestOpened;
-                }
-
                 _chests.Add(chest);
             }
         }
@@ -407,9 +398,5 @@ namespace Donjon.Gameplay.Levels.Vault
             }
         }
 
-        private void OnChestOpened(Chest chest, PowerUpKind found)
-        {
-            _chestsOpened++;
-        }
     }
 }
