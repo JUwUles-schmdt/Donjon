@@ -1,5 +1,4 @@
 using Donjon.Core.Combat;
-using Donjon.Core.Net;
 using Donjon.Gameplay.Player;
 using UnityEngine;
 
@@ -11,10 +10,18 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// C'est ce qui donne son poids au pont. Sans cela, quitter le bateau ne coûtait rien et le
     /// niveau se traversait à pied.
     ///
-    /// La noyade est prononcée là où l'on simule les avatars, et nulle part ailleurs. Tous les
-    /// avatars de la partie sont présents sur chaque machine, y compris ceux qu'on ne pilote pas :
-    /// la mer les voyait donc tomber à quatre endroits à la fois, et un joueur pouvait se noyer sur
-    /// un seul écran — le sien restant sec, celui de son coéquipier le montrant à terre.
+    /// Pas de garde d'hôte ici, à la différence de <see cref="ShipHull"/> : les points de vie du
+    /// joueur ne sont pas répliqués (<c>NetMessageKind.PvJoueur</c> est déclaré et n'est employé
+    /// nulle part), ce qui est un non-goal explicite de ce chantier — la réplication des PV
+    /// appartient à la phase 6 du chantier parent. Garder la noyade sous l'hôte sans les PV
+    /// répliqués mettrait un client à terre chez l'hôte tout en le laissant vivant et sec chez lui :
+    /// une divergence, pas une correction. La noyade se prononce donc là où l'on simule les
+    /// avatars, et nulle part ailleurs. Tous les avatars de la partie sont présents sur chaque
+    /// machine, y compris ceux qu'on ne pilote pas : la mer les voit donc tomber à quatre endroits
+    /// à la fois, et un joueur peut se noyer sur un seul écran — le sien restant sec, celui de son
+    /// coéquipier le montrant à terre. C'est le même défaut qu'avant ce chantier, pas une
+    /// régression : il se referme quand les PV communs arrivent, en appariant la mise à terre à une
+    /// annonce, comme <see cref="ShipHull"/> le fait déjà pour la coque.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class LethalWater : MonoBehaviour
@@ -34,7 +41,7 @@ namespace Donjon.Gameplay.Levels.Pirate
 
         private void Drown(Collider collider)
         {
-            if (collider == null || !NetworkAuthority.IsHost)
+            if (collider == null)
             {
                 return;
             }
