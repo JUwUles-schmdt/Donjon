@@ -87,5 +87,28 @@ namespace Donjon.Editor
                 Debug.LogError($"Donjon : {error}");
             }
         }
+
+        /// <summary>
+        /// Le second consommateur de <see cref="MontageValidator"/>, à côté du test EditMode : les
+        /// mêmes plaintes, affichées ici plutôt qu'exigées vides. Ouvre chaque scène de niveau pour
+        /// les lire — la scène affichée dans l'éditeur change donc pendant l'appel, comme pendant un
+        /// montage.
+        /// </summary>
+        [MenuItem("Donjon/Vérifier le montage", priority = 21)]
+        public static void ValidateMontage()
+        {
+            IReadOnlyList<string> complaints = MontageValidator.Validate();
+
+            if (complaints.Count == 0)
+            {
+                Debug.Log("Donjon : montage sain, aucune plainte.");
+                return;
+            }
+
+            foreach (string complaint in complaints)
+            {
+                Debug.LogError($"Donjon : {complaint}");
+            }
+        }
     }
 }

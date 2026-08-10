@@ -3,6 +3,7 @@
     "rootNamespace": "Donjon.Tests",
     "references": [
         "Donjon.Runtime",
+        "Donjon.Editor",
         "Fusion.Unity",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
