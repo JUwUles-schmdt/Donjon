@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Donjon.Core.Economy;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
@@ -751,6 +752,28 @@ namespace Donjon.Editor
         {
             EnsureComponent<Fusion.NetworkObject>(go);
             EnsureComponent<Fusion.NetworkTransform>(go);
+
+            // La pompe accompagne toujours ces deux-là, au même endroit et pour la même raison que
+            // dans la fabrique de prefabs : c'est elle qui joue au pas de simulation ce qu'une
+            // conduite de mobile de scène — le navire, la charrette du convoi — écrivait jusqu'ici
+            // dans Update, où le NetworkTransform posé juste au-dessus l'aurait effacé avant qu'on
+            // le voie.
+            EnsureComponent<SimulationPump>(go);
+        }
+
+        /// <summary>
+        /// Fait voyager la pose d'une pièce mobile <b>sous</b> un objet du réseau : une volée de
+        /// canon sur son affût, et rien d'autre pour l'instant.
+        ///
+        /// Sans identité à elle, délibérément. Un second objet du réseau posé sous le premier en
+        /// ferait un objet imbriqué, avec sa propre naissance et son propre cycle de vie, là où
+        /// tout ce qu'on demande est qu'un angle suive. La réplication de transformation posée sur
+        /// un enfant porte sa pose locale, et c'est exactement ce qu'un pointage est : un angle
+        /// dans le repère de ce qui le porte.
+        /// </summary>
+        private static void ReplicateChildPose(GameObject go)
+        {
+            EnsureComponent<Fusion.NetworkTransform>(go);
         }
 
         /// <summary>
@@ -1366,13 +1389,26 @@ namespace Donjon.Editor
             // repère d'une mer où l'on ne voit plus le bord.
             BuildShipCompass(ship.transform, finish.transform);
 
+            // Les modèles parqués sous la mer s'en vont : boulets et pirates sont désormais des
+            // prefabs du réseau, et un modèle de scène ne peut naître que localement.
+            DestroyByName("CannonBallTemplate");
+            DestroyByName("PirateTemplate");
+
             EditorSerialization.SetReference(controller, "_ship", ship.transform);
             EditorSerialization.SetReference(controller, "_finishZone", finish.transform);
             EditorSerialization.SetFloat(controller, "_finishRadius", 12f);
             EditorSerialization.SetFloat(controller, "_hullPoints", 200f);
 
             ShipController shipController = ship.GetComponent<ShipController>();
-            GameObject boarderTemplate = BuildBoarderTemplate();
+
+            // Les prefabs sont chargés ici et non plus haut : l'ouverture de la scène décharge les
+            // assets que plus rien ne retient, et un prefab pris avant elle serait une référence
+            // morte qui s'écrit « None » sans la moindre erreur.
+            GameObject boarderPrefab = EnemyPrefabBuilder.Load(EnemyPrefabBuilder.PirateBoarderName);
+            GameObject spectrePrefab = EnemyPrefabBuilder.Load(EnemyPrefabBuilder.GhostSpectreName);
+            GameObject ballPrefab = EnemyPrefabBuilder.Load(EnemyPrefabBuilder.CannonBallName);
+
+            EditorSerialization.SetReference(ship.GetComponentInChildren<ShipCannon>(true), "_ballTemplate", ballPrefab);
 
             // La coque dit son état par sa couleur : c'est la seule jauge du niveau, et elle est
             // sur ce qu'on regarde déjà.
@@ -1384,9 +1420,9 @@ namespace Donjon.Editor
             ShipHull hull = EnsureComponent<ShipHull>(ship);
             EditorSerialization.SetReference(hull, "_level", controller);
 
-            BuildSkiffs(controller, ship.transform);
-            BuildBoardingSkiffs(controller, shipController, boarderTemplate);
-            BuildBosses(controller, boarderTemplate, finish.transform.position);
+            BuildSkiffs(controller, ship.transform, ballPrefab);
+            BuildBoardingSkiffs(controller, shipController, boarderPrefab);
+            BuildBosses(controller, spectrePrefab, finish.transform.position);
         }
 
         /// <summary>
@@ -1535,12 +1571,16 @@ namespace Donjon.Editor
             reach.isTrigger = true;
             reach.radius = 1.6f;
 
+            // La volée réplique sa pose à elle : le pointage du servant se voit tourner sur les
+            // quatre écrans, inclinaison comprise, sans qu'aucun message n'ait à porter un angle.
+            ReplicateChildPose(barrel);
+
             ShipCannon cannon = EnsureComponent<ShipCannon>(zone);
             EditorSerialization.SetReference(cannon, "_interactAction", PrefabBuilder.FindPlayerAction("Interact"));
             EditorSerialization.SetReference(cannon, "_fireAction", PrefabBuilder.FindPlayerAction("Attack"));
             EditorSerialization.SetReference(cannon, "_barrel", barrel.transform);
             EditorSerialization.SetReference(cannon, "_muzzle", muzzle.transform);
-            EditorSerialization.SetReference(cannon, "_ballTemplate", BuildCannonBallTemplate());
+            EditorSerialization.SetReference(cannon, "_ship", ship.GetComponent<ShipController>());
             EditorSerialization.SetFloat(cannon, "_damage", 34f);
             EditorSerialization.SetFloat(cannon, "_secondsBetweenShots", 1.6f);
             EditorSerialization.SetReference(
@@ -1640,7 +1680,7 @@ namespace Donjon.Editor
         /// <summary>Nombre de canonnières semées le long de la route.</summary>
         private const int PirateSkiffCount = 26;
 
-        private static void BuildSkiffs(PirateLevelController controller, Transform target)
+        private static void BuildSkiffs(PirateLevelController controller, Transform target, GameObject ballPrefab)
         {
             // Les postes sont calculés sur la longueur de la route et non écrits un par un : celle-ci
             // a quadruplé, et une liste de coordonnées les aurait toutes laissées entassées dans le
@@ -1677,7 +1717,7 @@ namespace Donjon.Editor
                 EditorSerialization.SetFloat(skiff, "_aimSeconds", 0.8f);
                 EditorSerialization.SetFloat(skiff, "_turnSpeed", 120f);
 
-                BuildSkiffCannon(skiff);
+                BuildSkiffCannon(skiff, ballPrefab);
 
                 // Onze degrés d'écart et trois quarts de correction : à vingt-cinq mètres, le coup
                 // tombe à cinq mètres près de son point visé. Un navire lancé et manœuvrant en
@@ -1691,6 +1731,10 @@ namespace Donjon.Editor
                 // Elle se coule désormais : sans points de vie, le canon de poupe tirerait dans
                 // quelque chose d'indestructible, et n'aurait servi à rien.
                 EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(go), "_maxHealth", 70f);
+
+                // Semée dans sa scène, elle y reste d'un bout à l'autre du niveau : elle n'a donc
+                // pas à naître de l'hôte, seulement à recevoir de lui son identité et sa pose.
+                MakeNetworkedEnemy(go);
             }
         }
 
@@ -1702,7 +1746,7 @@ namespace Donjon.Editor
         /// proportions. La volée est un nœud vide et non le cylindre lui-même — le pointage lui
         /// écrit sa rotation entière, ce qui remettrait un cylindre debout.
         /// </summary>
-        private static void BuildSkiffCannon(CannonSkiff skiff)
+        private static void BuildSkiffCannon(CannonSkiff skiff, GameObject ballPrefab)
         {
             Transform hull = skiff.transform;
             Vector3 scale = hull.localScale;
@@ -1726,9 +1770,13 @@ namespace Donjon.Editor
             GameObject muzzle = FindOrCreateChild(barrel.transform, "Muzzle");
             muzzle.transform.localPosition = new Vector3(0f, 0f, 1.15f);
 
+            // La volée réplique sa pose, comme celle du navire : c'est elle qui annonce d'où le
+            // coup partira, et un pointage qu'un seul écran verrait ne préviendrait qu'un joueur.
+            ReplicateChildPose(barrel);
+
             EditorSerialization.SetReference(skiff, "_barrel", barrel.transform);
             EditorSerialization.SetReference(skiff, "_muzzle", muzzle.transform);
-            EditorSerialization.SetReference(skiff, "_ballTemplate", BuildCannonBallTemplate());
+            EditorSerialization.SetReference(skiff, "_ballTemplate", ballPrefab);
         }
 
         /// <summary>Rend un enfant du nom demandé, créé vide s'il manque.</summary>

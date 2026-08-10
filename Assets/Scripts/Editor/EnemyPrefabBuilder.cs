@@ -1,3 +1,4 @@
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Levels.Chess;
 using Donjon.Gameplay.Levels.Cleaning;
@@ -54,6 +55,22 @@ namespace Donjon.Editor
 
         /// <summary>Le géant du dédale aux coffres, qui arpente les couloirs.</summary>
         public const string VaultBeastName = "VaultBeast";
+
+        /// <summary>Le pirate d'abordage, celui que les chaloupes déposent sur le pont.</summary>
+        public const string PirateBoarderName = "PirateBoarder";
+
+        /// <summary>Le spectre du vaisseau fantôme : un pirate qui tombe au premier coup.</summary>
+        public const string GhostSpectreName = "GhostSpectre";
+
+        /// <summary>
+        /// Le boulet de canon, tiré par le navire comme par les chaloupes.
+        ///
+        /// Il n'est pas une créature et n'en porte donc pas le composant, mais il passe par la même
+        /// fabrique et pour la même raison : il vole vite, il décide d'un impact, et deux boulets
+        /// recopiés chacun de son côté partent de deux bouches, se dispersent de deux tirages et
+        /// touchent deux choses différentes.
+        /// </summary>
+        public const string CannonBallName = "CannonBall";
 
         /// <summary>
         /// Les six gardes des salles d'échecs. Chacune se définit par ses chiffres et par le tour
@@ -120,6 +137,9 @@ namespace Donjon.Editor
             Save(ArenaRatName, BuildArenaRat());
             Save(BrigandName, BuildBrigand());
             Save(VaultBeastName, BuildVaultBeast());
+            Save(PirateBoarderName, BuildPirateBoarder());
+            Save(GhostSpectreName, BuildGhostSpectre());
+            SaveProp(CannonBallName, BuildCannonBall());
 
             for (int i = 0; i < ChessProfiles.Length; i++)
             {
@@ -343,6 +363,71 @@ namespace Donjon.Editor
         }
 
         /// <summary>
+        /// Le pirate d'abordage : ce qu'une chaloupe dépose sur le pont du navire.
+        ///
+        /// C'est le même homme que le spadassin de l'arène et que le brigand du convoi, à ses
+        /// chiffres près — un seul comportement pour les trois, et trois profils plutôt que trois
+        /// fichiers. Il ne porte ici ni navire ni objectif, et il ne le peut pas : un prefab ne
+        /// tient aucune référence à un objet de scène. C'est le contrôleur du niveau pirate qui lui
+        /// donne le pont sur lequel il vient de sauter, chez l'hôte comme chez ceux qui le voient
+        /// paraître.
+        /// </summary>
+        private static GameObject BuildPirateBoarder()
+        {
+            GameObject boarder = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            boarder.name = PirateBoarderName;
+            boarder.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
+            MaterialBuilder.Paint(boarder, "Pirate", Palette.Pirate);
+
+            boarder.AddComponent<EnemyTelegraph>();
+            EditorSerialization.SetFloat(boarder.AddComponent<EnemyHealth>(), "_maxHealth", 30f);
+
+            PirateBoarder component = boarder.AddComponent<PirateBoarder>();
+            EditorSerialization.SetFloat(component, "_moveSpeed", 3.4f);
+            EditorSerialization.SetFloat(component, "_damagePerHit", 9f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.8f);
+            EditorSerialization.SetFloat(component, "_range", 2.2f);
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.45f);
+
+            return boarder;
+        }
+
+        /// <summary>
+        /// Le spectre du vaisseau fantôme : le même pirate, avec un point de vie.
+        ///
+        /// Ce point de vie est écrit ici et non posé au moment où il paraît. Imposé après coup par
+        /// le vaisseau, il n'aurait été vrai que chez celui qui le pose : ailleurs, le spectre
+        /// aurait gardé les trente points du pirate ordinaire jusqu'au premier coup encaissé, et
+        /// n'aurait pas tombé du même nombre de coups sur les deux écrans.
+        /// </summary>
+        private static GameObject BuildGhostSpectre()
+        {
+            GameObject spectre = BuildPirateBoarder();
+            spectre.name = GhostSpectreName;
+            MaterialBuilder.Paint(spectre, "GhostShip", Palette.GhostShip);
+
+            EditorSerialization.SetFloat(spectre.GetComponent<EnemyHealth>(), "_maxHealth", 1f);
+            return spectre;
+        }
+
+        /// <summary>
+        /// Le boulet de canon : une bille qui file droit. Sans collisionneur — il cherche lui-même
+        /// ce qu'il croise, un déclencheur physique le laissant passer au travers d'une chaloupe
+        /// entre deux pas de simulation.
+        /// </summary>
+        private static GameObject BuildCannonBall()
+        {
+            GameObject ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ball.name = CannonBallName;
+            ball.transform.localScale = Vector3.one * 0.5f;
+            RemoveCollider(ball);
+            MaterialBuilder.Paint(ball, "Cannon", Palette.Cannon);
+
+            ball.AddComponent<CannonBall>();
+            return ball;
+        }
+
+        /// <summary>
         /// Écrit le prefab d'une garde d'échecs, puis lui donne son propre prefab comme modèle de
         /// dédoublement.
         ///
@@ -501,8 +586,32 @@ namespace Donjon.Editor
             // NetworkedEnemy avant l'objet réseau : c'est lui que toutes les conduites interrogent,
             // et il doit être là dès la première image de la créature.
             root.AddComponent<NetworkedEnemy>();
+            return SaveProp(name, root);
+        }
+
+        /// <summary>
+        /// La même chose pour ce qui naît de l'hôte sans être une créature : un boulet de canon.
+        ///
+        /// Il lui faut une identité et une pose répliquée comme aux autres, mais pas le composant
+        /// des créatures — celui-ci tient le recensement de ce qui est en jeu, et un niveau qui
+        /// compterait les boulets en vol parmi ce qu'il lui reste à abattre ne se terminerait plus.
+        /// </summary>
+        private static GameObject SaveProp(string name, GameObject root)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            root.SetActive(true);
             root.AddComponent<Fusion.NetworkObject>();
             root.AddComponent<Fusion.NetworkTransform>();
+
+            // La pompe accompagne toujours ces deux-là, et pour la même raison qu'eux : c'est elle
+            // qui joue au pas de simulation ce qu'une conduite écrivait jusqu'ici dans Update, où le
+            // NetworkTransform l'aurait effacé avant qu'on le voie. Elle ne coûte rien à un objet qui
+            // n'a aucune conduite — son tableau de conduites est alors vide, et son pas ne fait rien.
+            root.AddComponent<SimulationPump>();
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{EnemiesFolder}/{name}.prefab");
             Object.DestroyImmediate(root);

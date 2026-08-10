@@ -1,3 +1,4 @@
+using Donjon.Core.Net;
 using Donjon.Gameplay.Combat;
 using Donjon.Gameplay.Player;
 using UnityEngine;
@@ -24,7 +25,7 @@ namespace Donjon.Gameplay.Levels.Hunt
     /// transformation, interpolée, et c'est exactement ce qu'on veut voir d'une bête qui court.
     /// </summary>
     [RequireComponent(typeof(EnemyHealth))]
-    public class Rat : MonoBehaviour
+    public class Rat : MonoBehaviour, ISimulatedBrain
     {
         [Header("Fuite")]
         [Tooltip("Distance à laquelle il détecte une menace et détale.")]
@@ -51,6 +52,15 @@ namespace Donjon.Gameplay.Levels.Hunt
         private Vector3 _wanderDirection;
         private float _nextWanderTime;
 
+        /// <summary>
+        /// Le temps écoulé pour ce rat depuis son éveil, accumulé pas de simulation après pas de
+        /// simulation. C'est de ce compteur, et non de <c>Time.time</c>, que dépendent ses délais :
+        /// <c>Time.time</c> ne bouge pas entre deux pas rejoués dans la même image de rattrapage, et
+        /// un délai qui s'y fierait tournerait à la mauvaise cadence dès que le simulateur rattrape
+        /// un retard.
+        /// </summary>
+        private float _simulatedTime;
+
         private void Awake()
         {
             _health = GetComponent<EnemyHealth>();
@@ -63,7 +73,11 @@ namespace Donjon.Gameplay.Levels.Hunt
             PickWanderDirection();
         }
 
-        private void Update()
+        /// <summary>
+        /// Le pas de la conduite, joué par <see cref="SimulationPump"/> — au tick réseau en partie,
+        /// à l'image hors ligne. Le rat ne sait pas lequel des deux le fait avancer.
+        /// </summary>
+        public void Simulate(float delta)
         {
             if (!NetworkedEnemy.Simulates(_enemy) || _health == null || !_health.IsAlive)
             {
@@ -84,7 +98,7 @@ namespace Donjon.Gameplay.Levels.Hunt
             }
             else
             {
-                if (Time.time >= _nextWanderTime)
+                if (_simulatedTime >= _nextWanderTime)
                 {
                     PickWanderDirection();
                 }
@@ -93,7 +107,8 @@ namespace Donjon.Gameplay.Levels.Hunt
                 speed = _wanderSpeed;
             }
 
-            Move(direction, speed);
+            Move(direction, speed, delta);
+            _simulatedTime += delta;
         }
 
         /// <summary>
@@ -101,14 +116,14 @@ namespace Donjon.Gameplay.Levels.Hunt
         /// un rat coincé dans un coin serait une cible immobile, ce qui retirerait au niveau la
         /// seule chose qu'il demande.
         /// </summary>
-        private void Move(Vector3 direction, float speed)
+        private void Move(Vector3 direction, float speed, float delta)
         {
             if (direction == Vector3.zero)
             {
                 return;
             }
 
-            float step = speed * Time.deltaTime;
+            float step = speed * delta;
 
             // Un mur devant, et il ne va pas plus loin : le déplacement se fait au transform, qui
             // ne teste aucune collision — sans ce coup de sonde, un rat effrayé traversait le mur
@@ -128,7 +143,7 @@ namespace Donjon.Gameplay.Levels.Hunt
                 // Ramené dans le cercle, puis relancé le long de son bord.
                 candidate = _anchor + fromAnchor.normalized * _roamRadius;
                 _wanderDirection = Vector3.Cross(fromAnchor.normalized, Vector3.up);
-                _nextWanderTime = Time.time + _wanderSeconds;
+                _nextWanderTime = _simulatedTime + _wanderSeconds;
             }
 
             transform.position = new Vector3(candidate.x, transform.position.y, candidate.z);
@@ -139,7 +154,7 @@ namespace Donjon.Gameplay.Levels.Hunt
         {
             float angle = Random.Range(0f, 360f) * Mathf.Deg2Rad;
             _wanderDirection = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            _nextWanderTime = Time.time + _wanderSeconds;
+            _nextWanderTime = _simulatedTime + _wanderSeconds;
         }
 
         private PlayerHealth FindNearestPlayer()
