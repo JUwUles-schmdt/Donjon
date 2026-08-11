@@ -193,7 +193,7 @@ namespace Donjon.Gameplay.Levels.Vault
                 return;
             }
 
-            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectConduite, out NetWriter writer))
             {
                 return;
             }
@@ -212,7 +212,7 @@ namespace Donjon.Gameplay.Levels.Vault
 
             NetReader reader = message.OpenPayload();
 
-            if (reader.ReadByte() != NetworkedEnemy.AspectPosture)
+            if (reader.ReadByte() != NetworkedEnemy.AspectConduite)
             {
                 return;
             }

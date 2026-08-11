@@ -30,6 +30,9 @@ namespace Donjon.Gameplay.Combat
         [Tooltip("Le coup part.")]
         [SerializeField] private Color _strikeColor = new Color(1f, 0.16f, 0.12f);
 
+        [Tooltip("Elle décroche : entamée, elle s'éloigne et ne rend plus de coup.")]
+        [SerializeField] private Color _fleeColor = new Color(0.42f, 0.62f, 0.9f);
+
         [Tooltip("Battements par seconde de l'annonce.")]
         [SerializeField] private float _pulsesPerSecond = 4f;
 
@@ -114,9 +117,14 @@ namespace Donjon.Gameplay.Combat
         }
 
         /// <summary>
-        /// La posture ne part qu'à ses changements — quatre valeurs, qui tiennent des secondes
+        /// La posture ne part qu'à ses changements — cinq valeurs, qui tiennent des secondes
         /// chacune. La faire voyager à chaque image coûterait un flux permanent pour une valeur
         /// immobile, ce qui est exactement ce que ce canal ne sait pas porter.
+        ///
+        /// L'aspect <c>Posture</c> n'appartient qu'à ce composant : le détail de ce que fait la
+        /// créature part sous <see cref="NetworkedEnemy.AspectConduite"/>, écrit par sa conduite.
+        /// Les deux ont longtemps voyagé sous le même numéro, et chacun lisait donc le message de
+        /// l'autre — voir la note qui porte ce second aspect.
         /// </summary>
         private void Announce()
         {
@@ -160,6 +168,13 @@ namespace Donjon.Gameplay.Combat
 
                 case EnemyStance.Coup:
                     return _strikeColor;
+
+                case EnemyStance.Fuite:
+                    // Froide et fixe, là où l'annonce est chaude et battante. Un battement veut
+                    // dire « c'est maintenant » ; une créature qui décroche ne demande rien, elle
+                    // laisse le choix — l'achever coûte de la suivre, la laisser partir la fait
+                    // revenir. Une couleur immobile est exactement ce qui se dit sans presser.
+                    return _fleeColor;
 
                 default:
                     return _restingColor;

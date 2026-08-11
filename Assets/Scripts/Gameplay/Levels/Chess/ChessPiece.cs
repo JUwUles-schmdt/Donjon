@@ -45,7 +45,13 @@ namespace Donjon.Gameplay.Levels.Chess
             AnnonceClonage,
             AnnonceTeleportation,
             AnnonceCharge,
-            Charge
+            Charge,
+
+            /// <summary>
+            /// Elle rompt et se dérobe. Ajoutée à la fin : ces rangs voyagent tels quels sur le
+            /// fil, et en glisser un ferait lire une charge là où l'autre machine a écrit une fuite.
+            /// </summary>
+            Fuite
         }
 
         [Header("Identité")]
@@ -98,9 +104,17 @@ namespace Donjon.Gameplay.Levels.Chess
         [Tooltip("Temps d'annonce d'un tour. Plus long qu'un coup ordinaire : il fait plus de dégât.")]
         [SerializeField] private float _abilityTelegraphSeconds = 0.7f;
 
+        /// <summary>
+        /// Largeur de la pièce, dont elle s'écarte des murs. Une constante et non un réglage : les
+        /// six pièces sont la même capsule à leur couleur près, et un chiffre par pièce n'aurait
+        /// donné que six occasions de les régler différemment sans raison.
+        /// </summary>
+        private const float BodyRadius = 0.5f;
+
         private HealthPool _health;
         private EnemyTelegraph _telegraph;
         private NetworkedEnemy _enemy;
+        private EnemyMorale _morale;
         private bool _isScaled;
         private bool _isDefeated;
 
@@ -167,6 +181,9 @@ namespace Donjon.Gameplay.Levels.Chess
 
                     case Action.Charge:
                         return EnemyStance.Coup;
+
+                    case Action.Fuite:
+                        return EnemyStance.Fuite;
 
                     default:
                         return EnemyStance.Traque;
@@ -251,6 +268,7 @@ namespace Donjon.Gameplay.Levels.Chess
             _anchor = transform.position;
             _telegraph = GetComponent<EnemyTelegraph>();
             _enemy = GetComponent<NetworkedEnemy>();
+            _morale = GetComponent<EnemyMorale>();
         }
 
         private void OnEnable()
@@ -285,10 +303,19 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
+            // Le moral avant le geste : ce qu'elle vient d'encaisser décide s'il y a encore un geste
+            // à faire. L'ordre inverse l'aurait laissée porter un dernier coup avant de constater
+            // qu'elle était à bout, ce qui est précisément le coup que la rupture doit lui retirer.
+            PeserSesForces(delta);
+
             switch (_action)
             {
                 case Action.Traque:
                     Traquer(delta);
+                    break;
+
+                case Action.Fuite:
+                    Fuir(delta);
                     break;
 
                 case Action.AnnonceFrappe:
@@ -365,7 +392,7 @@ namespace Donjon.Gameplay.Levels.Chess
                 return;
             }
 
-            if (!_enemy.TryCompose(NetworkedEnemy.AspectPosture, out NetWriter writer))
+            if (!_enemy.TryCompose(NetworkedEnemy.AspectConduite, out NetWriter writer))
             {
                 return;
             }
@@ -411,7 +438,7 @@ namespace Donjon.Gameplay.Levels.Chess
 
                     break;
 
-                case NetworkedEnemy.AspectPosture:
+                case NetworkedEnemy.AspectConduite:
                     byte action = reader.ReadByte();
 
                     if (reader.IsIntact)
@@ -493,6 +520,99 @@ namespace Donjon.Gameplay.Levels.Chess
         }
 
         /// <summary>
+        /// Demande à son moral si elle tient encore, et la fait rompre si ce n'est plus le cas.
+        ///
+        /// Une pièce sans moral — cinq des six — traverse cette méthode sans rien changer. Seul le
+        /// pion rompt : c'est la pièce qu'on sacrifie, et la seule qu'on puisse imaginer céder. Le
+        /// roi qui détalerait devant l'équipe ne serait plus le roi, et une tour ne recule pas.
+        ///
+        /// Elle ne rompt jamais au milieu d'une annonce ni d'une charge. Un tour annoncé qui ne
+        /// vient pas est un mensonge, et la salle entière repose sur le fait qu'une annonce dit
+        /// vrai — c'est la seule chose qu'elle laisse apprendre.
+        /// </summary>
+        private void PeserSesForces(float delta)
+        {
+            if (_morale == null)
+            {
+                return;
+            }
+
+            if (_morale.Step(delta, Health.Ratio))
+            {
+                if (_action == Action.Traque)
+                {
+                    Begin(Action.Fuite, 0f);
+                }
+
+                return;
+            }
+
+            if (_action == Action.Fuite)
+            {
+                Rallier();
+            }
+        }
+
+        /// <summary>
+        /// La fuite : elle se dérobe, plus vite qu'elle n'avançait, et ne rend aucun coup tant
+        /// qu'elle court.
+        ///
+        /// Elle ne quitte pas son secteur pour autant. Une pièce qui fuirait à travers la cloison
+        /// irait mourir dans la salle suivante, que l'équipe n'a pas encore ouverte, et la porte de
+        /// celle-ci ne s'ouvrirait jamais — la salle compte ce qu'il lui reste à abattre. Acculée au
+        /// bord de son secteur comme contre un mur, elle fait donc face : c'est aussi ce qui permet
+        /// à l'équipe de la coincer volontairement plutôt que de lui courir après.
+        /// </summary>
+        private void Fuir(float delta)
+        {
+            if (_morale == null)
+            {
+                Begin(Action.Traque, 0f);
+                return;
+            }
+
+            PlayerHealth menace = FindNearestPlayer();
+
+            if (menace == null || FlatDistanceTo(menace.transform.position) >= _morale.SafeDistance)
+            {
+                Rallier();
+                return;
+            }
+
+            float step = _moveSpeed * _morale.FleeSpeedFactor * delta;
+            Vector3 away = transform.position - menace.transform.position;
+            Vector3 direction = EnemyNavigator.Choose(transform, away, step, BodyRadius);
+
+            if (direction == Vector3.zero)
+            {
+                Rallier();
+                return;
+            }
+
+            Vector3 candidate = transform.position + direction * step;
+
+            if (FlatDistance(candidate, _anchor) > _roamRadius)
+            {
+                Rallier();
+                return;
+            }
+
+            transform.position = candidate;
+            transform.rotation = Quaternion.LookRotation(direction);
+        }
+
+        /// <summary>La ramène au combat, et referme son moral sur cette rupture-ci.</summary>
+        private void Rallier()
+        {
+            _morale.Rally();
+            Begin(Action.Traque, 0f);
+
+            // Revenue, elle ne frappe pas à l'instant même : sans ce délai, se dérober aurait été
+            // une manœuvre gratuite plutôt qu'un aveu.
+            _nextHitTime = _simulatedTime + _secondsBetweenHits;
+        }
+
+        /// <summary>
         /// Tient l'annonce en cours et dit si elle est terminée. La pièce s'y fige : c'est ce temps
         /// mort qui donne de quoi s'écarter, et qui fait la différence entre un coup et une taxe.
         /// </summary>
@@ -528,32 +648,40 @@ namespace Donjon.Gameplay.Levels.Chess
         /// </summary>
         private void Avancer(Vector3 destination, float delta)
         {
-            Vector3 direction = FlatDirectionTo(destination);
-
-            if (direction == Vector3.zero)
+            if (FlatDirectionTo(destination) == Vector3.zero)
             {
                 return;
             }
 
             float step = _moveSpeed * delta;
 
-            // Un mur devant, et elle n'avance pas : le secteur la retenait dans sa salle, mais
-            // rien ne la retenait devant une cloison qu'elle traversait pour aller chercher
-            // l'équipe dans la suivante.
-            if (ObstacleProbe.IsBlocked(transform, direction, step))
+            // Elle n'y va plus droit. Une salle de six pièces qui convergeaient toutes vers le même
+            // joueur par la même ligne les amenait empilées dans un seul corps, qu'une seule arme
+            // balayait : leur nombre, qui est tout ce qu'une salle oppose, ne comptait plus. Chacune
+            // aborde désormais de son côté et s'écarte de ses semblables, et le mur qu'elle
+            // rencontre se longe au lieu de l'arrêter net.
+            Vector3 approach = EnemyNavigator.Approach(transform, destination, _range * 2f);
+            Vector3 direction = EnemyNavigator.Choose(transform, approach, step, BodyRadius);
+
+            if (direction == Vector3.zero)
             {
+                // Rien d'ouvert, pas même de biais : le secteur la retenait dans sa salle, mais
+                // rien ne la retenait devant une cloison qu'elle traversait pour aller chercher
+                // l'équipe dans la suivante.
                 Regarder(destination);
                 return;
             }
 
             Vector3 candidate = transform.position + direction * step;
 
-            if (FlatDistance(candidate, _anchor) <= _roamRadius)
+            if (FlatDistance(candidate, _anchor) > _roamRadius)
             {
-                transform.position = candidate;
+                Regarder(destination);
+                return;
             }
 
-            Regarder(destination);
+            transform.position = candidate;
+            transform.rotation = Quaternion.LookRotation(direction);
         }
 
         private void Regarder(Vector3 destination)

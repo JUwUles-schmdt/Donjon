@@ -27,8 +27,28 @@ namespace Donjon.Gameplay.Combat
         /// <summary>Ce que dit un message d'état : les points de vie de la créature.</summary>
         public const byte AspectPointsDeVie = 0;
 
-        /// <summary>Ce que dit un message d'état : sa posture, donc ce qu'elle s'apprête à faire.</summary>
+        /// <summary>
+        /// Ce que dit un message d'état : sa posture commune, celle qui lui donne sa couleur.
+        /// Réservée à <see cref="EnemyTelegraph"/>, seul à l'écrire et seul à la lire.
+        /// </summary>
         public const byte AspectPosture = 1;
+
+        /// <summary>
+        /// Ce que dit un message d'état : le détail de sa conduite, dans les termes de la créature
+        /// elle-même — un pirate arme, une pièce se dédouble, une chaloupe accoste.
+        ///
+        /// Distinct de la posture, et il a fallu le séparer. Les deux voyageaient sous le même
+        /// aspect : chaque conduite écrivait le rang de sa propre énumération là où le télégraphe
+        /// écrivait le rang de <see cref="EnemyStance"/>, et les deux lecteurs prenaient l'un le
+        /// message de l'autre. Chez un client, la couleur d'un ennemi valait donc le numéro de son
+        /// action — un pirate qui armait son coup (1) s'y affichait « il vient » au lieu de « il
+        /// prépare », c'est-à-dire sans la couleur qui est la seule raison d'exister de l'annonce.
+        /// Le coéquipier de l'hôte encaissait ainsi des coups que l'hôte, lui, voyait venir.
+        ///
+        /// Les numéros d'aspect suivent la règle des genres de message : on ajoute à la fin, on ne
+        /// réordonne pas.
+        /// </summary>
+        public const byte AspectConduite = 2;
 
         private static readonly List<NetworkedEnemy> s_all = new List<NetworkedEnemy>();
 

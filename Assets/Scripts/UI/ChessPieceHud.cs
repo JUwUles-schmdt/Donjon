@@ -106,6 +106,8 @@ namespace Donjon.UI
                     return "ELLE S'ÉLANCE — dégagez sa ligne";
                 case ChessPiece.Action.Charge:
                     return "CHARGE";
+                case ChessPiece.Action.Fuite:
+                    return "ELLE ROMPT — achevez-la ou laissez-la partir";
                 default:
                     return string.Empty;
             }

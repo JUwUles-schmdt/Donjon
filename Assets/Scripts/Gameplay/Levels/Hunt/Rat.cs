@@ -18,6 +18,11 @@ namespace Donjon.Gameplay.Levels.Hunt
     /// des rats qui grignoteraient l'équipe pendant qu'elle court après eux ajouteraient une
     /// difficulté qui n'est pas celle qu'on veut poser.
     ///
+    /// Il longe ce qu'il ne peut pas traverser au lieu de s'y arrêter, et s'écarte de ses
+    /// semblables : c'est ce qui fait la différence entre une cave où sept rats se dispersent et une
+    /// cave où ils s'agglutinent dans le même angle. Le contournement vit dans <c>EnemyNavigator</c>,
+    /// avec tout le reste du bestiaire — la fuite est ce que le rat a de particulier, pas la marche.
+    ///
     /// En partie, il ne détale que chez l'hôte. Ce n'est pas une question de latence mais de
     /// divergence : la fuite se calcule à partir du joueur le plus proche, et deux machines ne
     /// désignent pas le même — chacune verrait donc son rat partir dans une autre direction, et
@@ -125,15 +130,25 @@ namespace Donjon.Gameplay.Levels.Hunt
 
             float step = speed * delta;
 
-            // Un mur devant, et il ne va pas plus loin : le déplacement se fait au transform, qui
-            // ne teste aucune collision — sans ce coup de sonde, un rat effrayé traversait le mur
-            // de la cave et allait trottiner dans le vide, hors d'atteinte.
-            if (ObstacleProbe.IsBlocked(transform, direction, step, _bodyRadius))
+            // Le mur ne l'arrête plus net, il le longe. Le déplacement se fait au transform, qui ne
+            // teste aucune collision : sans coup de sonde, un rat effrayé traversait la paroi de la
+            // cave et allait trottiner dans le vide, hors d'atteinte. Mais le simple refus d'avancer
+            // le faisait repartir dans une direction tirée au sort — et un rat acculé qui change de
+            // cap au hasard à chaque image tremble sur place au lieu de détaler, c'est-à-dire qu'il
+            // devient exactement la cible immobile que ce niveau ne veut pas offrir.
+            //
+            // L'éventail lui rend la seule chose qu'une bête traquée fait vraiment : suivre le mur.
+            Vector3 chosen = EnemyNavigator.Choose(transform, direction, step, _bodyRadius);
+
+            if (chosen == Vector3.zero)
             {
+                // Coincé de tous les côtés — un angle de la cave, ou d'autres rats derrière lui.
+                // Il retente ailleurs au pas suivant plutôt que de pousser contre la pierre.
                 PickWanderDirection();
                 return;
             }
 
+            direction = chosen;
             Vector3 candidate = transform.position + direction * step;
             Vector3 fromAnchor = candidate - _anchor;
             fromAnchor.y = 0f;

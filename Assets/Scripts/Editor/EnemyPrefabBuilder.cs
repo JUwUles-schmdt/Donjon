@@ -99,7 +99,11 @@ namespace Donjon.Editor
         /// </summary>
         public static readonly ChessProfile[] ChessProfiles =
         {
-            new ChessProfile("Pion", 35f, 5f, 2.2f, 3f, 2.2f, new[] { ChessAbility.Clonage }),
+            // Le pion est la seule pièce qui rompe. C'est celle qu'on sacrifie, et la seule qu'on
+            // puisse imaginer céder : un roi qui détalerait devant l'équipe ne serait plus le roi,
+            // et une tour ne recule pas.
+            new ChessProfile("Pion", 35f, 5f, 2.2f, 3f, 2.2f, new[] { ChessAbility.Clonage }, true),
+
             new ChessProfile("Fou", 80f, 16f, 1.9f, 3.2f, 3.2f, new[] { ChessAbility.Teleportation }),
 
             // La tour est lente : ses chiffres la rendent redoutable de près, sa lenteur laisse
@@ -266,8 +270,16 @@ namespace Donjon.Editor
             brawler.AddComponent<EnemyTelegraph>();
             EditorSerialization.SetFloat(brawler.AddComponent<EnemyHealth>(), "_maxHealth", 30f);
 
+            // Une arène est vaste et découverte : un spadassin entamé a de la place pour détaler,
+            // et l'équipe a le choix de le poursuivre ou de le laisser à la vague suivante.
+            SetMorale(brawler, true, 0.3f, 3.5f, 16f);
+
             PirateBoarder component = brawler.AddComponent<PirateBoarder>();
             EditorSerialization.SetFloat(component, "_moveSpeed", 3.8f);
+
+            // Une arène est vaste et découverte : il a de la place pour décrocher vraiment.
+            EditorSerialization.SetFloat(component, "_fleeLeash", 15f);
+
             EditorSerialization.SetFloat(component, "_damagePerHit", 8f);
             EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.6f);
             EditorSerialization.SetFloat(component, "_range", 2.2f);
@@ -318,8 +330,16 @@ namespace Donjon.Editor
             brigand.AddComponent<EnemyTelegraph>();
             EditorSerialization.SetFloat(brigand.AddComponent<EnemyHealth>(), "_maxHealth", 34f);
 
+            // Un brigand entamé lâche la charrette et décroche. C'est le seul ennemi du jeu dont la
+            // fuite soulage vraiment l'équipe : tant qu'il court, il ne frappe plus ce qu'on escorte.
+            SetMorale(brigand, true, 0.3f, 3f, 15f);
+
             PirateBoarder component = brigand.AddComponent<PirateBoarder>();
             EditorSerialization.SetFloat(component, "_moveSpeed", 3.6f);
+
+            // Une route de convoi est longue mais étroite : il décroche vers l'arrière, pas au large.
+            EditorSerialization.SetFloat(component, "_fleeLeash", 12f);
+
             EditorSerialization.SetFloat(component, "_damagePerHit", 9f);
             EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.8f);
             EditorSerialization.SetFloat(component, "_range", 2.2f);
@@ -396,8 +416,21 @@ namespace Donjon.Editor
             boarder.AddComponent<EnemyTelegraph>();
             EditorSerialization.SetFloat(boarder.AddComponent<EnemyHealth>(), "_maxHealth", 30f);
 
+            // Un pont de navire est étroit : il rompt comme les autres, mais il n'a que quelques pas
+            // derrière lui et se retrouve vite acculé au bastingage, où il fait de nouveau face.
+            // C'est voulu — la fuite doit coûter quelque chose à celui qui fuit, aussi.
+            SetMorale(boarder, true, 0.3f, 2.5f, 10f);
+
             PirateBoarder component = boarder.AddComponent<PirateBoarder>();
             EditorSerialization.SetFloat(component, "_moveSpeed", 3.4f);
+
+            // Un pont ne fait que quelques pas de large, et rien n'en garde le bord : la coque
+            // porte des points de vie, et la sonde de contournement ignore par principe ce qui en
+            // porte. C'est cette longe, et elle seule, qui empêche un pirate effrayé de finir
+            // au-dessus de la mer, où sa marche — qui n'a pas de pesanteur et garde son altitude —
+            // l'emporterait tout droit.
+            EditorSerialization.SetFloat(component, "_fleeLeash", 5f);
+
             EditorSerialization.SetFloat(component, "_damagePerHit", 9f);
             EditorSerialization.SetFloat(component, "_secondsBetweenHits", 1.8f);
             EditorSerialization.SetFloat(component, "_range", 2.2f);
@@ -421,6 +454,12 @@ namespace Donjon.Editor
             MaterialBuilder.Paint(spectre, "GhostShip", Palette.GhostShip);
 
             EditorSerialization.SetFloat(spectre.GetComponent<EnemyHealth>(), "_maxHealth", 1f);
+
+            // Il hérite du pirate, moral compris, et on le lui retire : un spectre qui tombe au
+            // premier coup n'a pas le temps d'avoir peur, et un seuil de rupture à trente pour cent
+            // d'un unique point de vie ne se franchit jamais qu'en mourant. Le composant n'aurait
+            // rien fait, sinon donner à lire une intention qui n'existe pas.
+            SetMorale(spectre, false);
             return spectre;
         }
 
@@ -596,12 +635,73 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(piece, "_telegraphSeconds", 0.5f);
             EditorSerialization.SetFloat(piece, "_abilityTelegraphSeconds", 0.7f);
 
+            // Le droit de rompre, ou son absence : c'est le profil qui le porte, et lui seul.
+            // Le pion cède tôt et ne va pas loin — sa salle est petite, et il n'a nulle part où
+            // aller qu'à l'autre bout de son secteur.
+            SetMorale(piece.gameObject, profile.Breaks, 0.35f, 2.5f, 9f);
+
             EditorSerialization.SetFloat(piece, "_teleportDistance", 2.5f);
             EditorSerialization.SetFloat(piece, "_chargeRange", 14f);
             EditorSerialization.SetFloat(piece, "_chargeSpeed", 20f);
             EditorSerialization.SetFloat(piece, "_chargeSeconds", 0.8f);
             EditorSerialization.SetFloat(piece, "_chargeDamage", 16f);
             EditorSerialization.SetFloat(piece, "_chargeKnockback", 12f);
+        }
+
+        /// <summary>
+        /// Pose ou retire le moral d'une créature — le composant par lequel elle rompt le combat
+        /// quand elle est à bout, et revient ensuite.
+        ///
+        /// Partagée par la fabrique de prefabs et par le montage des scènes, comme le reste des
+        /// réglages de créature : la garde posée dans sa salle et le prefab dont naît son double
+        /// doivent rompre au même seuil, sans quoi se dédoubler serait devenir plus courageux.
+        ///
+        /// Elle sait aussi retirer. Le montage se repasse sur un dépôt où les créatures existent
+        /// déjà, et une pièce à qui l'on retire le droit de rompre garderait sinon son moral d'un
+        /// passage à l'autre — le montage cesserait alors de dire ce que le jeu fait, ce qui est
+        /// exactement ce que ce dépôt refuse.
+        /// </summary>
+        /// <param name="breakBelow">Part de points de vie restants sous laquelle elle rompt.</param>
+        /// <param name="fleeSeconds">Durée d'une fuite.</param>
+        /// <param name="safeDistance">Distance à laquelle elle se juge tirée d'affaire.</param>
+        public static void SetMorale(
+            GameObject creature,
+            bool breaks,
+            float breakBelow = 0.3f,
+            float fleeSeconds = 3.5f,
+            float safeDistance = 14f)
+        {
+            EnemyMorale morale = creature.GetComponent<EnemyMorale>();
+
+            if (!breaks)
+            {
+                if (morale != null)
+                {
+                    Object.DestroyImmediate(morale, true);
+                }
+
+                return;
+            }
+
+            if (morale == null)
+            {
+                morale = creature.AddComponent<EnemyMorale>();
+            }
+
+            EditorSerialization.SetFloat(morale, "_breakBelow", breakBelow);
+            EditorSerialization.SetFloat(morale, "_fleeSeconds", fleeSeconds);
+            EditorSerialization.SetFloat(morale, "_safeDistance", safeDistance);
+
+            // Elle doit tenir plus longtemps qu'elle n'a fui avant de pouvoir repartir : sans cet
+            // écart, une créature restée sous le seuil — et rien ne la soigne — repartirait à la
+            // seconde où elle revient, et passerait le combat à faire l'aller-retour.
+            EditorSerialization.SetFloat(morale, "_regroupSeconds", fleeSeconds * 1.8f);
+
+            // Deux ruptures, pas davantage. La troisième fois, elle reste et se bat : un combat qui
+            // se gagnerait en attendant que l'adversaire s'épuise à courir n'est plus un combat.
+            EditorSerialization.SetInt(morale, "_breakLimit", 2);
+
+            EditorSerialization.SetFloat(morale, "_fleeSpeedFactor", 1.4f);
         }
 
         /// <summary>Convertit des capacités en index, seule forme qu'un champ sérialisé accepte.</summary>
@@ -630,7 +730,15 @@ namespace Donjon.Editor
         /// <summary>Ce qui fait une garde d'échecs : ses chiffres et le tour qu'elle sait jouer.</summary>
         public readonly struct ChessProfile
         {
-            public ChessProfile(string name, float health, float damage, float delay, float range, float speed, ChessAbility[] abilities)
+            public ChessProfile(
+                string name,
+                float health,
+                float damage,
+                float delay,
+                float range,
+                float speed,
+                ChessAbility[] abilities,
+                bool breaks = false)
             {
                 Name = name;
                 Health = health;
@@ -639,6 +747,7 @@ namespace Donjon.Editor
                 Range = range;
                 Speed = speed;
                 Abilities = abilities;
+                Breaks = breaks;
             }
 
             public string Name { get; }
@@ -655,6 +764,9 @@ namespace Donjon.Editor
             public float Speed { get; }
 
             public ChessAbility[] Abilities { get; }
+
+            /// <summary>Vrai si la pièce a le droit de rompre le combat quand elle est à bout.</summary>
+            public bool Breaks { get; }
         }
 
         /// <summary>
