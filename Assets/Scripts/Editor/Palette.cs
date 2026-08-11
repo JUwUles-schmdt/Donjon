@@ -53,6 +53,20 @@ namespace Donjon.Editor
 
         public static readonly Color CaveFloor = new Color(0.31f, 0.29f, 0.28f);
 
+        /// <summary>
+        /// Les toiles du plafond. Presque blanches, et c'est ce qui les rend trouvables : elles se
+        /// détachent de la pierre sombre au-dessus de la tête, là où le regard ne va pas de
+        /// lui-même. Une toile de la couleur de la poussière aurait doublé le nombre de saletés
+        /// sans rien ajouter à la recherche.
+        /// </summary>
+        public static readonly Color Cobweb = new Color(0.86f, 0.87f, 0.84f);
+
+        /// <summary>Le bois des caisses et des étagères d'une réserve.</summary>
+        public static readonly Color CaveCrate = new Color(0.44f, 0.33f, 0.2f);
+
+        /// <summary>La pierre humide d'une citerne, plus froide que celle des murs.</summary>
+        public static readonly Color CaveCistern = new Color(0.25f, 0.3f, 0.32f);
+
         /// <summary>Les torches, seule source de lumière de la cave.</summary>
         public static readonly Color Torch = new Color(1f, 0.72f, 0.36f);
 
@@ -110,6 +124,26 @@ namespace Donjon.Editor
 
         /// <summary>Le rat : plus clair que la pierre de la cave, sans quoi on ne le verrait pas fuir.</summary>
         public static readonly Color Rat = new Color(0.55f, 0.5f, 0.45f);
+
+        /// <summary>
+        /// Le rat enragé. Rouge franc, la couleur que le jeu emploie déjà pour ce qui frappe : un
+        /// joueur qui n'a jamais vu ce rat sait quoi en penser avant qu'il n'arrive sur lui.
+        /// </summary>
+        public static readonly Color RatEnrage = new Color(0.74f, 0.24f, 0.18f);
+
+        /// <summary>
+        /// Le rat toxique. Vert acide, et c'est le seul vert vif du bestiaire hors de l'alien :
+        /// dans une cave brune éclairée à la torche, il ne se confond avec rien.
+        /// </summary>
+        public static readonly Color RatToxique = new Color(0.44f, 0.78f, 0.24f);
+
+        /// <summary>
+        /// L'alpha. Presque noir, à contre-emploi de tout ce qui précède : ce n'est pas sa couleur
+        /// qui le signale mais sa taille, et une teinte criarde en aurait fait un rat enragé un peu
+        /// plus gros. Sombre, il se distingue d'abord par sa masse, ce qui est exactement ce qu'on
+        /// veut qu'un joueur remarque de lui.
+        /// </summary>
+        public static readonly Color RatAlpha = new Color(0.16f, 0.13f, 0.18f);
 
         public static readonly Color Cart = new Color(0.46f, 0.33f, 0.18f);
 

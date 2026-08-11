@@ -28,11 +28,30 @@ namespace Donjon.Gameplay.Levels.Hunt
         [SerializeField] private float _timeLimitSeconds = 150f;
 
         [Header("Peuplement")]
-        [Tooltip("Le rat à faire naître. Prefab réseau produit par la fabrique.")]
+        [Tooltip("Le rat commun, qui détale. Prefab réseau produit par la fabrique.")]
         [SerializeField] private GameObject _ratPrefab;
+
+        [Tooltip("Le rat enragé, qui vient de lui-même. Prefab réseau produit par la fabrique.")]
+        [SerializeField] private GameObject _ragingRatPrefab;
+
+        [Tooltip("Le rat toxique, dont la morsure empoisonne. Prefab réseau produit par la fabrique.")]
+        [SerializeField] private GameObject _toxicRatPrefab;
+
+        [Tooltip("L'alpha, qui entraîne les communs. Prefab réseau produit par la fabrique.")]
+        [SerializeField] private GameObject _alphaRatPrefab;
 
         [Tooltip("Les terriers d'où ils sortent, un rat par terrier.")]
         [SerializeField] private List<Transform> _burrows = new List<Transform>();
+
+        [Header("Composition de la meute")]
+        [Tooltip("Chance qu'une visite compte un alpha. Un seul au plus, quel que soit le tirage.")]
+        [SerializeField, Range(0f, 1f)] private float _alphaChance = 0.35f;
+
+        [Tooltip("Part des terriers qui lâchent un enragé.")]
+        [SerializeField, Range(0f, 1f)] private float _ragingShare = 0.2f;
+
+        [Tooltip("Part des terriers qui lâchent un toxique.")]
+        [SerializeField, Range(0f, 1f)] private float _toxicShare = 0.15f;
 
         private readonly List<EnemyHealth> _rats = new List<EnemyHealth>();
         private float _timeLeft;
@@ -111,8 +130,20 @@ namespace Donjon.Gameplay.Levels.Hunt
         private string CatalogLevelId => Definition != null ? Definition.Id : gameObject.scene.name;
 
         /// <summary>
-        /// Lâche un rat par terrier. Sans effet chez un client : <see cref="NetSpawner"/> ne fait
-        /// naître que chez celui qui décide, et les rats des autres arrivent par le simulateur.
+        /// Lâche un rat par terrier, d'une espèce tirée au sort. Sans effet chez un client :
+        /// <see cref="NetSpawner"/> ne fait naître que chez celui qui décide, et les rats des autres
+        /// arrivent par le simulateur — espèce comprise, puisque l'espèce est écrite dans le prefab
+        /// dont la bête naît et non posée après coup.
+        ///
+        /// L'alpha se tire une fois pour toute la cave et non terrier par terrier. Avec une chance
+        /// par terrier, une cave de dix-huit terriers en aurait presque toujours eu un, et souvent
+        /// trois : il aurait cessé d'être une rencontre pour devenir un ingrédient. Un seul tirage,
+        /// et l'on a un alpha ou l'on n'en a pas — c'est ce qui fait que deux visites de ce niveau ne
+        /// se racontent pas pareil.
+        ///
+        /// Tout cela puise dans la suite de hasard du niveau, ouverte au démarrage : elle est la
+        /// même chez les deux joueurs. Qu'elle n'avance ici que chez l'hôte est sans conséquence —
+        /// lui seul fait naître, et ce qui en sort part répliqué.
         /// </summary>
         private void SpawnRats()
         {
@@ -122,13 +153,51 @@ namespace Donjon.Gameplay.Levels.Hunt
                 return;
             }
 
-            foreach (Transform burrow in _burrows)
+            // Le terrier de l'alpha est choisi avant les autres pour qu'il ne dépende pas de leurs
+            // tirages : la meute se compose autour de lui, jamais l'inverse.
+            int alphaBurrow = _alphaRatPrefab != null && SessionRandom.Level.Chance(_alphaChance)
+                ? SessionRandom.Level.Range(0, _burrows.Count)
+                : -1;
+
+            for (int i = 0; i < _burrows.Count; i++)
             {
+                Transform burrow = _burrows[i];
+
                 if (burrow != null)
                 {
-                    NetSpawner.Spawn(_ratPrefab, burrow.position);
+                    NetSpawner.Spawn(PickBreed(i == alphaBurrow), burrow.position);
                 }
             }
+        }
+
+        /// <summary>
+        /// Choisit le prefab que lâche un terrier.
+        ///
+        /// Le repli sur le commun n'est pas une précaution de style : une scène montée avant que ces
+        /// espèces n'existent n'a que le prefab du rat ordinaire, et le niveau doit rester jouable
+        /// telle quelle plutôt que de lâcher des bêtes manquantes. C'est la même règle que partout
+        /// ici — ce qui n'a pas été monté ne casse pas ce qui l'a été.
+        /// </summary>
+        private GameObject PickBreed(bool isAlphaBurrow)
+        {
+            if (isAlphaBurrow)
+            {
+                return _alphaRatPrefab;
+            }
+
+            float draw = SessionRandom.Level.Range(0f, 1f);
+
+            if (_ragingRatPrefab != null && draw < _ragingShare)
+            {
+                return _ragingRatPrefab;
+            }
+
+            if (_toxicRatPrefab != null && draw < _ragingShare + _toxicShare)
+            {
+                return _toxicRatPrefab;
+            }
+
+            return _ratPrefab;
         }
 
         /// <summary>Recense les rats déjà en jeu, ceux que l'hôte vient de lâcher comme les autres.</summary>

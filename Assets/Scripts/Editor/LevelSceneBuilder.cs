@@ -151,52 +151,97 @@ namespace Donjon.Editor
         {
             GameObject root = EnsureRoot();
             CleaningLevelController controller = EnsureComponent<CleaningLevelController>(root);
-            EditorSerialization.SetFloat(controller, "_timeLimitSeconds", 120f);
 
-            List<Vector3> rooms = BuildCave();
+            List<CaveRoom> rooms = BuildCave();
+
+            // Le minuteur se déduit du tirage et n'est plus un chiffre écrit une fois pour toutes.
+            // La cave fait maintenant cinq à neuf salles : deux minutes suffisaient largement à
+            // cinq taches dans une pièce, elles ne suffiraient pas à en traverser neuf, et le
+            // niveau se serait mis à échouer tout seul selon ce que le hasard avait creusé.
+            EditorSerialization.SetFloat(controller, "_timeLimitSeconds", CleaningSeconds(rooms.Count));
 
             // Rechargé après l'ouverture de la scène, jamais avant : voir CatalogBuilder.Load.
             WeaponDefinition broom = CatalogBuilder.Load<WeaponDefinition>(CatalogBuilder.BroomPath);
             LevelLoadout loadout = EnsureComponent<LevelLoadout>(root);
             EditorSerialization.SetReference(loadout, "_weapon", broom);
 
-            Vector3[] spots =
+            // Les taches des montages antérieurs s'en vont, sous leurs deux noms successifs. Elles
+            // ne sont plus du décor mais des objets que l'hôte fait naître : laissées là, elles se
+            // simuleraient sur chaque machine, cohabiteraient avec celles qu'on pose et le niveau
+            // ne finirait jamais.
+            for (int i = 1; i <= 8; i++)
             {
-                new Vector3(-8f, 0f, 4f),
-                new Vector3(-3f, 0f, 10f),
-                new Vector3(4f, 0f, 7f),
-                new Vector3(9f, 0f, -1f),
-                new Vector3(-6f, 0f, -4f)
-            };
+                DestroyByName($"DustPile{i}");
+                DestroyByName($"DustStain{i}");
+            }
 
             GameObject spotRoot = FindOrCreate("DustSpots");
             spotRoot.transform.SetParent(root.transform, false);
 
-            Transform[] posts = new Transform[spots.Length];
+            // Les repères d'un montage antérieur s'en vont tous : leur nombre suit le tirage des
+            // salles, et ceux d'une cave plus grande resteraient en l'air au milieu de la pierre.
+            ClearChildren(spotRoot.transform);
 
-            for (int i = 0; i < spots.Length; i++)
+            List<Transform> dust = new List<Transform>();
+            List<Transform> webs = new List<Transform>();
+
+            for (int i = 0; i < rooms.Count; i++)
             {
-                // Les taches des montages antérieurs s'en vont, sous leurs deux noms successifs.
-                // Elles ne sont plus du décor mais des objets que l'hôte fait naître : laissées là,
-                // elles se simuleraient sur chaque machine, cohabiteraient avec celles qu'on pose
-                // et le niveau ne finirait jamais.
-                DestroyByName($"DustPile{i + 1}");
-                DestroyByName($"DustStain{i + 1}");
+                CaveRoom room = rooms[i];
 
-                // Les taches sont distribuées salle par salle plutôt que semées dans la première :
-                // une cave qui s'est étendue demande alors d'aller voir dans l'autre pièce, ce qui
+                // La saleté est répartie salle par salle plutôt que semée dans la première : une
+                // cave qui s'est étendue demande alors d'aller voir dans les autres pièces, ce qui
                 // est la seule chose que ces salles supplémentaires peuvent demander.
-                Vector3 spot = rooms[i % rooms.Count] + spots[i];
+                for (int d = 0; d < room.Floor.Length; d++)
+                {
+                    Transform post = FindOrCreateChild(spotRoot.transform, $"DustSpot{i}_{d}").transform;
+                    post.position = room.Center + room.Floor[d] + Vector3.up * (DustStainThickness * 0.5f);
+                    dust.Add(post);
+                }
 
-                posts[i] = FindOrCreateChild(spotRoot.transform, $"DustSpot{i + 1}").transform;
-                posts[i].position = spot + Vector3.up * (DustStainThickness * 0.5f);
+                for (int w = 0; w < room.Ceiling.Length; w++)
+                {
+                    Transform post = FindOrCreateChild(spotRoot.transform, $"WebSpot{i}_{w}").transform;
+                    post.position = room.Center + room.Ceiling[w] + Vector3.up * EnemyPrefabBuilder.CobwebHeight;
+
+                    // Chacune de biais, et pas du même angle : une toile est une dalle carrée, et
+                    // trois dalles alignées sur les murs se lisent comme du décor bâti plutôt que
+                    // comme de la saleté. L'angle suit le rang de la toile dans sa salle — il ne
+                    // demande aucun tirage, seulement de ne pas se répéter.
+                    post.rotation = Quaternion.Euler(0f, 25f + w * 37f, 0f);
+                    webs.Add(post);
+                }
             }
 
-            // Le prefab n'est chargé qu'ici, la scène du niveau étant ouverte depuis longtemps :
-            // chargé avant elle, il deviendrait une référence morte qui s'écrirait « None » sans
-            // erreur, et le château serait propre sans que rien ne le dise.
+            // Les prefabs ne sont chargés qu'ici, la scène du niveau étant ouverte depuis longtemps :
+            // chargés avant elle, ils deviendraient des références mortes qui s'écriraient « None »
+            // sans erreur, et le château serait propre sans que rien ne le dise.
             EditorSerialization.SetReference(controller, "_pilePrefab", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.DustPileName));
-            EditorSerialization.SetArray(controller, "_spots", posts);
+            EditorSerialization.SetReference(controller, "_webPrefab", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.CobwebName));
+            EditorSerialization.SetArray(controller, "_spots", dust.ToArray());
+            EditorSerialization.SetArray(controller, "_webSpots", webs.ToArray());
+        }
+
+        /// <summary>
+        /// Le temps accordé pour nettoyer une cave d'un nombre de salles donné.
+        ///
+        /// Une part fixe pour trouver ses marques, et une part par salle. Le chiffre par salle est
+        /// tenu de couvrir trois choses et non une seule : les coups de balai eux-mêmes — cinq
+        /// taches à trois coups, trois toiles à cinq, soit une quinzaine de secondes —, le tour de
+        /// la salle qu'il faut faire pour les trouver, et le retour qu'on s'impose presque toujours
+        /// pour la dernière, celle qu'on a manquée au plafond.
+        ///
+        /// Le compte est large à dessein. Le minuteur de ce niveau n'est pas ce qui le rend
+        /// intéressant : il est là pour que traîner coûte quelque chose, pas pour que finir soit une
+        /// course. Un joueur qui cherche vraiment doit finir en cinq à dix minutes selon ce que le
+        /// hasard a creusé, et arriver au bout sans avoir jamais regardé la pendule.
+        /// </summary>
+        private static float CleaningSeconds(int rooms)
+        {
+            // Une salle demande environ cinquante-cinq secondes à qui la fait proprement : trente de
+            // marche à cinq unités par seconde, quinze de balai, dix à chercher au plafond. Soixante-
+            // dix laissent donc de quoi se tromper de porte une fois par salle, ce qui arrive.
+            return 90f + 70f * rooms;
         }
 
         /// <summary>
@@ -214,13 +259,24 @@ namespace Donjon.Editor
         private const float CaveDoorWidth = 5f;
 
         /// <summary>Chance qu'un côté de la première salle ouvre sur une autre.</summary>
-        private const float CaveRoomChance = 0.10f;
+        private const float CaveRoomChance = 0.35f;
 
         /// <summary>Ce que chaque salle de plus retire à cette chance. Le creusement s'éteint de lui-même.</summary>
-        private const float CaveRoomFalloff = 0.01f;
+        private const float CaveRoomFalloff = 0.05f;
+
+        /// <summary>
+        /// Nombre de salles en dessous duquel le creusement ne s'arrête pas, quoi que disent les
+        /// tirages.
+        ///
+        /// C'est ce plancher qui fait du ménage un niveau et non une corvée d'une minute. Sans lui,
+        /// la première salle échouait ses quatre tirages une visite sur cinq et la cave entière
+        /// tenait dans une pièce : on la nettoyait avant d'avoir compris qu'il pouvait y en avoir
+        /// d'autres. Une chance ne garantit rien, et ce qui doit être garanti se garantit.
+        /// </summary>
+        private const int CaveRoomMinimum = 5;
 
         /// <summary>Nombre de salles au-delà duquel on arrête, quoi que disent les tirages.</summary>
-        private const int CaveRoomLimit = 12;
+        private const int CaveRoomLimit = 9;
 
         /// <summary>
         /// Creuse la cave et rend le centre de chacune de ses salles, la première en tête.
@@ -235,7 +291,7 @@ namespace Donjon.Editor
         /// entre les salles, si bien qu'un niveau de deux salles demande de trouver la seconde avant
         /// de pouvoir le finir. Le minuteur, lui, ne change pas.
         /// </summary>
-        private static List<Vector3> BuildCave()
+        private static List<CaveRoom> BuildCave()
         {
             GameObject cave = FindOrCreate("Cave");
             cave.transform.position = Vector3.zero;
@@ -254,6 +310,7 @@ namespace Donjon.Editor
             StretchCaveGround(cells, span);
 
             HashSet<string> built = new HashSet<string>();
+            List<CaveRoom> plan = new List<CaveRoom>(cells.Count);
 
             for (int i = 0; i < cells.Count; i++)
             {
@@ -261,7 +318,11 @@ namespace Donjon.Editor
                 Vector3 center = CaveRoomCenter(cell, span);
 
                 BuildCaveBlock(cave.transform, $"Ceiling{i}", center + Vector3.up * CaveHeight, new Vector3(span, 0.6f, span));
-                BuildCavePillars(cave.transform, i, center);
+
+                // L'agencement se tire salle par salle, et la première ne fait pas exception : ce
+                // qu'on voit en entrant doit déjà pouvoir varier d'une visite à l'autre, sans quoi
+                // le niveau donnerait toujours la même première impression.
+                plan.Add(BuildCaveRoom(cave.transform, i, center, (CaveLayout)Random.Range(0, CaveLayoutCount)));
 
                 foreach (Vector2Int step in s_caveDirections)
                 {
@@ -280,14 +341,7 @@ namespace Donjon.Editor
                 }
             }
 
-            List<Vector3> centers = new List<Vector3>(cells.Count);
-
-            foreach (Vector2Int cell in cells)
-            {
-                centers.Add(CaveRoomCenter(cell, span));
-            }
-
-            return centers;
+            return plan;
         }
 
         private static readonly Vector2Int[] s_caveDirections =
@@ -337,7 +391,36 @@ namespace Donjon.Editor
                 }
             }
 
+            DigToMinimum(rooms, taken);
             return rooms;
+        }
+
+        /// <summary>
+        /// Poursuit le creusement jusqu'au plancher quand les tirages se sont éteints trop tôt.
+        ///
+        /// Les salles forcées sont accrochées à une salle déjà creusée, tirée au sort parmi toutes :
+        /// la cave garde ainsi la forme irrégulière que lui donnent les tirages, au lieu de se
+        /// terminer par un couloir droit qui trahirait à l'œil ce qui est venu du hasard et ce qui a
+        /// été ajouté après coup.
+        /// </summary>
+        private static void DigToMinimum(List<Vector2Int> rooms, HashSet<Vector2Int> taken)
+        {
+            // Une borne sur les essais, et non sur le résultat : le plancher est bien plus bas que
+            // ce qu'une grille libre peut porter, mais un tirage qui tomberait sans cesse sur une
+            // salle enclavée ferait tourner cette boucle sans fin.
+            int attempts = rooms.Count * 64 + 256;
+
+            while (rooms.Count < CaveRoomMinimum && attempts-- > 0)
+            {
+                Vector2Int from = rooms[Random.Range(0, rooms.Count)];
+                Vector2Int step = s_caveDirections[Random.Range(0, s_caveDirections.Length)];
+                Vector2Int next = from + step;
+
+                if (taken.Add(next))
+                {
+                    rooms.Add(next);
+                }
+            }
         }
 
         /// <summary>
@@ -385,10 +468,119 @@ namespace Donjon.Editor
         }
 
         /// <summary>
-        /// Les quatre piliers d'une salle, décalés du centre : ils coupent la vue sans jamais
-        /// enfermer, et ce sont eux qui obligent à faire le tour de la salle pour la vider.
+        /// Ce qu'une salle de cave contient : son centre, et les endroits libres qu'elle offre.
+        ///
+        /// Les emplacements sont rendus par l'agencement qui vient d'être bâti, et non calculés
+        /// après coup depuis un semis commun. C'est ce qui garantit qu'aucune tache ne se retrouve
+        /// à l'intérieur d'un pilier, et aucune toile au-dessus du bassin d'une citerne, où l'on ne
+        /// pourrait ni la voir ni l'atteindre — et où le niveau deviendrait impossible à terminer.
+        ///
+        /// Ils ne disent pas « où va la saleté » mais « où le sol est libre » : la cave aux rats se
+        /// sert des mêmes points pour y creuser ses terriers. Un terrier ouvert dans un pilier
+        /// lâcherait une bête enfermée dans la pierre, qui ne détalerait jamais et qu'on ne pourrait
+        /// pas attraper.
         /// </summary>
-        private static void BuildCavePillars(Transform parent, int room, Vector3 center)
+        private readonly struct CaveRoom
+        {
+            public CaveRoom(Vector3 center, Vector3[] floor, Vector3[] ceiling)
+            {
+                Center = center;
+                Floor = floor;
+                Ceiling = ceiling;
+            }
+
+            public Vector3 Center { get; }
+
+            /// <summary>Écarts au centre où le sol est dégagé, et où l'on peut se tenir.</summary>
+            public Vector3[] Floor { get; }
+
+            /// <summary>
+            /// Écarts au centre où le plafond est accessible depuis le sol. Leur hauteur est
+            /// ajoutée à la pose : ce sont des points au sol, pas des points en l'air.
+            /// </summary>
+            public Vector3[] Ceiling { get; }
+        }
+
+        /// <summary>Les agencements possibles d'une salle de cave, tirés au sort à chaque montage.</summary>
+        private enum CaveLayout
+        {
+            /// <summary>Quatre gros piliers décalés du centre. L'agencement d'origine de la cave.</summary>
+            Piliers = 0,
+
+            /// <summary>Deux rangées de colonnes formant une allée centrale.</summary>
+            Colonnade = 1,
+
+            /// <summary>Une réserve : des caisses basses et deux étagères contre les côtés.</summary>
+            Reserve = 2,
+
+            /// <summary>Une citerne : un bassin de pierre au milieu, qu'on ne traverse pas.</summary>
+            Citerne = 3
+        }
+
+        /// <summary>Nombre d'agencements. Sert au tirage, et ne se déduit pas de l'énumération sans réflexion.</summary>
+        private const int CaveLayoutCount = 4;
+
+        /// <summary>
+        /// Bâtit l'agencement d'une salle et rend les emplacements de saleté qui vont avec.
+        ///
+        /// Quatre agencements plutôt qu'un, parce que la cave a désormais cinq à neuf salles là où
+        /// elle en avait une ou deux. Répétée neuf fois, la salle aux quatre piliers cessait d'être
+        /// un lieu pour devenir un motif : on la traversait sans la regarder, on savait où étaient
+        /// les taches avant d'entrer, et les huit salles supplémentaires n'ajoutaient que de la
+        /// marche. Ce qu'un agencement change n'est pas la difficulté mais la lecture — on doit
+        /// avoir à regarder chaque salle pour savoir où chercher.
+        ///
+        /// L'éclairage ne dépend pas de l'agencement et vient après lui, aux quatre mêmes endroits.
+        /// C'est délibéré : accrocher les torches aux piliers, comme le faisait la salle d'origine,
+        /// aurait fait d'une salle sans pilier une salle noire — et ce genre de trou ne se voit
+        /// qu'en jouant, au montage suivant, dans une salle sur quatre.
+        /// </summary>
+        private static CaveRoom BuildCaveRoom(Transform parent, int room, Vector3 center, CaveLayout layout)
+        {
+            BuildCaveTorches(parent, room, center);
+
+            switch (layout)
+            {
+                case CaveLayout.Colonnade:
+                    return BuildColonnade(parent, room, center);
+
+                case CaveLayout.Reserve:
+                    return BuildReserve(parent, room, center);
+
+                case CaveLayout.Citerne:
+                    return BuildCistern(parent, room, center);
+
+                default:
+                    return BuildPillarRoom(parent, room, center);
+            }
+        }
+
+        /// <summary>
+        /// Les quatre torches d'une salle, aux mêmes écarts quel que soit son agencement : sous un
+        /// plafond, la lumière directionnelle de la scène ne descend plus jusqu'au sol, et une cave
+        /// sans torche est une cave noire.
+        /// </summary>
+        private static void BuildCaveTorches(Transform parent, int room, Vector3 center)
+        {
+            Vector3[] corners =
+            {
+                new Vector3(-8.5f, 0f, 8.5f),
+                new Vector3(8.5f, 0f, 8.5f),
+                new Vector3(8.5f, 0f, -8.5f),
+                new Vector3(-8.5f, 0f, -8.5f)
+            };
+
+            for (int i = 0; i < corners.Length; i++)
+            {
+                BuildTorch(parent, $"Torch{room}_{i + 1}", center + corners[i] + Vector3.up * (CaveHeight * 0.62f));
+            }
+        }
+
+        /// <summary>
+        /// Quatre gros piliers décalés du centre : ils coupent la vue sans jamais enfermer, et ce
+        /// sont eux qui obligent à faire le tour de la salle pour la vider.
+        /// </summary>
+        private static CaveRoom BuildPillarRoom(Transform parent, int room, Vector3 center)
         {
             Vector3[] pillars =
             {
@@ -400,16 +592,207 @@ namespace Donjon.Editor
 
             for (int i = 0; i < pillars.Length; i++)
             {
-                Vector3 foot = center + pillars[i];
-
                 BuildCaveBlock(
                     parent,
                     $"Pillar{room}_{i + 1}",
-                    foot + Vector3.up * (CaveHeight * 0.5f),
+                    center + pillars[i] + Vector3.up * (CaveHeight * 0.5f),
                     new Vector3(1.6f, CaveHeight, 1.6f));
-
-                BuildTorch(parent, $"Torch{room}_{i + 1}", foot + new Vector3(0f, CaveHeight * 0.62f, 0f));
             }
+
+            // Les taches se cachent derrière les piliers, jamais dedans : c'est ce qui fait qu'on
+            // en manque une en traversant, et qu'il faut faire le tour.
+            Vector3[] floor =
+            {
+                new Vector3(-12f, 0f, 11f),
+                new Vector3(2f, 0f, 13f),
+                new Vector3(12f, 0f, 1f),
+                new Vector3(-2f, 0f, -3f),
+                new Vector3(10f, 0f, -12f)
+            };
+
+            Vector3[] webs =
+            {
+                new Vector3(-11f, 0f, -10f),
+                new Vector3(11f, 0f, 10f),
+                new Vector3(0f, 0f, 0f)
+            };
+
+            return new CaveRoom(center, floor, webs);
+        }
+
+        /// <summary>
+        /// Une colonnade : deux rangées de colonnes qui laissent une allée au milieu.
+        ///
+        /// C'est l'agencement le plus trompeur des quatre, et c'est sa raison d'être. L'allée
+        /// traverse la salle de part en part, si bien qu'on la parcourt d'un bout à l'autre sans
+        /// rien voir de ce qui se trouve derrière les rangées — la salle a l'air propre alors que
+        /// tout ce qu'il y a à faire est sur les côtés.
+        /// </summary>
+        private static CaveRoom BuildColonnade(Transform parent, int room, Vector3 center)
+        {
+            float[] rows = { -5.5f, 5.5f };
+            float[] steps = { -9f, -3f, 3f, 9f };
+            int index = 0;
+
+            foreach (float x in rows)
+            {
+                foreach (float z in steps)
+                {
+                    BuildCaveBlock(
+                        parent,
+                        $"Column{room}_{++index}",
+                        center + new Vector3(x, CaveHeight * 0.5f, z),
+                        new Vector3(1.2f, CaveHeight, 1.2f));
+                }
+            }
+
+            Vector3[] floor =
+            {
+                new Vector3(-11f, 0f, 10f),
+                new Vector3(-11f, 0f, -2f),
+                new Vector3(11f, 0f, 10f),
+                new Vector3(11f, 0f, -6f),
+                new Vector3(0f, 0f, -13f)
+            };
+
+            // Deux toiles au-dessus de l'allée, qu'on parcourt sans lever les yeux, et une dans un
+            // angle où l'on ne va que si l'on cherche.
+            Vector3[] webs =
+            {
+                new Vector3(0f, 0f, 6f),
+                new Vector3(0f, 0f, -6f),
+                new Vector3(-12f, 0f, 12f)
+            };
+
+            return new CaveRoom(center, floor, webs);
+        }
+
+        /// <summary>
+        /// Une réserve : des caisses basses et deux étagères contre les côtés.
+        ///
+        /// Ses obstacles sont bas — on voit par-dessus mais on ne passe pas au travers. C'est
+        /// l'inverse des piliers, qui cachent sans barrer : ici le chemin est long alors que la
+        /// salle se lit d'un coup d'œil, et ce qui coûte n'est plus de trouver mais d'aller.
+        /// </summary>
+        private static CaveRoom BuildReserve(Transform parent, int room, Vector3 center)
+        {
+            Vector3[] crates =
+            {
+                new Vector3(-9f, 0f, 4f),
+                new Vector3(-4f, 0f, 8f),
+                new Vector3(3f, 0f, 5f),
+                new Vector3(9f, 0f, 9f),
+                new Vector3(7f, 0f, -3f),
+                new Vector3(-2f, 0f, -7f),
+                new Vector3(-10f, 0f, -10f)
+            };
+
+            for (int i = 0; i < crates.Length; i++)
+            {
+                // Une hauteur sous celle du joueur, qui mesure deux unités : on voit ce qu'il y a
+                // derrière, on ne l'atteint pas sans contourner.
+                BuildBlock(
+                    parent,
+                    $"Crate{room}_{i + 1}",
+                    center + crates[i] + Vector3.up * 0.9f,
+                    new Vector3(2.4f, 1.8f, 2.4f),
+                    "CaveCrate",
+                    Palette.CaveCrate);
+            }
+
+            // Les deux étagères montent jusqu'au plafond : ce sont elles qui portent les toiles,
+            // et elles seules donnent à cette salle des angles qu'on ne voit pas depuis l'entrée.
+            BuildBlock(
+                parent,
+                $"Shelf{room}_1",
+                center + new Vector3(-13f, CaveHeight * 0.5f, 0f),
+                new Vector3(1.6f, CaveHeight, 9f),
+                "CaveCrate",
+                Palette.CaveCrate);
+
+            BuildBlock(
+                parent,
+                $"Shelf{room}_2",
+                center + new Vector3(13f, CaveHeight * 0.5f, 2f),
+                new Vector3(1.6f, CaveHeight, 9f),
+                "CaveCrate",
+                Palette.CaveCrate);
+
+            Vector3[] floor =
+            {
+                new Vector3(-6f, 0f, 1f),
+                new Vector3(0f, 0f, 11f),
+                new Vector3(6f, 0f, 10f),
+                new Vector3(11f, 0f, -8f),
+                new Vector3(-7f, 0f, -12f)
+            };
+
+            Vector3[] webs =
+            {
+                new Vector3(-10f, 0f, 0f),
+                new Vector3(10f, 0f, 2f),
+                new Vector3(1f, 0f, -11f)
+            };
+
+            return new CaveRoom(center, floor, webs);
+        }
+
+        /// <summary>
+        /// Une citerne : un bassin de pierre au milieu, plus haut qu'un homme, qu'on ne traverse
+        /// pas.
+        ///
+        /// C'est le seul agencement qui coupe la salle en deux. On en fait le tour par la gauche ou
+        /// par la droite, et l'on ne voit l'autre moitié qu'une fois arrivé — c'est le seul endroit
+        /// de la cave où deux joueurs ont intérêt à se séparer.
+        /// </summary>
+        private static CaveRoom BuildCistern(Transform parent, int room, Vector3 center)
+        {
+            BuildBlock(
+                parent,
+                $"Cistern{room}",
+                center + Vector3.up * 1.2f,
+                new Vector3(9f, 2.4f, 9f),
+                "CaveCistern",
+                Palette.CaveCistern);
+
+            Vector3[] posts =
+            {
+                new Vector3(-11f, 0f, 11f),
+                new Vector3(11f, 0f, -11f)
+            };
+
+            for (int i = 0; i < posts.Length; i++)
+            {
+                BuildCaveBlock(
+                    parent,
+                    $"Post{room}_{i + 1}",
+                    center + posts[i] + Vector3.up * (CaveHeight * 0.5f),
+                    new Vector3(1.4f, CaveHeight, 1.4f));
+            }
+
+            // Réparties tout autour du bassin : la salle ne se vide pas sans en avoir fait le tour
+            // complet, quel que soit le côté par lequel on l'a commencée.
+            Vector3[] floor =
+            {
+                new Vector3(0f, 0f, 12f),
+                new Vector3(12f, 0f, 4f),
+                new Vector3(12f, 0f, -6f),
+                new Vector3(-1f, 0f, -12f),
+                new Vector3(-12f, 0f, -2f)
+            };
+
+            // Aucune au-dessus du bassin, et c'est la seule contrainte dure de tout cet agencement :
+            // le coup de balai part d'une sphère de deux unités et demie autour du torse, et le
+            // bassin en fait neuf de côté. Une toile suspendue en son milieu serait visible de
+            // partout et atteignable de nulle part — c'est-à-dire un niveau qu'on ne peut pas finir.
+            Vector3[] webs =
+            {
+                new Vector3(-11f, 0f, -4f),
+                new Vector3(11f, 0f, 10f),
+                new Vector3(2f, 0f, -13f)
+            };
+
+            return new CaveRoom(center, floor, webs);
         }
 
         /// <summary>Étend le sol commun sous toutes les salles creusées, d'un mur à l'autre.</summary>
@@ -537,53 +920,70 @@ namespace Donjon.Editor
         {
             GameObject root = EnsureRoot();
             RatHuntLevelController controller = EnsureComponent<RatHuntLevelController>(root);
-            EditorSerialization.SetFloat(controller, "_timeLimitSeconds", 150f);
 
-            List<Vector3> rooms = BuildCave();
+            List<CaveRoom> rooms = BuildCave();
 
-            Vector3[] burrows =
-            {
-                new Vector3(-9f, 0.35f, 6f),
-                new Vector3(7f, 0.35f, 9f),
-                new Vector3(11f, 0.35f, -3f),
-                new Vector3(-6f, 0.35f, -9f),
-                new Vector3(2f, 0.35f, 2f),
-                new Vector3(-11f, 0.35f, -2f),
-                new Vector3(9f, 0.35f, 4f)
-            };
+            // Le minuteur suit le tirage, comme celui du ménage : la cave partagée fait maintenant
+            // cinq à neuf salles, et deux minutes et demie écrites une fois pour toutes suffisaient
+            // à sept rats dans une pièce mais pas à dix-huit répartis dans neuf.
+            EditorSerialization.SetFloat(controller, "_timeLimitSeconds", 60f + 45f * rooms.Count);
 
             GameObject burrowRoot = FindOrCreate("Burrows");
             burrowRoot.transform.SetParent(root.transform, false);
 
-            Transform[] posts = new Transform[burrows.Length];
-
             // Les rats que les montages antérieurs avaient posés dans la cave s'en vont : ils ne
             // sont plus du décor mais des créatures que l'hôte lâche. Laissés là, ils cohabiteraient
             // avec ceux qu'on lâche, se simuleraient sur chaque machine et fausseraient le compte.
-            for (int i = 0; i < burrows.Length; i++)
+            for (int i = 1; i <= 12; i++)
             {
-                DestroyByName($"Rat{i + 1}");
+                DestroyByName($"Rat{i}");
             }
 
-            for (int i = 0; i < burrows.Length; i++)
+            // Les terriers d'un montage antérieur s'en vont tous : leur nombre suit le tirage des
+            // salles, et ceux d'une cave plus grande resteraient à creuser dans la pierre.
+            ClearChildren(burrowRoot.transform);
+
+            List<Transform> posts = new List<Transform>();
+
+            for (int i = 0; i < rooms.Count; i++)
             {
-                // Un terrier par salle, à tour de rôle : les rats ne fuient que dans la leur — leur
-                // secteur fait douze unités, une salle en fait trente — et une cave étendue oblige
-                // donc à les chasser pièce par pièce plutôt qu'en tournant au même endroit.
+                CaveRoom room = rooms[i];
+
+                // Deux terriers par salle : les rats ne fuient que dans la leur — leur secteur fait
+                // douze unités, une salle en fait trente — et une cave étendue oblige donc à les
+                // chasser pièce par pièce plutôt qu'en tournant au même endroit.
+                //
+                // Ils sont creusés aux points que l'agencement déclare libres, et non à des écarts
+                // écrits ici : depuis que les salles ont quatre agencements possibles, un écart fixe
+                // tombait une fois sur quatre dans un pilier ou au fond d'une citerne, et lâchait
+                // une bête enfermée dans la pierre que personne ne pouvait plus attraper.
                 //
                 // Ce ne sont plus les rats qui sont posés ici mais leurs terriers : la cave ne
                 // contient qu'un repère par bête, et c'est l'hôte qui les lâche à l'ouverture, une
                 // seule fois pour toute l'équipe.
-                posts[i] = FindOrCreateChild(burrowRoot.transform, $"Burrow{i + 1}").transform;
-                posts[i].position = rooms[i % rooms.Count] + burrows[i];
+                for (int b = 0; b < RatBurrowsPerRoom && b < room.Floor.Length; b++)
+                {
+                    // Un point sur deux, pour que les deux terriers d'une salle ne soient pas
+                    // voisins : deux rats lâchés côte à côte détalent dans la même direction et se
+                    // chassent d'un seul geste.
+                    Transform post = FindOrCreateChild(burrowRoot.transform, $"Burrow{i}_{b}").transform;
+                    post.position = room.Center + room.Floor[(b * 2) % room.Floor.Length] + Vector3.up * 0.35f;
+                    posts.Add(post);
+                }
             }
 
             // Le prefab n'est chargé qu'ici, la scène du niveau étant ouverte depuis longtemps :
             // chargé avant elle, il deviendrait une référence morte qui s'écrirait « None » sans
             // erreur, et la cave n'aurait aucun rat sans que rien ne le dise.
             EditorSerialization.SetReference(controller, "_ratPrefab", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.RatName));
-            EditorSerialization.SetArray(controller, "_burrows", posts);
+            EditorSerialization.SetReference(controller, "_ragingRatPrefab", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.RagingRatName));
+            EditorSerialization.SetReference(controller, "_toxicRatPrefab", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.ToxicRatName));
+            EditorSerialization.SetReference(controller, "_alphaRatPrefab", EnemyPrefabBuilder.Load(EnemyPrefabBuilder.AlphaRatName));
+            EditorSerialization.SetArray(controller, "_burrows", posts.ToArray());
         }
+
+        /// <summary>Terriers creusés par salle. Deux : de quoi remplir une salle sans l'encombrer.</summary>
+        private const int RatBurrowsPerRoom = 2;
 
         /// <summary>Côté du dédale aux coffres, en cases. Quinze : on s'y perd, et c'est le sujet.</summary>
         private const int VaultMazeSide = 15;

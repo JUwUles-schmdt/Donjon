@@ -35,11 +35,31 @@ namespace Donjon.Editor
     {
         public const string EnemiesFolder = PrefabBuilder.PrefabsFolder + "/Enemies";
 
-        /// <summary>Le rat de cave, ennemi pilote du chantier.</summary>
+        /// <summary>Le rat de cave, ennemi pilote du chantier. Il détale, et il ne mord que mené.</summary>
         public const string RatName = "Rat";
+
+        /// <summary>Le rat enragé : il vient de lui-même, et rien ne le fait décrocher.</summary>
+        public const string RagingRatName = "RagingRat";
+
+        /// <summary>Le rat toxique : il mord moins fort, mais ce qu'il laisse continue de descendre.</summary>
+        public const string ToxicRatName = "ToxicRat";
+
+        /// <summary>L'alpha : rare, gros, et il entraîne les rats communs qui l'entourent.</summary>
+        public const string AlphaRatName = "AlphaRat";
 
         /// <summary>La tache du ménage. Elle n'attaque personne, mais elle naît et meurt comme un ennemi.</summary>
         public const string DustPileName = "DustPile";
+
+        /// <summary>
+        /// La toile du ménage : la même saleté que la tache, mais au plafond.
+        ///
+        /// Elle porte le composant de la tache et non un jumeau. Ce qu'une toile fait est mot pour
+        /// mot ce qu'une tache fait — encaisser, maigrir, disparaître, s'annoncer — et ce qui les
+        /// distingue tient dans trois chiffres et une hauteur. Un second fichier n'aurait donné
+        /// qu'un endroit de plus où corriger le même défaut, comme le brigand du convoi qui est le
+        /// pirate d'abordage sous un autre nom.
+        /// </summary>
+        public const string CobwebName = "Cobweb";
 
         /// <summary>La garde d'échecs de l'arène : elle charge, et rien d'autre.</summary>
         public const string ArenaPieceName = "ArenaPiece";
@@ -122,6 +142,20 @@ namespace Donjon.Editor
         /// <summary>Épaisseur d'une tache, assez basse pour qu'on marche dessus sans la sentir.</summary>
         private const float DustStainThickness = 0.03f;
 
+        /// <summary>
+        /// Épaisseur d'une toile. Elle occupe la tranche qui va du plafond au-dessus de la tête :
+        /// plus épaisse, on la traverserait en marchant ; plus mince, elle sortirait de la portée
+        /// du balai, laquelle se mesure depuis un point situé à hauteur de torse.
+        /// </summary>
+        public const float CobwebThickness = 1.4f;
+
+        /// <summary>
+        /// Hauteur du centre d'une toile au-dessus du sol de sa salle. Choisie pour que le dessus
+        /// de la toile affleure le plafond de la cave — une toile suspendue dans le vide se lirait
+        /// comme un objet flottant, pas comme une saleté accrochée.
+        /// </summary>
+        public const float CobwebHeight = 3.5f;
+
         /// <summary>Demi-côté de l'arène, dont le rat d'arène fait son territoire.</summary>
         private const float ArenaHalfSize = 20f;
 
@@ -147,7 +181,11 @@ namespace Donjon.Editor
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             Save(RatName, BuildRat());
+            Save(RagingRatName, BuildRagingRat());
+            Save(ToxicRatName, BuildToxicRat());
+            Save(AlphaRatName, BuildAlphaRat());
             Save(DustPileName, BuildDustPile());
+            Save(CobwebName, BuildCobweb());
             Save(ArenaPieceName, BuildArenaPiece());
             Save(ArenaBrawlerName, BuildArenaBrawler());
             Save(ArenaRatName, BuildArenaRat());
@@ -195,11 +233,139 @@ namespace Donjon.Editor
 
             EditorSerialization.SetFloat(rat.AddComponent<EnemyHealth>(), "_maxHealth", 8f);
 
+            // La couleur d'annonce, comme le reste du bestiaire. Elle porte ici deux choses qu'on ne
+            // peut lire nulle part ailleurs : le bleu d'un rat qui détale, et l'orange battant d'un
+            // rat commun qu'un alpha vient d'entraîner — c'est-à-dire l'instant précis où la cave
+            // cesse d'être une chasse et devient un combat.
+            rat.AddComponent<EnemyTelegraph>();
+
             Donjon.Gameplay.Levels.Hunt.Rat component = rat.AddComponent<Donjon.Gameplay.Levels.Hunt.Rat>();
+            EditorSerialization.SetEnum(component, "_breed", (int)Donjon.Gameplay.Levels.Hunt.RatBreed.Commun);
             EditorSerialization.SetFloat(component, "_fleeRadius", 7f);
             EditorSerialization.SetFloat(component, "_fleeSpeed", 6.5f);
             EditorSerialization.SetFloat(component, "_wanderSpeed", 1.8f);
             EditorSerialization.SetFloat(component, "_roamRadius", 12f);
+
+            // Mené par un alpha, il mord. Faible et lent à mordre : c'est le nombre qui fait sa
+            // menace, jamais la bête — quatre communs entraînés doivent inquiéter, un seul non.
+            EditorSerialization.SetFloat(component, "_chaseSpeed", 5f);
+            EditorSerialization.SetFloat(component, "_damagePerBite", 4f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenBites", 1.6f);
+            EditorSerialization.SetFloat(component, "_biteRange", 1.6f);
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.35f);
+
+            return rat;
+        }
+
+        /// <summary>
+        /// Le rat enragé : il vient de lui-même, et rien ne le fait décrocher.
+        ///
+        /// Il est ce qui empêche de désamorcer la cave d'un seul coup. L'alpha abattu, tout ce qu'il
+        /// menait redevient un fuyard ; s'il n'y avait que cela, une équipe qui trouve l'alpha en
+        /// premier n'aurait plus rien à craindre du reste du niveau. L'enragé mord avant, pendant et
+        /// après, et il oblige à regarder ce qu'on poursuit.
+        ///
+        /// Plus rapide qu'un commun mais moins qu'un fuyard : il rattrape un joueur qui recule, il
+        /// ne rattrape pas un joueur qui court. C'est ce qui laisse le choix de le combattre.
+        /// </summary>
+        private static GameObject BuildRagingRat()
+        {
+            GameObject rat = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            rat.name = RagingRatName;
+            rat.transform.localScale = new Vector3(0.55f, 0.4f, 0.55f);
+            MaterialBuilder.Paint(rat, "RatEnrage", Palette.RatEnrage);
+
+            // Deux fois la vie d'un commun : il vient à vous, donc il se frappe sans avoir à être
+            // rattrapé, et un enragé qui tomberait aussi vite qu'un fuyard ne coûterait rien.
+            EditorSerialization.SetFloat(rat.AddComponent<EnemyHealth>(), "_maxHealth", 16f);
+            rat.AddComponent<EnemyTelegraph>();
+
+            Donjon.Gameplay.Levels.Hunt.Rat component = rat.AddComponent<Donjon.Gameplay.Levels.Hunt.Rat>();
+            EditorSerialization.SetEnum(component, "_breed", (int)Donjon.Gameplay.Levels.Hunt.RatBreed.Enrage);
+            EditorSerialization.SetFloat(component, "_chaseSpeed", 5.8f);
+            EditorSerialization.SetFloat(component, "_damagePerBite", 7f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenBites", 1.3f);
+            EditorSerialization.SetFloat(component, "_biteRange", 1.7f);
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.35f);
+
+            return rat;
+        }
+
+        /// <summary>
+        /// Le rat toxique : il mord moins fort, mais ce qu'il laisse continue de descendre.
+        ///
+        /// C'est le seul mal de la cave qu'on ne règle pas en reculant. Tout le reste du jeu
+        /// s'évite en n'étant plus là au moment du coup, et c'est la leçon que le télégraphe
+        /// enseigne ; le venin dit l'inverse — le coup est passé, il est trop tard, et il reste à
+        /// décider si l'on continue la chasse ou si l'on prend le temps de se retirer. Sans lui, ce
+        /// rat ne serait qu'un enragé qui mord moins fort.
+        ///
+        /// Il est lent, et c'est ce qui rend le venin acceptable : on peut choisir de ne pas
+        /// l'approcher. Un rat rapide qui empoisonne aurait été une taxe et non une décision.
+        /// </summary>
+        private static GameObject BuildToxicRat()
+        {
+            GameObject rat = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            rat.name = ToxicRatName;
+            rat.transform.localScale = new Vector3(0.55f, 0.4f, 0.55f);
+            MaterialBuilder.Paint(rat, "RatToxique", Palette.RatToxique);
+
+            EditorSerialization.SetFloat(rat.AddComponent<EnemyHealth>(), "_maxHealth", 14f);
+            rat.AddComponent<EnemyTelegraph>();
+
+            Donjon.Gameplay.Levels.Hunt.Rat component = rat.AddComponent<Donjon.Gameplay.Levels.Hunt.Rat>();
+            EditorSerialization.SetEnum(component, "_breed", (int)Donjon.Gameplay.Levels.Hunt.RatBreed.Toxique);
+            EditorSerialization.SetFloat(component, "_chaseSpeed", 4.4f);
+            EditorSerialization.SetFloat(component, "_damagePerBite", 4f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenBites", 1.8f);
+            EditorSerialization.SetFloat(component, "_biteRange", 1.7f);
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.45f);
+
+            // Le venin retire plus que la morsure elle-même, et lentement : c'est lui qu'on doit
+            // craindre, pas le coup de dent. Six secondes laissent le temps de choisir quoi faire —
+            // une durée courte n'aurait été qu'un supplément de dégâts déguisé.
+            EditorSerialization.SetFloat(component, "_poisonDamage", 12f);
+            EditorSerialization.SetFloat(component, "_poisonSeconds", 6f);
+
+            return rat;
+        }
+
+        /// <summary>
+        /// L'alpha : rare, gros, solide, et il entraîne les rats communs qui l'entourent.
+        ///
+        /// C'est la seule bête du niveau qui change ce que font les autres, et donc la seule qui
+        /// pose une question à l'équipe : le chercher d'abord dans une cave qui mord, ou vider la
+        /// cave d'abord en se faisant mordre. Sa vie est celle d'un petit boss — l'abattre doit être
+        /// un engagement, sans quoi la réponse serait toujours la même.
+        ///
+        /// Sa taille est ce qui le signale, avant sa couleur. Presque noir dans une cave éclairée à
+        /// la torche, il se remarque par sa masse et non par sa teinte : c'est la lecture qu'on veut
+        /// d'un chef de meute, et une couleur criarde n'en aurait fait qu'un enragé un peu plus gros.
+        /// </summary>
+        private static GameObject BuildAlphaRat()
+        {
+            GameObject rat = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            rat.name = AlphaRatName;
+            rat.transform.localScale = new Vector3(1f, 0.7f, 1f);
+            MaterialBuilder.Paint(rat, "RatAlpha", Palette.RatAlpha);
+
+            EditorSerialization.SetFloat(rat.AddComponent<EnemyHealth>(), "_maxHealth", 55f);
+            rat.AddComponent<EnemyTelegraph>();
+
+            Donjon.Gameplay.Levels.Hunt.Rat component = rat.AddComponent<Donjon.Gameplay.Levels.Hunt.Rat>();
+            EditorSerialization.SetEnum(component, "_breed", (int)Donjon.Gameplay.Levels.Hunt.RatBreed.Alpha);
+            EditorSerialization.SetFloat(component, "_bodyRadius", 0.6f);
+            EditorSerialization.SetFloat(component, "_chaseSpeed", 5.2f);
+            EditorSerialization.SetFloat(component, "_damagePerBite", 9f);
+            EditorSerialization.SetFloat(component, "_secondsBetweenBites", 1.5f);
+            EditorSerialization.SetFloat(component, "_biteRange", 2f);
+            EditorSerialization.SetFloat(component, "_telegraphSeconds", 0.5f);
+
+            // Son ascendant porte à peu près sur la moitié d'une salle de cave, laquelle en fait
+            // trente de côté. Assez pour que la salle où il se trouve soit hostile d'un bout à
+            // l'autre, pas assez pour que la cave entière le soit — sans quoi il n'y aurait plus
+            // aucun intérêt à savoir où il est.
+            EditorSerialization.SetFloat(component, "_rallyRadius", 18f);
 
             return rat;
         }
@@ -223,8 +389,49 @@ namespace Donjon.Editor
             RemoveCollider(stain);
             stain.AddComponent<BoxCollider>();
 
-            EditorSerialization.SetFloat(stain.AddComponent<DustPile>(), "_resistance", 20f);
+            // Trois coups de balai, là où elle en demandait deux. Le ménage tient maintenant sur
+            // plusieurs salles : une tache qu'on efface d'un revers ferait de la traversée le seul
+            // contenu du niveau.
+            EditorSerialization.SetFloat(stain.AddComponent<DustPile>(), "_resistance", 32f);
             return stain;
+        }
+
+        /// <summary>
+        /// La toile d'araignée : la saleté du plafond.
+        ///
+        /// Sa raison d'être est qu'on ne la voit pas. Les taches sont au sol, c'est-à-dire dans
+        /// l'axe où l'on regarde en marchant : les trouver n'a jamais rien demandé d'autre que de
+        /// traverser la salle. Une toile oblige à lever les yeux, et c'est la seule chose qui rende
+        /// une salle vide encore intéressante — on la croit finie, et il en reste deux au-dessus de
+        /// soi.
+        ///
+        /// Sa hauteur est le seul chiffre délicat de ce prefab, et il est pris entre deux bornes
+        /// étroites. Le bas de la toile doit rester au-dessus de la tête du joueur (deux unités,
+        /// la capsule mesurant deux de haut) sans quoi il la traverserait en marchant ; et il doit
+        /// rester à moins de la portée du balai depuis le point de frappe, lequel est à un peu plus
+        /// d'une unité du sol — le coup part d'une sphère autour de ce point, pas d'une visée. La
+        /// toile occupe donc la tranche du dessus, du plafond jusqu'à deux unités et huit dixièmes.
+        ///
+        /// Elle ne demande pas de viser en l'air : le coup est une sphère, il suffit de se tenir
+        /// dessous. Ce qu'elle demande est de la voir, et c'est bien assez.
+        /// </summary>
+        private static GameObject BuildCobweb()
+        {
+            GameObject web = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            web.name = CobwebName;
+            web.transform.localScale = new Vector3(2.8f, CobwebThickness, 2.8f);
+            MaterialBuilder.Paint(web, "Cobweb", Palette.Cobweb);
+
+            // Cinq coups de balai : une toile résiste plus qu'une tache, et c'est ce qui fait
+            // qu'on ne la balaie pas d'un revers en passant dessous.
+            DustPile grime = web.AddComponent<DustPile>();
+            EditorSerialization.SetFloat(grime, "_resistance", 60f);
+
+            // Elle se resserre vers son centre en restant collée au plafond : la tache ne réduit
+            // que ses deux dimensions au sol, ce qui est exactement ce qu'il faut ici aussi.
+            EditorSerialization.SetFloat(grime, "_minimumScale", 0.2f);
+
+            return web;
         }
 
         /// <summary>La garde d'échecs de l'arène : elle charge, et rien d'autre.</summary>
@@ -303,6 +510,11 @@ namespace Donjon.Editor
             EditorSerialization.SetFloat(rat.AddComponent<EnemyHealth>(), "_maxHealth", 8f);
 
             Donjon.Gameplay.Levels.Hunt.Rat component = rat.AddComponent<Donjon.Gameplay.Levels.Hunt.Rat>();
+
+            // Commun, et il le reste : un rat commun ne mord que mené par un alpha, et il n'y a pas
+            // d'alpha dans une arène. C'est ce qui garde à cette bête son rôle — celui de ce qui
+            // court sans menacer, au milieu de ce qui menace.
+            EditorSerialization.SetEnum(component, "_breed", (int)Donjon.Gameplay.Levels.Hunt.RatBreed.Commun);
             EditorSerialization.SetFloat(component, "_fleeRadius", 6f);
             EditorSerialization.SetFloat(component, "_fleeSpeed", 6f);
             EditorSerialization.SetFloat(component, "_roamRadius", ArenaHalfSize);

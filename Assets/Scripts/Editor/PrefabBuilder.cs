@@ -90,6 +90,13 @@ namespace Donjon.Editor
             root.AddComponent<SceneAvatar>();
 
             root.AddComponent<PlayerHealth>();
+
+            // Le venin vit sur celui qui le porte et non sur ce qui l'a posé : le rat toxique qui
+            // mord tombe souvent dans la seconde qui suit, et son venin doit continuer de courir
+            // après lui. Posé ici, il vaut aussi pour tout ce qui empoisonnera plus tard, sans
+            // qu'aucun de ces niveaux ait à toucher à l'avatar.
+            root.AddComponent<PlayerPoison>();
+
             PlayerMovement movement = root.AddComponent<PlayerMovement>();
             PlayerWeapon weapon = root.AddComponent<PlayerWeapon>();
             PlayerSpell spell = root.AddComponent<PlayerSpell>();

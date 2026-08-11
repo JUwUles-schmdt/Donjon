@@ -36,6 +36,12 @@ namespace Donjon.Gameplay.Combat
         [Tooltip("Battements par seconde de l'annonce.")]
         [SerializeField] private float _pulsesPerSecond = 4f;
 
+        /// <summary>
+        /// Part de bleu dans la teinte d'une créature qui décroche. Assez pour qu'on la reconnaisse
+        /// à distance, pas assez pour qu'elle cesse d'être elle-même.
+        /// </summary>
+        private const float FleeTint = 0.65f;
+
         private static readonly int s_baseColor = Shader.PropertyToID("_BaseColor");
 
         private Renderer _renderer;
@@ -174,7 +180,12 @@ namespace Donjon.Gameplay.Combat
                     // dire « c'est maintenant » ; une créature qui décroche ne demande rien, elle
                     // laisse le choix — l'achever coûte de la suivre, la laisser partir la fait
                     // revenir. Une couleur immobile est exactement ce qui se dit sans presser.
-                    return _fleeColor;
+                    //
+                    // Mêlée à la sienne plutôt que posée par-dessus : la couleur propre d'une
+                    // créature est ce qui dit *laquelle* elle est, et une cave où tout ce qui
+                    // détale devient du même bleu ne se lit plus. On doit voir à la fois qu'elle
+                    // décroche et laquelle décroche.
+                    return Color.Lerp(_restingColor, _fleeColor, FleeTint);
 
                 default:
                     return _restingColor;

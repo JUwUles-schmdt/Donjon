@@ -11,6 +11,13 @@ namespace Donjon.Gameplay.Levels.Cleaning
     /// Niveau du pool facile : nettoyer toutes les zones du château avant la fin du minuteur.
     /// Le plus simple des quatre, il sert de patron aux trois autres.
     ///
+    /// Il y a deux sortes de saleté, et une seule raison à cela : la seconde est en hauteur. Les
+    /// taches sont au sol, c'est-à-dire dans l'axe où l'on regarde en marchant — les trouver n'a
+    /// jamais rien demandé d'autre que de traverser la salle. Les toiles obligent à lever les yeux,
+    /// et ce sont elles qui font qu'une salle qu'on croit finie ne l'est pas. Elles ne sont
+    /// pourtant pas comptées à part : ce qui reste à faire est ce qui reste à faire, et deux
+    /// compteurs auraient permis de terminer le niveau plafonds sales.
+    ///
     /// Le compte des taches restantes n'est annoncé à personne, et c'est délibéré : les taches sont
     /// elles-mêmes répliquées, si bien que les deux machines comptent la même chose sans échanger un
     /// octet. Y ajouter un message aurait créé un second état à tenir d'accord avec le premier —
@@ -28,6 +35,12 @@ namespace Donjon.Gameplay.Levels.Cleaning
 
         [Tooltip("Les emplacements où les taches sont posées, une par emplacement.")]
         [SerializeField] private List<Transform> _spots = new List<Transform>();
+
+        [Tooltip("La toile à faire naître au plafond. Prefab réseau produit par la fabrique.")]
+        [SerializeField] private GameObject _webPrefab;
+
+        [Tooltip("Les emplacements de plafond où les toiles sont posées, une par emplacement.")]
+        [SerializeField] private List<Transform> _webSpots = new List<Transform>();
 
         private readonly List<DustPile> _piles = new List<DustPile>();
         private float _timeLeft;
@@ -104,22 +117,38 @@ namespace Donjon.Gameplay.Levels.Cleaning
         }
 
         /// <summary>
-        /// Pose une tache par emplacement. Sans effet chez un client : c'est l'hôte qui fait naître,
-        /// et les taches des autres arrivent par le simulateur.
+        /// Pose une saleté par emplacement, au sol comme au plafond. Sans effet chez un client :
+        /// c'est l'hôte qui fait naître, et les saletés des autres arrivent par le simulateur.
+        ///
+        /// Les deux sortes sont posées par la même méthode et comptées dans le même registre : une
+        /// toile est une tache accrochée en hauteur, elle n'a pas de compte à elle. Sans quoi le
+        /// niveau se terminerait au dernier coup de balai donné au sol, en laissant les plafonds
+        /// couverts.
         /// </summary>
         private void SpawnPiles()
         {
-            if (_pilePrefab == null)
+            Spawn(_pilePrefab, _spots, "tache");
+            Spawn(_webPrefab, _webSpots, "toile");
+        }
+
+        private void Spawn(GameObject prefab, List<Transform> spots, string what)
+        {
+            if (spots.Count == 0)
             {
-                Debug.LogWarning($"{nameof(CleaningLevelController)} : aucun prefab de tache, le château restera propre.", this);
                 return;
             }
 
-            foreach (Transform spot in _spots)
+            if (prefab == null)
+            {
+                Debug.LogWarning($"{nameof(CleaningLevelController)} : aucun prefab de {what}, {spots.Count} emplacements resteront propres.", this);
+                return;
+            }
+
+            foreach (Transform spot in spots)
             {
                 if (spot != null)
                 {
-                    NetSpawner.Spawn(_pilePrefab, spot.position, spot.rotation);
+                    NetSpawner.Spawn(prefab, spot.position, spot.rotation);
                 }
             }
         }
