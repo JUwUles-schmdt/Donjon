@@ -723,11 +723,18 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(component, "_lid", box.GetComponent<Renderer>());
             EditorSerialization.SetReference(component, "_popup", UiBuilder.BuildLootPopup(chest.transform));
 
-            // Une invite, comme la barre et le canon en ont une.
+            // Deux invites, parce qu'il y a deux gestes : lever le couvercle, puis prendre. La
+            // seconde est ce qui apprend au joueur que le premier appui ne lui a rien donné — sans
+            // elle, un coffre ouvert dont on n'a rien reçu se lirait comme un coffre vide.
             EditorSerialization.SetReference(
                 component,
                 "_promptUI",
                 UiBuilder.BuildStationPrompt("ChestPrompt", "E — Ouvrir le coffre", 120f));
+
+            EditorSerialization.SetReference(
+                component,
+                "_takePromptUI",
+                UiBuilder.BuildStationPrompt("ChestTakePrompt", "E — Prendre la trouvaille", 160f));
             EditorSerialization.SetArray(component, "_lootIcons", PowerUpIconBuilder.BuildAll());
 
             return chest;

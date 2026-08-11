@@ -174,6 +174,16 @@ namespace Donjon.Gameplay.Player
             // connaît que l'arme du joueur d'ici, et la donnerait à tout le monde.
             WeaponType equipped = _hasRemoteWeapon ? _remoteWeapon : _weapon.EquippedWeapon;
 
+            // L'avatar d'ici fait savoir ce qu'il porte dès que cela change, sans attendre d'avoir
+            // frappé. C'est ce qui manquait : l'arme ne voyageait qu'accrochée à un coup, si bien
+            // qu'un coéquipier qui n'avait pas encore frappé portait à l'écran l'arme du joueur
+            // d'ici — la seule que la session locale sache nommer. Une équipe entière partait donc
+            // avec la même arme en main, et l'armurerie ne se voyait que sur soi.
+            if (!_hasRemoteWeapon && (!_hasShownWeapon || _shownWeapon != equipped))
+            {
+                Announce(new AvatarGesture(AvatarGestureKind.ArmeEquipee, equipped, WeaponSpell.Aucun, 0f, AimPitch));
+            }
+
             if (_hasShownWeapon && _shownWeapon == equipped)
             {
                 return;
@@ -309,6 +319,13 @@ namespace Donjon.Gameplay.Player
             {
                 case AvatarGestureKind.Frappe:
                     BeginStrike(gesture.Weapon, gesture.Seconds);
+
+                    // Et chez l'hôte, le coup porte pour de bon. Une créature n'accepte les dégâts
+                    // que de la machine qui la simule : jusqu'ici, le coup d'un client ne faisait
+                    // que voyager en image, et sa cible ne perdait pas un point de vie. C'est le
+                    // seul endroit du jeu qui sache à la fois qu'un coéquipier vient de frapper et
+                    // de quel avatar il s'agit.
+                    _weapon?.StrikeFromNetwork(gesture.Weapon);
                     break;
 
                 case AvatarGestureKind.TourCommence:

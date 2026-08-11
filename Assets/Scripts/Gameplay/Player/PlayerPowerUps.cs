@@ -40,11 +40,21 @@ namespace Donjon.Gameplay.Player
         [SerializeField] private float _cleaverBonus = 6f;
 
         [Header("Actifs")]
+        /// <summary>
+        /// Trois secondes en faisaient une touche qu'on martelait plutôt qu'un recours. Un actif
+        /// dont le délai est plus court que le combat où l'on s'en sert n'est pas une décision : on
+        /// le dépense dès qu'il revient, et l'avoir gardé pour le bon moment ne rapporte rien.
+        /// </summary>
         [Tooltip("Délai avant de pouvoir redépenser l'actif tenu.")]
-        [SerializeField] private float _activeCooldownSeconds = 3f;
+        [SerializeField] private float _activeCooldownSeconds = 14f;
 
+        /// <summary>
+        /// La panacée rendait la moitié de la barre toutes les trois secondes, ce qui revenait à
+        /// rendre un joueur intuable tant qu'il tenait la touche. Un quart, et à ce rythme-là, en
+        /// fait ce qu'elle doit être : de quoi survivre à une erreur, pas de quoi en faire trois.
+        /// </summary>
         [Tooltip("Part des points de vie maximum que la panacée rend.")]
-        [SerializeField, Range(0.1f, 1f)] private float _panaceaRatio = 0.5f;
+        [SerializeField, Range(0.1f, 1f)] private float _panaceaRatio = 0.25f;
 
         [SerializeField] private float _blastRadius = 7f;
         [SerializeField] private float _blastDamage = 40f;

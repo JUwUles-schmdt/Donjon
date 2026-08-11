@@ -36,7 +36,17 @@ namespace Donjon.Gameplay.Combat
         private HealthPool _health;
         private NetworkedEnemy _enemy;
         private bool _isDefeated;
-        private bool _isScaled;
+
+        /// <summary>
+        /// Les points de vie tels que le montage les a écrits, avant tout effet d'effectif. Retenus
+        /// à part parce que la mise à l'échelle se rejoue : la recalculer depuis un maximum déjà
+        /// majoré la multiplierait une fois de plus à chaque appel.
+        /// </summary>
+        private float _baseMaxHealth;
+        private bool _hasBase;
+
+        /// <summary>Le facteur d'effectif déjà appliqué. Un vaut « aucun ».</summary>
+        private float _appliedScaling = 1f;
 
         /// <summary>Émis quand l'ennemi tombe, une seule fois.</summary>
         public event Action<EnemyHealth> Defeated;
@@ -56,29 +66,53 @@ namespace Donjon.Gameplay.Combat
             }
         }
 
-        /// <summary>Fixe les points de vie par code, pour ce qui naît en cours de niveau.</summary>
+        /// <summary>
+        /// Fixe les points de vie par code, pour ce qui naît en cours de niveau.
+        ///
+        /// La valeur donnée devient la nouvelle référence, effectif non compris : c'est un réglage
+        /// de créature, au même titre que ce que le montage écrit, et la mise à l'échelle se
+        /// rejouera par-dessus.
+        /// </summary>
         public void SetMaxHealth(float maxHealth)
         {
+            _baseMaxHealth = maxHealth;
+            _hasBase = true;
+            _appliedScaling = 1f;
             _maxHealth = maxHealth;
             _health = new HealthPool(maxHealth);
         }
 
         /// <summary>
-        /// Majore les points de vie selon l'effectif de l'équipe. Réservée aux boss, et appelée au
-        /// moment où le combat s'ouvre : l'effectif n'est sûr qu'une fois tout le monde arrivé.
+        /// Majore les points de vie selon l'effectif de l'équipe.
         ///
-        /// Sans effet au deuxième appel : un boss dont le combat reprendrait après une interruption
-        /// verrait sinon ses points de vie majorés une fois de plus à chaque reprise.
+        /// Elle ne vaut plus pour les seuls boss. Une vague taillée pour un joueur tombe devant
+        /// quatre avant d'avoir traversé la salle : le nombre des créatures était censé faire cette
+        /// difficulté à lui seul, mais il ne la fait que si chacune tient assez longtemps pour qu'on
+        /// ait à la traiter. Toute créature passe donc par ici, à son entrée en jeu.
+        ///
+        /// <b>Elle se rejoue sans se cumuler.</b> Le facteur appliqué est retenu, et un second appel
+        /// ne fait que rattraper l'écart s'il en existe un. C'est ce qui permet de l'appeler à
+        /// l'éveil — où l'effectif n'est pas encore sûr, une créature de scène étant réveillée bien
+        /// avant que l'équipe soit au complet — puis de nouveau à l'ouverture du combat, où il l'est.
+        /// La proportion de vie en cours est conservée : une créature déjà entamée ne se soigne pas
+        /// parce qu'un joueur vient d'arriver.
         /// </summary>
         public void ApplyTeamScaling()
         {
-            if (_isScaled)
+            EnsureBase();
+            float wanted = TeamScaling.HealthMultiplier;
+
+            if (Mathf.Approximately(wanted, _appliedScaling))
             {
                 return;
             }
 
-            _isScaled = true;
-            SetMaxHealth(_maxHealth * TeamScaling.HealthMultiplier);
+            float ratio = _health == null ? 1f : Health.Ratio;
+            _appliedScaling = wanted;
+            _maxHealth = _baseMaxHealth * wanted;
+
+            _health = new HealthPool(_maxHealth);
+            _health.SetToRatio(ratio);
         }
 
         public void TakeDamage(DamageInfo damage)
@@ -109,15 +143,36 @@ namespace Donjon.Gameplay.Combat
             ApplyDefeat();
         }
 
+        /// <summary>
+        /// Retient les points de vie du montage la première fois qu'on en a besoin. Fait ici et non
+        /// dans <c>Awake</c> : Unity ne l'appelle pas hors mode Lecture, et une créature examinée
+        /// par un test ou par le vérificateur de montage doit répondre juste elle aussi.
+        /// </summary>
+        private void EnsureBase()
+        {
+            if (!_hasBase)
+            {
+                _hasBase = true;
+                _baseMaxHealth = _maxHealth;
+            }
+        }
+
         private void Awake()
         {
             _enemy = GetComponent<NetworkedEnemy>();
+            EnsureBase();
         }
 
         private void OnEnable()
         {
             NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
             NetMessageRelay.Listen(NetMessageKind.EnnemiVaincu, OnDefeatReceived);
+
+            // L'effectif est pris en compte dès l'entrée en jeu, et plus seulement pour les boss.
+            // Une créature de scène est réveillée avant que l'équipe soit au complet : le compte
+            // qu'elle lit ici peut donc être faux, et c'est sans conséquence — la mise à l'échelle
+            // se rejoue, et le contrôleur du niveau la rappelle une fois tout le monde arrivé.
+            ApplyTeamScaling();
         }
 
         private void OnDisable()

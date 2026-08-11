@@ -17,6 +17,13 @@ namespace Donjon.Gameplay.Levels.Vault
     /// été pris est pris — c'est ce qui fait qu'explorer plus loin vaut mieux que revenir sur ses
     /// pas — et il ne disparaît que pour celui qui l'a ouvert, chacun faisant sa propre récolte.
     ///
+    /// <b>Ouvrir et ramasser sont deux gestes.</b> Le premier appui lève le couvercle et montre ce
+    /// qu'il y avait ; le second seulement le met dans la main. Un coffre qui donnait tout d'un coup
+    /// ne laissait rien à décider : on courait dessus sans jamais regarder ce qui en sortait, et la
+    /// trouvaille arrivait déjà acquise au moment où l'on apprenait ce que c'était. Séparés, les
+    /// deux gestes rendent le contenu lisible avant d'être pris — et l'on peut laisser là ce dont on
+    /// ne veut pas, ce qui n'a de sens que si l'on a eu le temps de le voir.
+    ///
     /// <b>Ce composant est délibérément à contre-courant de tout le reste du jeu en ligne, et il
     /// doit le rester.</b> Partout ailleurs, l'hôte décide seul et les autres machines suivent :
     /// c'est ce qui met deux joueurs dans le même monde. Ici, non — le tirage de la trouvaille est
@@ -50,13 +57,25 @@ namespace Donjon.Gameplay.Levels.Vault
         [Tooltip("Les symboles des trouvailles, dans l'ordre de PowerUpKind.")]
         [SerializeField] private Sprite[] _lootIcons = new Sprite[6];
 
+        [Header("Invites")]
+        [Tooltip("Ce qui s'affiche une fois le couvercle levé, pour proposer de prendre.")]
+        [SerializeField] private GameObject _takePromptUI;
+
         private PlayerPowerUps _playerInRange;
         private bool _isOpened;
+        private bool _isTaken;
 
-        /// <summary>Émis à l'ouverture, avec ce qui en est sorti.</summary>
+        /// <summary>Ce que ce coffre a montré et qui attend d'être pris.</summary>
+        private PowerUpKind _contents;
+
+        /// <summary>Émis quand la trouvaille est ramassée, avec ce qui a été pris.</summary>
         public event Action<Chest, PowerUpKind> Opened;
 
+        /// <summary>Vrai dès que le couvercle est levé, que la trouvaille ait été prise ou non.</summary>
         public bool IsOpened => _isOpened;
+
+        /// <summary>Vrai une fois la trouvaille dans la main de celui qui l'a ouverte.</summary>
+        public bool IsTaken => _isTaken;
 
         private void OnEnable()
         {
@@ -82,13 +101,17 @@ namespace Donjon.Gameplay.Levels.Vault
             // Seul l'avatar de cette machine ouvre les coffres qu'elle affiche. Sans ce garde, le
             // passage d'un coéquipier posait l'invite sur l'écran de tout le monde, et la touche
             // d'interaction — qui est locale — vidait un coffre au profit de celui qui passait.
-            if (player == null || _isOpened || !IsLocal(player))
+            if (player == null || _isTaken || !IsLocal(player))
             {
                 return;
             }
 
             _playerInRange = player;
-            ShowPrompt(true);
+
+            // Un coffre ouvert dont on est reparti sans rien prendre reproposera sa trouvaille au
+            // passage suivant : le laisser muet reviendrait à la perdre pour avoir hésité.
+            ShowPrompt(!_isOpened);
+            ShowTakePrompt(_isOpened);
         }
 
         /// <summary>
@@ -109,29 +132,71 @@ namespace Donjon.Gameplay.Levels.Vault
             {
                 _playerInRange = null;
                 ShowPrompt(false);
+                ShowTakePrompt(false);
             }
         }
 
         private void OnInteractPerformed(InputAction.CallbackContext context)
         {
-            if (_isOpened || _playerInRange == null)
+            if (_isTaken || _playerInRange == null)
             {
                 return;
             }
 
+            if (_isOpened)
+            {
+                Prendre();
+                return;
+            }
+
+            Ouvrir();
+        }
+
+        /// <summary>
+        /// Lève le couvercle et montre ce qu'il y avait, sans rien donner encore.
+        ///
+        /// Le tirage a lieu ici et non au ramassage : ce qu'on montre doit être ce qu'on prend, et
+        /// tirer une seconde fois au moment de tendre la main ferait du panneau un mensonge.
+        /// </summary>
+        private void Ouvrir()
+        {
             _isOpened = true;
-            ShowPrompt(false);
 
             // Le hasard du moteur, et non la suite de la partie : ce tirage n'a pas à être le même
             // chez les deux joueurs, et l'y faire puiser décalerait au contraire la suite commune
             // d'un coffre ouvert — un dédale où l'on ouvre le même nombre de coffres au même moment
             // n'existe pas. Voir l'exception écrite en tête de ce fichier.
-            PowerUpKind found = (PowerUpKind)UnityEngine.Random.Range(0, Enum.GetValues(typeof(PowerUpKind)).Length);
-            _playerInRange.Collect(found);
-            ShowLoot(found);
+            _contents = (PowerUpKind)UnityEngine.Random.Range(0, Enum.GetValues(typeof(PowerUpKind)).Length);
+
+            ShowLoot(_contents);
+
+            if (_lid != null)
+            {
+                _lid.gameObject.SetActive(false);
+            }
+
+            // L'invite change de texte : c'est elle qui apprend au joueur que le geste n'est pas
+            // fini. Sans ce second panneau, un coffre ouvert dont on n'a rien reçu se lirait comme
+            // un coffre vide, et personne n'appuierait une seconde fois.
+            ShowPrompt(false);
+            ShowTakePrompt(true);
+        }
+
+        /// <summary>
+        /// Met la trouvaille dans la main, et vide le coffre pour de bon.
+        ///
+        /// C'est ici, et seulement ici, que le coffre compte comme fait : celui qui lève un couvercle
+        /// et s'en va n'a rien pris, et la salle ne doit pas le tenir pour servi.
+        /// </summary>
+        private void Prendre()
+        {
+            _isTaken = true;
+            ShowTakePrompt(false);
+
+            _playerInRange.Collect(_contents);
             Consume();
 
-            Opened?.Invoke(this, found);
+            Opened?.Invoke(this, _contents);
         }
 
         /// <summary>
@@ -146,11 +211,6 @@ namespace Donjon.Gameplay.Levels.Vault
         /// </summary>
         private void Consume()
         {
-            if (_lid != null)
-            {
-                _lid.gameObject.SetActive(false);
-            }
-
             // La zone d'approche s'éteint plutôt que l'objet entier : le panneau de la trouvaille
             // est un enfant de ce coffre, et l'éteindre l'emporterait avant qu'on ait pu le lire.
             Collider reach = GetComponent<Collider>();
@@ -182,6 +242,14 @@ namespace Donjon.Gameplay.Levels.Vault
             if (_promptUI != null)
             {
                 _promptUI.SetActive(visible);
+            }
+        }
+
+        private void ShowTakePrompt(bool visible)
+        {
+            if (_takePromptUI != null)
+            {
+                _takePromptUI.SetActive(visible);
             }
         }
     }

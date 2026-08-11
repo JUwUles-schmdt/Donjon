@@ -1097,8 +1097,13 @@ namespace Donjon.Editor
 
             AdaptiveAlien alien = EnsureComponent<AdaptiveAlien>(go);
             EditorSerialization.SetFloat(alien, "_maxHealth", 420f);
-            EditorSerialization.SetFloat(alien, "_adaptationPerHit", 0.035f);
-            EditorSerialization.SetFloat(alien, "_maxResistance", 0.65f);
+
+            // Il ne s'endurcit pas, à la différence de l'alien dont il emprunte le composant.
+            // L'adaptation demande d'alterner les natures de coup, ce qui n'a de sens que face à un
+            // adversaire dont on lit la jauge à l'écran ; au fond d'un dédale, elle ne se lisait
+            // nulle part et ne faisait que punir qui était venu avec une seule arme, sans jamais lui
+            // dire pourquoi ses coups portaient de moins en moins. Ce qu'il oppose est sa masse.
+            EditorSerialization.SetBool(alien, "_adapts", false);
 
             AlienBossPattern pattern = EnsureComponent<AlienBossPattern>(go);
             EditorSerialization.SetFloat(pattern, "_moveSpeed", 3.8f);

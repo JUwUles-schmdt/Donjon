@@ -39,6 +39,9 @@ namespace Donjon.Gameplay.Levels.Alien
         [Header("Résistance")]
         [SerializeField] private float _maxHealth = 400f;
 
+        [Tooltip("Décocher pour une créature qui encaisse tout de la même façon, sans s'endurcir.")]
+        [SerializeField] private bool _adapts = true;
+
         [Tooltip("Résistance gagnée à chaque coup encaissé de la même nature.")]
         [SerializeField, Range(0.001f, 0.5f)] private float _adaptationPerHit = 0.03f;
 
@@ -93,6 +96,18 @@ namespace Donjon.Gameplay.Levels.Alien
             }
         }
 
+        /// <summary>
+        /// Vrai quand cette créature s'endurcit contre ce qui la frappe.
+        ///
+        /// Le minotaure du dédale ne le fait pas, et c'est ce qui le distingue de l'alien dont il
+        /// emprunte le composant. L'adaptation demande d'alterner les natures de coup, ce qui n'a de
+        /// sens que face à un adversaire qu'on affronte longtemps en équipe complète et dont on lit
+        /// la jauge à l'écran. Au fond d'un dédale, elle ne se lisait nulle part : elle punissait
+        /// simplement quiconque était venu avec une seule arme, sans jamais lui dire pourquoi ses
+        /// coups portaient de moins en moins.
+        /// </summary>
+        public bool Adapts => _adapts;
+
         /// <summary>Résistance acquise contre une nature de coup, entre 0 et le plafond configuré.</summary>
         public float GetResistance(DamageType damageType)
         {
@@ -141,12 +156,19 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             LastDamageType = damage.Type;
-            float resistance = GetResistance(damage.Type);
+
+            // Sans adaptation, tout passe en entier et rien ne monte : c'est le minotaure du
+            // dédale, qui n'est qu'une masse de points de vie et l'assume.
+            float resistance = _adapts ? GetResistance(damage.Type) : 0f;
 
             // La résistance s'applique au coup qui la fait monter, pas au suivant : le premier
             // coup d'une nature encore inconnue passe donc en entier.
             Health.TakeDamage(damage.Amount * (1f - resistance));
-            _resistances[damage.Type] = Mathf.Min(_maxResistance, resistance + _adaptationPerHit);
+
+            if (_adapts)
+            {
+                _resistances[damage.Type] = Mathf.Min(_maxResistance, resistance + _adaptationPerHit);
+            }
 
             AnnounceVitals();
 

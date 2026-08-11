@@ -23,6 +23,18 @@ namespace Donjon.Core.Net
         /// Le souffle d'une trouvaille, qui écarte tout ce qui entoure le joueur. Il n'est pas de
         /// l'arme, mais il se voit exactement comme un geste et voyage par le même chemin.
         /// </summary>
-        Souffle = 3
+        Souffle = 3,
+
+        /// <summary>
+        /// L'arme que ce joueur porte en ce moment. Ce n'est pas un geste, et c'est pourtant ici
+        /// que cela vit : le canal des gestes est le seul qui parle d'un avatar en particulier, et
+        /// le message porte déjà un type d'arme.
+        ///
+        /// Sans elle, un coéquipier ne montrait la sienne qu'après avoir frappé une fois — jusque-là
+        /// il portait celle du joueur d'ici, la seule que la session locale connaisse. Une équipe de
+        /// quatre partait donc avec quatre fois la même arme à l'écran, et l'armurerie ne se voyait
+        /// que sur soi.
+        /// </summary>
+        ArmeEquipee = 4
     }
 }

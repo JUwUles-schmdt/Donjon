@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Donjon.Core.Combat;
 using Donjon.Core.Economy;
+using Donjon.Core.Net;
 using Donjon.Core.Session;
 using Donjon.Gameplay.Combat;
 using UnityEngine;
@@ -313,6 +314,47 @@ namespace Donjon.Gameplay.Player
             ApplyDamageInRange(definition, 1f, 1f, 0f);
             Attacked?.Invoke(definition);
             return true;
+        }
+
+        /// <summary>
+        /// Porte, chez l'hôte, le coup qu'un coéquipier vient d'annoncer depuis sa machine.
+        ///
+        /// C'est ce qui manquait pour qu'un client puisse blesser quoi que ce soit. Une créature
+        /// n'accepte les dégâts que de la machine qui la simule — sans quoi deux joueurs qui
+        /// frappent la même bête la tuent chacun de leur côté — et le coup d'un client tombait donc
+        /// dans le vide : il voyait son arme balayer, son coéquipier voyait le geste, et la barre de
+        /// vie ne bougeait pas. Le commentaire d'<c>EnemyHealth</c> promettait que son coup était
+        /// « porté chez l'hôte par le même geste que le sien » ; il ne l'était pas, seule
+        /// l'animation voyageait.
+        ///
+        /// Le coup est rejoué depuis l'avatar du coéquipier tel que l'hôte le connaît : sa pose est
+        /// répliquée, son point de frappe est donc au bon endroit, et les paliers d'amélioration
+        /// sont ceux de l'équipe, les mêmes partout. Ce qui vient du fil n'est que la nature de
+        /// l'arme — le reste, l'hôte le sait déjà.
+        ///
+        /// Sans effet ailleurs que chez l'hôte, et sans effet sur son propre avatar : celui-ci a
+        /// déjà frappé par le chemin ordinaire, et repasser ici le ferait frapper deux fois.
+        /// </summary>
+        /// <param name="weaponType">L'arme annoncée, dont on retrouve ici les chiffres.</param>
+        /// <returns>Le nombre de cibles touchées, zéro si le coup n'avait pas à être rejoué.</returns>
+        public int StrikeFromNetwork(WeaponType weaponType)
+        {
+            if (!NetworkAuthority.IsHost || IsLocalAvatar())
+            {
+                return 0;
+            }
+
+            if (_health != null && _health.IsDowned)
+            {
+                return 0;
+            }
+
+            // L'arme du niveau l'emporte quand il en impose une — le balai du ménage — exactement
+            // comme pour le coup d'ici : sans cela, un coéquipier annonçant l'épée frapperait à la
+            // portée de l'épée dans un niveau où personne n'en a.
+            WeaponDefinition definition = _levelWeapon != null ? _levelWeapon : FindDefinition(weaponType);
+
+            return definition == null ? 0 : ApplyDamageInRange(definition, 1f, 1f, 0f);
         }
 
         /// <summary>
