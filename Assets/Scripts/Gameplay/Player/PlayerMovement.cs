@@ -194,6 +194,33 @@ namespace Donjon.Gameplay.Player
         }
 
         /// <summary>
+        /// Repose l'avatar ailleurs, d'un seul coup, et coupe tout ce qui l'emportait — sa chute,
+        /// la poussée qu'il subissait, l'élan du support qu'il vient de quitter.
+        ///
+        /// <b>Seule la machine qui simule cet avatar le replace.</b> C'est la même règle que le pas
+        /// de simulation, et pour la même raison : un client n'a que l'autorité d'entrée sur son
+        /// avatar, jamais celle d'écrire son état répliqué. Une téléportation tentée chez lui serait
+        /// effacée au tick suivant, après avoir fait sauter le personnage d'un écran pour rien. Chez
+        /// l'hôte, elle part répliquée et vaut pour tout le monde.
+        ///
+        /// Ce qui l'emportait est coupé, sinon un joueur repêché à la mer arriverait sur le pont
+        /// avec la vitesse de chute qu'il avait acquise, et le traverserait.
+        /// </summary>
+        public void Teleport(Vector3 position)
+        {
+            if (!NetworkAuthority.Simulates(Object))
+            {
+                return;
+            }
+
+            transform.position = position;
+            FallSpeed = 0f;
+            _knockback = Vector3.zero;
+            _platformVelocity = Vector3.zero;
+            _isRidingPlatform = false;
+        }
+
+        /// <summary>
         /// Projette le joueur, le temps que la poussée s'éteigne.
         ///
         /// Une impulsion sur le corps ne servirait à rien : le déplacement réécrit la vitesse

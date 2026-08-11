@@ -1693,6 +1693,20 @@ namespace Donjon.Editor
 
             ShipController shipController = ship.GetComponent<ShipController>();
 
+            // La mer sait sur quel pont reposer qui tombe. Elle est bâtie avant le navire — elle est
+            // le sol de la scène — et ne peut donc pas le désigner elle-même : sans ce raccordement,
+            // elle ne noierait plus personne mais ne repêcherait personne non plus, et un joueur
+            // tombé resterait à barboter en reprenant un coup à chaque contact.
+            GameObject sea = Find(SceneBuilder.GroundObjectName);
+
+            if (sea != null)
+            {
+                LethalWater water = sea.GetComponent<LethalWater>();
+                EditorSerialization.SetReference(water, "_ship", shipController);
+                EditorSerialization.SetFloat(water, "_damageRatio", 0.35f);
+                EditorSerialization.SetFloat(water, "_deckHeight", PirateDeckHeight + 1.5f);
+            }
+
             // Les prefabs sont chargés ici et non plus haut : l'ouverture de la scène décharge les
             // assets que plus rien ne retient, et un prefab pris avant elle serait une référence
             // morte qui s'écrit « None » sans la moindre erreur.
