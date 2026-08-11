@@ -188,6 +188,78 @@ namespace Donjon.Tests.EditMode
             Assert.AreEqual(0, _flow.Progression.Wallet.Balance);
         }
 
+        [Test]
+        public void UnClientDansUnNiveau_NePrononcePasLIssueLuiMeme()
+        {
+            Configurer(estHote: false);
+            EntrerDansUnNiveau("pirate");
+
+            _flow.HandleLevelOutcome(LevelOutcome.Reussite);
+
+            Assert.IsTrue(_flow.IsInLevel, "un client qui conclut de son côté finit le niveau avant l'hôte");
+            Assert.AreEqual(0, _flow.Progression.Wallet.Balance);
+        }
+
+        [Test]
+        public void UnClient_AdopteLIssueEtLeMontantAnnoncesParLHote()
+        {
+            Configurer(estHote: false);
+            EntrerDansUnNiveau("pirate");
+            int montantRecu = -1;
+            _flow.LevelCompleted += (_, montant) => montantRecu = montant;
+
+            _flow.AdoptOutcome(LevelOutcome.Reussite, 350);
+
+            Assert.IsFalse(_flow.IsInLevel);
+            Assert.AreEqual(LevelOutcome.Reussite, _flow.LastOutcome);
+            Assert.AreEqual(350, montantRecu);
+
+            // Le montant s'affiche, il ne se crédite pas : la cagnotte d'un client est le reflet de
+            // celle de l'hôte, et une pièce comptée ici serait comptée deux fois.
+            Assert.AreEqual(0, _flow.Progression.Wallet.Balance);
+        }
+
+        [Test]
+        public void UnClient_NeTireAucuneOffreEtAdopteCelleDeLHote()
+        {
+            Configurer(estHote: false);
+
+            Assert.IsNull(_flow.CurrentOffer, "un client qui tire son offre affiche un autre tableau de quêtes que l'hôte");
+
+            _flow.AdoptOffer(new[] { 0, 0, 0 });
+
+            Assert.AreEqual(3, _flow.CurrentOffer.Count);
+            Assert.IsTrue(_flow.CurrentOffer.TryGet(Difficulty.Moyen, out LevelDefinition moyen));
+            Assert.AreEqual("pirate", moyen.Id);
+        }
+
+        [Test]
+        public void UneOffreOuUnPoolEstVide_LaisseSaPropositionAbsente()
+        {
+            Configurer(estHote: false);
+
+            _flow.AdoptOffer(new[] { 0, -1, 0 });
+
+            Assert.AreEqual(2, _flow.CurrentOffer.Count);
+            Assert.IsFalse(_flow.CurrentOffer.Has(Difficulty.Moyen));
+        }
+
+        /// <summary>
+        /// Met la boucle dans l'état d'une machine qui vient de charger un niveau : la scène est
+        /// celle du niveau, et le contrôleur s'est présenté. C'est le seul chemin par lequel un
+        /// client entre dans un niveau — il ne le lance jamais lui-même.
+        /// </summary>
+        private void EntrerDansUnNiveau(string sceneName)
+        {
+            _loader.LoadScene(sceneName);
+
+            GameObject porteur = new GameObject(nameof(FauxNiveau));
+            _created.Add(porteur);
+            _flow.RegisterLevelController(porteur.AddComponent<FauxNiveau>());
+
+            Assert.IsTrue(_flow.IsInLevel);
+        }
+
         private void Configurer(bool estHote = true)
         {
             _flow.Configure(_levels, _upgrades, _loader, null, () => estHote, new System.Random(1));
@@ -223,6 +295,17 @@ namespace Donjon.Tests.EditMode
                 new UpgradeTrack(UpgradeKey.Armor, new[] { new UpgradeTier(0, 0f), new UpgradeTier(200, 25f), new UpgradeTier(1500, 100f) })
             });
             return catalog;
+        }
+
+        /// <summary>
+        /// Un niveau qui ne fait rien : il ne sert qu'à se présenter à la boucle, comme le fait
+        /// tout niveau dont la scène vient de s'ouvrir.
+        /// </summary>
+        private class FauxNiveau : LevelController
+        {
+            protected override void OnLevelStarted()
+            {
+            }
         }
 
         /// <summary>

@@ -54,6 +54,17 @@ namespace Donjon.Core.Net
         /// court et stable, sans quoi ajouter un niveau forcerait les deux machines à changer
         /// ensemble. Les aspects, eux, sont l'affaire d'un niveau et ne regardent personne d'autre.
         /// </summary>
-        EtatNiveau = 9
+        EtatNiveau = 9,
+
+        /// <summary>
+        /// Les trois propositions du hub, telles que l'hôte vient de les tirer.
+        ///
+        /// Elles voyagent au lieu d'être reproduites à partir de la graine, contrairement à tout ce
+        /// que ce jeu réplique d'ordinaire : le tirage a lieu au retour de chaque niveau, c'est-à-dire
+        /// à un moment que les deux machines n'atteignent pas ensemble, et une suite de hasard puisée
+        /// à contretemps donne deux tableaux de quêtes différents. Trois rangs tiennent dans trois
+        /// octets ; c'est moins cher que de garantir la synchronisation d'un compteur de visites.
+        /// </summary>
+        OffreDuHub = 10
     }
 }

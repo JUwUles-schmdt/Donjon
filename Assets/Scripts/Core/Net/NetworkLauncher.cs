@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Donjon.Core.Flow;
 using Donjon.Core.Session;
 using Fusion;
 using Fusion.Sockets;
@@ -348,6 +349,15 @@ namespace Donjon.Core.Net
             // La graine part dès l'arrivée, bien avant le premier niveau : un client doit l'avoir en
             // main au moment où il bâtira son dédale, et ce moment-là ne se rattrape pas.
             SendSeedTo(runner, player);
+
+            // Puis ce que la boucle tient déjà : l'offre du hub, la cagnotte, les paliers. Rien de
+            // tout cela ne se redit ensuite de soi-même — l'offre au retour d'un niveau, l'économie
+            // au premier gain — et un arrivant resterait donc devant un tableau de quêtes vide et
+            // une cagnotte à zéro jusque-là.
+            if (runner.IsServer && player != runner.LocalPlayer)
+            {
+                GameFlowController.Instance?.SendSessionStateTo(player);
+            }
 
             // Un avatar n'est posé qu'une fois la partie entrée dans une scène jouable. Avant, il
             // naîtrait sur l'écran de session, et serait emporté par le premier chargement.

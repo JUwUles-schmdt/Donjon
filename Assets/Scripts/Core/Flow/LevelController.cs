@@ -1,5 +1,6 @@
 using System;
 using Donjon.Core.Levels;
+using Donjon.Core.Net;
 using Donjon.Gameplay.Player;
 using UnityEngine;
 
@@ -86,6 +87,16 @@ namespace Donjon.Core.Flow
         private void OnAllPlayersDowned()
         {
             if (!_isRunning)
+            {
+                return;
+            }
+
+            // La mise à terre se décide encore chacun de son côté : chaque machine ne connaît que
+            // les barres de vie qu'elle simule, et un client se croit donc seul en jeu dès que son
+            // avatar tombe. Sans cette garde il conclurait à l'échec de toute l'équipe pendant que
+            // l'hôte, lui, voit encore quelqu'un debout — deux parties qui finissent différemment.
+            // C'est l'hôte qui prononce, et son issue redescend par le canal.
+            if (!NetworkAuthority.IsHost)
             {
                 return;
             }

@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using Donjon.Core.Economy;
 using Donjon.Core.Levels;
+using Donjon.Core.Net;
 using Donjon.Core.Save;
 using Donjon.Core.Session;
 using Donjon.Gameplay.Player;
+using Fusion;
 using UnityEngine;
 
 namespace Donjon.Core.Flow
@@ -46,6 +49,13 @@ namespace Donjon.Core.Flow
         private float _returnAtTime;
         private bool _isReturning;
 
+        /// <summary>
+        /// Les rangs tirés pour l'offre courante, tels qu'ils sont partis sur le réseau. Retenus
+        /// plutôt que recalculés : l'hôte doit pouvoir redire à un arrivant l'offre déjà affichée
+        /// aux autres, et une offre retirée pour l'occasion en serait une autre.
+        /// </summary>
+        private readonly List<int> _offerPicks = new List<int>();
+
         /// <summary>Émis à chaque nouvelle offre, c'est-à-dire à chaque arrivée au hub.</summary>
         public event Action<LevelOffer> OfferChanged;
 
@@ -59,6 +69,12 @@ namespace Donjon.Core.Flow
         public event Action<LevelOutcome, int> LevelCompleted;
 
         public ProgressionState Progression { get; private set; }
+
+        /// <summary>
+        /// Ce qui fait voyager la cagnotte et les paliers. Exposé parce que le shop y passe : c'est
+        /// par lui qu'un client demande un achat, et par lui qu'il apprend un refus.
+        /// </summary>
+        public ProgressionRelay ProgressionRelay { get; private set; }
 
         /// <summary>Le catalogue d'améliorations en vigueur, dont le shop tire ses lignes.</summary>
         public UpgradeCatalog UpgradeCatalog => _upgradeCatalog;
@@ -108,11 +124,20 @@ namespace Donjon.Core.Flow
                 DontDestroyOnLoad(gameObject);
             }
 
+            // La boucle écoute avant même d'être configurée : ces deux annonces peuvent arriver dès
+            // la jonction, bien avant le premier niveau, et un abonnement pris plus tard les
+            // manquerait sans que rien ne le signale.
+            NetMessageRelay.Listen(NetMessageKind.IssueNiveau, OnOutcomeAnnounced);
+            NetMessageRelay.Listen(NetMessageKind.OffreDuHub, OnOfferAnnounced);
+
             EnsureConfigured();
         }
 
         private void OnDestroy()
         {
+            NetMessageRelay.Forget(NetMessageKind.IssueNiveau, OnOutcomeAnnounced);
+            NetMessageRelay.Forget(NetMessageKind.OffreDuHub, OnOfferAnnounced);
+
             if (s_instance == this)
             {
                 s_instance = null;
@@ -123,6 +148,9 @@ namespace Donjon.Core.Flow
                 Progression.UpgradePurchased -= OnProgressionChanged;
                 Progression.RewardGranted -= OnRewardGranted;
             }
+
+            ProgressionRelay?.Dispose();
+            ProgressionRelay = null;
         }
 
         /// <summary>
@@ -159,6 +187,9 @@ namespace Donjon.Core.Flow
             Progression = new ProgressionState(_upgradeCatalog, hasHostAuthority ?? DefaultHostAuthority);
             Progression.UpgradePurchased += OnProgressionChanged;
             Progression.RewardGranted += OnRewardGranted;
+
+            ProgressionRelay?.Dispose();
+            ProgressionRelay = new ProgressionRelay(Progression, _upgradeCatalog);
 
             LoadProgression();
             _isConfigured = true;
@@ -316,12 +347,17 @@ namespace Donjon.Core.Flow
         /// <summary>
         /// Traite l'issue d'un niveau : verse la récompense sur une réussite, ne verse rien sur un
         /// échec, puis ramène l'équipe au hub dans les deux cas.
+        ///
+        /// Réservée à l'hôte. Une partie n'a qu'une issue, et deux machines qui la prononcent
+        /// chacune de leur côté n'en prononcent pas la même : l'une voit tomber le dernier ennemi
+        /// une image avant l'autre, l'une a son minuteur à zéro quand l'autre l'a encore à un
+        /// dixième. Ce qui est décidé ici part par le canal, et les autres l'adoptent tel quel.
         /// </summary>
         public void HandleLevelOutcome(LevelOutcome outcome)
         {
             EnsureConfigured();
 
-            if (!IsInLevel)
+            if (!IsInLevel || !Progression.HasHostAuthority)
             {
                 return;
             }
@@ -338,6 +374,32 @@ namespace Donjon.Core.Flow
                 }
             }
 
+            AnnounceOutcome(outcome, granted);
+            ApplyOutcome(outcome, granted);
+        }
+
+        /// <summary>
+        /// Adopte l'issue que l'hôte vient de prononcer, et le montant qu'il dit avoir versé.
+        ///
+        /// Le montant n'est pas crédité ici : il ne sert qu'à écrire « +150 pièces » sous le
+        /// bandeau. La cagnotte de cette machine est un reflet de celle de l'hôte, et c'est
+        /// l'annonce d'économie qui la met à jour — une pièce ne doit avoir qu'une seule source,
+        /// sinon elle finit comptée deux fois.
+        /// </summary>
+        public void AdoptOutcome(LevelOutcome outcome, int granted)
+        {
+            EnsureConfigured();
+
+            if (!IsInLevel)
+            {
+                return;
+            }
+
+            ApplyOutcome(outcome, granted);
+        }
+
+        private void ApplyOutcome(LevelOutcome outcome, int granted)
+        {
             ClearLevelState();
 
             LastOutcome = outcome;
@@ -356,6 +418,35 @@ namespace Donjon.Core.Flow
 
             _isReturning = true;
             _returnAtTime = Time.time + _returnDelaySeconds;
+        }
+
+        private void AnnounceOutcome(LevelOutcome outcome, int granted)
+        {
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)outcome);
+            writer.WriteInt(granted);
+            NetMessageRelay.Announce(NetMessageKind.IssueNiveau, 0u, writer);
+        }
+
+        private void OnOutcomeAnnounced(NetMessage message)
+        {
+            // L'hôte vient d'appliquer l'issue en la prononçant : la rejouer verserait son bandeau
+            // deux fois et relancerait le décompte de retour.
+            if (Progression != null && Progression.HasHostAuthority)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+            byte outcome = reader.ReadByte();
+            int granted = reader.ReadInt();
+
+            if (!reader.IsIntact || !Enum.IsDefined(typeof(LevelOutcome), (int)outcome))
+            {
+                return;
+            }
+
+            AdoptOutcome((LevelOutcome)outcome, granted);
         }
 
         /// <summary>
@@ -417,16 +508,111 @@ namespace Donjon.Core.Flow
             LoadHub();
         }
 
-        /// <summary>Retire trois propositions, une par pool. Appelé à chaque arrivée au hub.</summary>
+        /// <summary>
+        /// Retire trois propositions, une par pool. Appelé à chaque arrivée au hub.
+        ///
+        /// Un client ne tire rien : il attend celles de l'hôte, quitte à montrer un instant de plus
+        /// celles d'avant. Le tableau de quêtes est ce qu'on regarde ensemble pour décider où aller,
+        /// et deux tableaux différents font une conversation impossible — chacun nommant un niveau
+        /// que l'autre ne voit pas. Il ne peut pas non plus s'en tirer un identique tout seul :
+        /// l'offre se retire au retour d'un niveau, instant qu'aucune machine n'atteint en même
+        /// temps que sa voisine.
+        /// </summary>
         public void RollNewOffer()
+        {
+            if (_offerGenerator == null || Progression == null || !Progression.HasHostAuthority)
+            {
+                return;
+            }
+
+            CurrentOffer = _offerGenerator.Generate(_offerPicks);
+            AnnounceOffer(PlayerRef.None);
+            OfferChanged?.Invoke(CurrentOffer);
+        }
+
+        /// <summary>Adopte les propositions que l'hôte vient de tirer, désignées par leur rang.</summary>
+        public void AdoptOffer(IReadOnlyList<int> picks)
         {
             if (_offerGenerator == null)
             {
                 return;
             }
 
-            CurrentOffer = _offerGenerator.Generate();
+            CurrentOffer = _offerGenerator.Compose(picks);
             OfferChanged?.Invoke(CurrentOffer);
+        }
+
+        /// <summary>
+        /// Remet à un arrivant l'état que la boucle tient déjà : l'offre affichée aux autres, la
+        /// cagnotte et les paliers de l'équipe. Sans cela, celui qui rejoint une partie posée au hub
+        /// y voit un tableau de quêtes vide et l'argent de sa dernière partie solo — jusqu'au retour
+        /// du niveau suivant, c'est-à-dire jusqu'après en avoir manqué un.
+        ///
+        /// Appelée par le lanceur, seul objet du jeu à voir arriver quelqu'un.
+        /// </summary>
+        public void SendSessionStateTo(PlayerRef player)
+        {
+            if (Progression == null || !Progression.HasHostAuthority)
+            {
+                return;
+            }
+
+            AnnounceOffer(player);
+            ProgressionRelay?.AnnounceStateTo(player);
+        }
+
+        /// <summary>
+        /// Dit l'offre courante — à toute la table, ou au seul arrivant quand un joueur est nommé.
+        /// </summary>
+        private void AnnounceOffer(PlayerRef player)
+        {
+            if (_offerPicks.Count == 0)
+            {
+                return;
+            }
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)_offerPicks.Count);
+
+            foreach (int pick in _offerPicks)
+            {
+                // Un pool vide voyage comme le rang qu'aucun catalogue n'a : c'est la place dans la
+                // liste qui dit de quel pool il s'agit, et un pool sauté décalerait les suivants.
+                writer.WriteByte(pick < 0 || pick > byte.MaxValue - 1 ? byte.MaxValue : (byte)pick);
+            }
+
+            if (player == PlayerRef.None)
+            {
+                NetMessageRelay.Announce(NetMessageKind.OffreDuHub, 0u, writer);
+                return;
+            }
+
+            NetMessageRelay.SendTo(player, NetMessageKind.OffreDuHub, 0u, writer);
+        }
+
+        private void OnOfferAnnounced(NetMessage message)
+        {
+            if (Progression != null && Progression.HasHostAuthority)
+            {
+                return;
+            }
+
+            NetReader reader = message.OpenPayload();
+            int count = reader.ReadByte();
+            _offerPicks.Clear();
+
+            for (int i = 0; i < count; i++)
+            {
+                byte pick = reader.ReadByte();
+                _offerPicks.Add(pick == byte.MaxValue ? LevelOfferGenerator.NoPick : pick);
+            }
+
+            if (!reader.IsIntact)
+            {
+                return;
+            }
+
+            AdoptOffer(_offerPicks);
         }
 
         /// <summary>
@@ -475,6 +661,17 @@ namespace Donjon.Core.Flow
 
         private void SaveProgression()
         {
+            // La sauvegarde est celle de l'hôte, et de lui seul : la progression d'un client est le
+            // reflet de la sienne, et l'écrire sur le disque remplacerait la partie solo de celui
+            // qui vient jouer chez un ami par l'avancement de son ami. Ce garde ne fait aujourd'hui
+            // que redire ce que ProgressionState refuse déjà — les deux événements qui mènent ici
+            // ne partent que chez l'hôte — mais c'est le genre de règle qui doit être écrite là où
+            // elle s'applique.
+            if (Progression == null || !Progression.HasHostAuthority)
+            {
+                return;
+            }
+
             // Écriture après un versement ou un achat, jamais à chaque image.
             _saveRepository?.TrySave(SaveData.From(Progression, _upgradeCatalog));
         }

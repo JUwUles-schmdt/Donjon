@@ -110,6 +110,37 @@ namespace Donjon.Core.Net
         }
 
         /// <summary>
+        /// Retrouve, parmi les joueurs de la partie, celui qui porte cet identifiant.
+        ///
+        /// Un message porte l'identifiant de son auteur, et répondre à l'auteur demande le joueur
+        /// lui-même. Le chercher plutôt que de reconstruire la valeur : l'encodage d'un
+        /// <see cref="PlayerRef"/> n'est pas celui de son identifiant, et une conversion écrite de
+        /// mémoire répondrait au voisin.
+        ///
+        /// Rend <see cref="PlayerRef.None"/> pour un identifiant que personne ne porte — un joueur
+        /// parti entre sa demande et la réponse, typiquement.
+        /// </summary>
+        public static PlayerRef PlayerWithId(int playerId)
+        {
+            NetworkRunner runner = Runner;
+
+            if (runner == null)
+            {
+                return PlayerRef.None;
+            }
+
+            foreach (PlayerRef player in runner.ActivePlayers)
+            {
+                if (player.PlayerId == playerId)
+                {
+                    return player;
+                }
+            }
+
+            return PlayerRef.None;
+        }
+
+        /// <summary>
         /// L'identifiant du joueur qui pilote cet objet, ou <see cref="PlayerRef.None"/> pour un
         /// objet que personne ne tient.
         /// </summary>

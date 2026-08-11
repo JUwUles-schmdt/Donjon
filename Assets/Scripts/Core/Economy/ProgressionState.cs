@@ -43,37 +43,40 @@ namespace Donjon.Core.Economy
         /// Achète le palier suivant d'une piste. Opération atomique : elle vérifie l'autorité,
         /// la piste, puis le solde, et n'applique le débit et le palier que si tout passe.
         /// Un refus laisse la cagnotte et tous les paliers exactement dans leur état antérieur.
+        ///
+        /// Le refus sort en code et non en phrase parce qu'il voyage : c'est l'hôte qui arbitre les
+        /// achats de toute l'équipe, et sa réponse doit revenir au demandeur.
         /// </summary>
-        public bool TryPurchaseNextTier(UpgradeKey key, out string error)
+        public bool TryPurchaseNextTier(UpgradeKey key, out PurchaseRefusal refusal)
         {
             if (!HasHostAuthority)
             {
-                error = "Seul l'hôte de la session peut acheter une amélioration.";
+                refusal = PurchaseRefusal.AutoriteHote;
                 Debug.LogWarning($"ProgressionState : achat de {key} refusé, autorité hôte absente.");
                 return false;
             }
 
             if (_catalog == null || !_catalog.TryGetTrack(key, out _))
             {
-                error = "Cette amélioration n'existe pas.";
+                refusal = PurchaseRefusal.PisteInconnue;
                 return false;
             }
 
             if (!Upgrades.TryGetNextTierPrice(key, out int price))
             {
-                error = "Palier maximal déjà atteint.";
+                refusal = PurchaseRefusal.PalierMaximal;
                 return false;
             }
 
             if (!Wallet.CanAfford(price))
             {
-                error = $"Il manque {price - Wallet.Balance} pour ce palier.";
+                refusal = PurchaseRefusal.SoldeInsuffisant;
                 return false;
             }
 
             if (!Wallet.TryDebit(price))
             {
-                error = "Le débit a échoué.";
+                refusal = PurchaseRefusal.OperationEchouee;
                 return false;
             }
 
@@ -82,13 +85,71 @@ namespace Donjon.Core.Economy
                 // Ne devrait pas arriver : le prix vient d'être obtenu pour ce même palier.
                 // On rembourse plutôt que de laisser l'équipe payer pour rien.
                 Wallet.TryCredit(price);
-                error = "L'amélioration n'a pas pu être appliquée.";
+                refusal = PurchaseRefusal.OperationEchouee;
                 return false;
             }
 
-            error = null;
+            refusal = PurchaseRefusal.Aucun;
             UpgradePurchased?.Invoke(key);
             return true;
+        }
+
+        /// <summary>
+        /// Met un refus en phrase, avec ce que cette machine sait de la piste : le prix manquant est
+        /// calculé ici et non transporté, parce qu'il se relit dans le catalogue et la cagnotte que
+        /// l'on a déjà sous la main.
+        /// </summary>
+        public string Describe(UpgradeKey key, PurchaseRefusal refusal)
+        {
+            switch (refusal)
+            {
+                case PurchaseRefusal.Aucun:
+                    return null;
+
+                case PurchaseRefusal.AutoriteHote:
+                    return "Seul l'hôte de la session peut acheter une amélioration.";
+
+                case PurchaseRefusal.PisteInconnue:
+                    return "Cette amélioration n'existe pas.";
+
+                case PurchaseRefusal.PalierMaximal:
+                    return "Palier maximal déjà atteint.";
+
+                case PurchaseRefusal.SoldeInsuffisant:
+                    return Upgrades.TryGetNextTierPrice(key, out int price)
+                        ? $"Il manque {price - Wallet.Balance} pour ce palier."
+                        : "La cagnotte ne couvre pas ce palier.";
+
+                default:
+                    return "L'amélioration n'a pas pu être appliquée.";
+            }
+        }
+
+        /// <summary>
+        /// Adopte la cagnotte que l'hôte tient. Sans effet chez l'hôte lui-même, et donc hors ligne :
+        /// il n'a personne de qui tenir son solde, et un chemin qui pourrait l'écrire sans passer par
+        /// <see cref="TryGrantReward"/> ou <see cref="TryPurchaseNextTier"/> ferait de cette classe
+        /// autre chose que le point de passage unique qu'elle est.
+        /// </summary>
+        public void AdoptHostBalance(int balance)
+        {
+            if (HasHostAuthority)
+            {
+                return;
+            }
+
+            Wallet.Restore(balance);
+        }
+
+        /// <summary>Adopte un palier tel que l'hôte le tient. Sans effet chez l'hôte, comme ci-dessus.</summary>
+        public void AdoptHostTier(UpgradeKey key, int tier)
+        {
+            if (HasHostAuthority)
+            {
+                return;
+            }
+
+            Upgrades.RestoreTier(key, tier);
         }
 
         /// <summary>Verse la récompense d'un niveau réussi. Réservée à l'hôte, comme tout gain.</summary>

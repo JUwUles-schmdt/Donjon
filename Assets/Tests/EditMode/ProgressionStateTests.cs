@@ -45,9 +45,9 @@ namespace Donjon.Tests.EditMode
             ProgressionState progression = new ProgressionState(_catalog);
             progression.TryGrantReward(350);
 
-            Assert.IsTrue(progression.TryPurchaseNextTier(UpgradeKey.ForWeapon(WeaponType.Epee), out string erreur));
+            Assert.IsTrue(progression.TryPurchaseNextTier(UpgradeKey.ForWeapon(WeaponType.Epee), out PurchaseRefusal refus));
 
-            Assert.IsNull(erreur);
+            Assert.AreEqual(PurchaseRefusal.Aucun, refus);
             Assert.AreEqual(200, progression.Wallet.Balance);
             Assert.AreEqual(2, progression.Upgrades.GetTier(UpgradeKey.ForWeapon(WeaponType.Epee)));
         }
@@ -58,9 +58,10 @@ namespace Donjon.Tests.EditMode
             ProgressionState progression = new ProgressionState(_catalog);
             progression.TryGrantReward(100);
 
-            Assert.IsFalse(progression.TryPurchaseNextTier(UpgradeKey.Armor, out string erreur));
+            Assert.IsFalse(progression.TryPurchaseNextTier(UpgradeKey.Armor, out PurchaseRefusal refus));
 
-            StringAssert.Contains("manque", erreur);
+            Assert.AreEqual(PurchaseRefusal.SoldeInsuffisant, refus);
+            StringAssert.Contains("manque 100", progression.Describe(UpgradeKey.Armor, refus));
             Assert.AreEqual(100, progression.Wallet.Balance);
             Assert.AreEqual(UpgradeTrack.FirstTier, progression.Upgrades.GetTier(UpgradeKey.Armor));
         }
@@ -73,9 +74,9 @@ namespace Donjon.Tests.EditMode
             progression.TryPurchaseNextTier(UpgradeKey.Armor, out _);
             progression.TryPurchaseNextTier(UpgradeKey.Armor, out _);
 
-            Assert.IsFalse(progression.TryPurchaseNextTier(UpgradeKey.Armor, out string erreur));
+            Assert.IsFalse(progression.TryPurchaseNextTier(UpgradeKey.Armor, out PurchaseRefusal refus));
 
-            StringAssert.Contains("maximal", erreur);
+            Assert.AreEqual(PurchaseRefusal.PalierMaximal, refus);
         }
 
         [Test]
@@ -84,9 +85,9 @@ namespace Donjon.Tests.EditMode
             ProgressionState progression = new ProgressionState(_catalog, () => false);
 
             LogAssert.Expect(LogType.Warning, new Regex(".*autorité hôte absente.*"));
-            Assert.IsFalse(progression.TryPurchaseNextTier(UpgradeKey.Armor, out string erreur));
+            Assert.IsFalse(progression.TryPurchaseNextTier(UpgradeKey.Armor, out PurchaseRefusal refus));
 
-            StringAssert.Contains("hôte", erreur);
+            Assert.AreEqual(PurchaseRefusal.AutoriteHote, refus);
             Assert.AreEqual(UpgradeTrack.FirstTier, progression.Upgrades.GetTier(UpgradeKey.Armor));
         }
 
@@ -160,9 +161,34 @@ namespace Donjon.Tests.EditMode
             ProgressionState progression = new ProgressionState(_catalog);
             progression.TryGrantReward(1000);
 
-            Assert.IsFalse(progression.TryPurchaseNextTier(UpgradeKey.ForWeapon(WeaponType.Rapiere), out string erreur));
+            Assert.IsFalse(progression.TryPurchaseNextTier(UpgradeKey.ForWeapon(WeaponType.Rapiere), out PurchaseRefusal refus));
 
-            StringAssert.Contains("n'existe pas", erreur);
+            Assert.AreEqual(PurchaseRefusal.PisteInconnue, refus);
+        }
+
+        [Test]
+        public void UnClient_AdopteLaCagnotteEtLesPaliersDeLHote()
+        {
+            ProgressionState client = new ProgressionState(_catalog, () => false);
+
+            client.AdoptHostBalance(750);
+            client.AdoptHostTier(UpgradeKey.ForWeapon(WeaponType.Epee), 3);
+
+            Assert.AreEqual(750, client.Wallet.Balance);
+            Assert.AreEqual(3, client.Upgrades.GetTier(UpgradeKey.ForWeapon(WeaponType.Epee)));
+        }
+
+        [Test]
+        public void LHote_NAdopteRienDePersonne()
+        {
+            ProgressionState hote = new ProgressionState(_catalog);
+            hote.TryGrantReward(200);
+
+            hote.AdoptHostBalance(9999);
+            hote.AdoptHostTier(UpgradeKey.Armor, 3);
+
+            Assert.AreEqual(200, hote.Wallet.Balance);
+            Assert.AreEqual(UpgradeTrack.FirstTier, hote.Upgrades.GetTier(UpgradeKey.Armor));
         }
     }
 }
