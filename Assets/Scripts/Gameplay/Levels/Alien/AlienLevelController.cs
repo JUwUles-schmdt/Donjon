@@ -225,7 +225,25 @@ namespace Donjon.Gameplay.Levels.Alien
             }
 
             _announcedPhase = (Phase)phase;
-            EnterPhase(_announcedPhase);
+
+            // Rien n'est joué tant que le niveau n'a pas démarré ici, et c'est tout ce qui sépare un
+            // dédale commun d'un dédale par machine.
+            //
+            // La graine du creusement est tirée au démarrage du niveau. Un client qui recevait le
+            // passage à la chasse avant d'avoir démarré creusait donc son dédale avec une graine
+            // encore nulle — c'est-à-dire un tout autre plan que celui de l'hôte — puis y posait
+            // l'alien à un point de départ qui n'existait que chez lui. On l'y trouvait immobile et
+            // intouchable, ce qui est pourtant sa conduite normale pendant cette phase : la panne ne
+            // se voyait qu'à ce que le plan ne menait nulle part, et il n'y avait aucun moyen de
+            // deviner que le dédale lui-même était le mauvais.
+            //
+            // L'annonce est donc seulement retenue ; <see cref="OnLevelStarted"/> la rejoue une fois
+            // la graine tirée, ce qu'il fait déjà. C'est la même règle que la traversée pirate, qui
+            // garde de la même façon le gardien annoncé avant son démarrage.
+            if (IsRunning)
+            {
+                EnterPhase(_announcedPhase);
+            }
         }
 
         /// <summary>

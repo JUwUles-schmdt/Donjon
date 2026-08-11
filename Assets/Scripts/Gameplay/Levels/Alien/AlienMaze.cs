@@ -39,6 +39,15 @@ namespace Donjon.Gameplay.Levels.Alien
         [Tooltip("Distance à laquelle la sortie est considérée atteinte.")]
         [SerializeField] private float _exitReach = 3f;
 
+        [Tooltip("Hauteur de la lueur de sortie. Au-dessus des murs, sans quoi elle ne se voit pas.")]
+        [SerializeField] private float _exitBeaconHeight = 7f;
+
+        [Tooltip("Portée de la lueur. Large : elle doit se deviner de plusieurs couloirs.")]
+        [SerializeField] private float _exitBeaconRange = 46f;
+
+        [Tooltip("Couleur de la lueur de sortie.")]
+        [SerializeField] private Color _exitBeaconColor = new Color(0.55f, 0.95f, 0.7f);
+
         private readonly List<GameObject> _built = new List<GameObject>();
 
         /// <summary>Murs entre deux cases voisines en colonne : _wallEast[c, r] sépare (c,r) de (c+1,r).</summary>
@@ -81,7 +90,40 @@ namespace Donjon.Gameplay.Levels.Alien
             Carve(new SessionRandom(seed));
             BuildFloor();
             BuildWalls();
+            BuildExitBeacon();
             _isBuilt = true;
+        }
+
+        /// <summary>
+        /// Une lueur au-dessus de la case de sortie, visible par-dessus les murs.
+        ///
+        /// Sans elle, la chasse n'a pas de but visible. L'alien s'y terre sans rien tenter — c'est
+        /// sa conduite pendant cette phase, et elle est voulue — si bien que le dédale ne dit rien
+        /// de ce qu'on y cherche : deux cent vingt-cinq cases de couloirs identiques, aucune raison
+        /// d'aller à droite plutôt qu'à gauche, et une équipe qui tourne en rond finit par croire
+        /// que le niveau s'est arrêté. C'est le même remède que le trésor du dédale aux coffres, et
+        /// pour la même raison — une lueur au bout d'un couloir est la seule chose qui distingue la
+        /// bonne direction sans rien afficher ni expliquer.
+        ///
+        /// Elle est portée assez haut pour dépasser les cloisons : au ras du sol, elle n'éclairerait
+        /// que la case où elle se trouve, c'est-à-dire celle qu'on a déjà trouvée.
+        /// </summary>
+        private void BuildExitBeacon()
+        {
+            GameObject beacon = new GameObject("MazeExitBeacon");
+            beacon.transform.SetParent(transform, false);
+            beacon.transform.position = ExitPosition + Vector3.up * _exitBeaconHeight;
+
+            Light light = beacon.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = _exitBeaconColor;
+            light.range = _exitBeaconRange;
+            light.intensity = 4f;
+            light.shadows = LightShadows.None;
+
+            // Recensée avec le reste du dédale : elle disparaît quand il s'efface, sans quoi la
+            // salle du combat final resterait éclairée par une sortie qui n'existe plus.
+            _built.Add(beacon);
         }
 
         /// <summary>Efface le dédale. La chasse finie, il n'a plus rien à faire dans la scène.</summary>
