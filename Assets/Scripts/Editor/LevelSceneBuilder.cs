@@ -1814,6 +1814,8 @@ namespace Donjon.Editor
             ShipDeck deckComponent = EnsureComponent<ShipDeck>(deck);
             EditorSerialization.SetReference(deckComponent, "_ship", controller);
 
+            BuildShipRig(ship.transform);
+
             GameObject helm = EnsurePrimitive("Helm", PrimitiveType.Cylinder, Vector3.zero);
             helm.transform.SetParent(ship.transform, false);
             helm.transform.localPosition = new Vector3(0f, 0.9f, 0.35f);
@@ -1840,6 +1842,123 @@ namespace Donjon.Editor
             BuildSternCannon(ship);
 
             return ship;
+        }
+
+        /// <summary>
+        /// Ce qui fait du cube de la coque un navire : une proue effilée, un bastingage, un
+        /// gaillard d'arrière, deux mâts et leurs voiles.
+        ///
+        /// La coque reste le cube qu'elle a toujours été, et ce n'est pas une paresse. C'est lui qui
+        /// porte le pont — la couche de sol sur laquelle on marche et sur laquelle on saute —, le
+        /// volume qui recense qui est à bord, la teinte qui dit ce qu'il reste de structure, et
+        /// l'identité réseau dont la pose est répliquée. Le remplacer par un assemblage de formes
+        /// aurait demandé de démêler ces quatre rôles d'un coup, dans un niveau qui tient déjà sur
+        /// un équilibre étroit entre la marche, le saut et l'emport du pont. Ce qui s'ajoute ici est
+        /// donc du décor, sans collisionneur — sauf le bastingage, qui en a un et qui est
+        /// précisément ce qui manquait le plus.
+        ///
+        /// <b>Le bastingage est la seule pièce qui change quelque chose au jeu.</b> Le pont était
+        /// une planche nue : on en tombait en reculant d'un pas pendant un abordage, ce qui était la
+        /// sanction la plus dure du niveau et la moins méritée. Il ne ferme pas complètement — les
+        /// deux ouvertures de flanc sont là où les chaloupes viennent se ranger à couple — si bien
+        /// qu'on peut toujours passer par-dessus bord, mais en le voulant.
+        ///
+        /// Tout est monté sous un nœud dont l'échelle annule celle de la coque : celle-ci mesure
+        /// neuf sur deux sur vingt, et un mât posé directement dessus serait un mât aplati.
+        /// </summary>
+        private static void BuildShipRig(Transform hull)
+        {
+            Vector3 scale = hull.localScale;
+
+            GameObject rig = FindOrCreateChild(hull, "ShipRig");
+            rig.transform.localPosition = Vector3.zero;
+            rig.transform.localRotation = Quaternion.identity;
+            rig.transform.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
+
+            // La proue : un coin tourné de quarante-cinq degrés, qui fend l'eau au lieu de la
+            // pousser. C'est ce qui distingue de loin l'avant de l'arrière, et donc ce qui dit où
+            // l'on va quand on reprend la barre.
+            GameObject bow = EnsurePrimitiveChild(rig.transform, "Bow", PrimitiveType.Cube);
+            bow.transform.localPosition = new Vector3(0f, 0f, 11f);
+            bow.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            bow.transform.localScale = new Vector3(6.4f, 2f, 6.4f);
+            RemoveCollider(bow);
+            MaterialBuilder.Paint(bow, "ShipHull", Palette.ShipHull);
+
+            // Le gaillard d'arrière, sous la barre : le pilote s'y tient plus haut que le pont, ce
+            // qui est la seule façon de voir la mer par-dessus l'équipe qui se bat devant lui.
+            GameObject castle = EnsurePrimitiveChild(rig.transform, "SternCastle", PrimitiveType.Cube);
+            castle.transform.localPosition = new Vector3(0f, 1.5f, -7.5f);
+            castle.transform.localScale = new Vector3(8f, 1.2f, 5f);
+            RemoveCollider(castle);
+            MaterialBuilder.Paint(castle, "ShipHull", Palette.ShipHull);
+
+            BuildShipRails(rig.transform);
+
+            float[] masts = { 4.5f, -3f };
+            float[] heights = { 15f, 12f };
+
+            for (int i = 0; i < masts.Length; i++)
+            {
+                GameObject mast = EnsurePrimitiveChild(rig.transform, $"Mast{i + 1}", PrimitiveType.Cylinder);
+                mast.transform.localPosition = new Vector3(0f, 1f + heights[i] * 0.5f, masts[i]);
+                mast.transform.localScale = new Vector3(0.45f, heights[i] * 0.5f, 0.45f);
+                RemoveCollider(mast);
+                MaterialBuilder.Paint(mast, "ShipMast", Palette.ShipMast);
+
+                GameObject yard = EnsurePrimitiveChild(rig.transform, $"Yard{i + 1}", PrimitiveType.Cylinder);
+                yard.transform.localPosition = new Vector3(0f, 1f + heights[i] * 0.82f, masts[i]);
+                yard.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                yard.transform.localScale = new Vector3(0.28f, 4.2f, 0.28f);
+                RemoveCollider(yard);
+                MaterialBuilder.Paint(yard, "ShipMast", Palette.ShipMast);
+
+                GameObject sail = EnsurePrimitiveChild(rig.transform, $"Sail{i + 1}", PrimitiveType.Cube);
+                sail.transform.localPosition = new Vector3(0f, 1f + heights[i] * 0.58f, masts[i] - 0.15f);
+                sail.transform.localScale = new Vector3(8f, heights[i] * 0.46f, 0.16f);
+                RemoveCollider(sail);
+                MaterialBuilder.Paint(sail, "ShipSail", Palette.ShipSail);
+            }
+        }
+
+        /// <summary>
+        /// Le bastingage : quatre tronçons de rambarde, avec deux ouvertures de flanc.
+        ///
+        /// C'est la seule pièce du navire qui porte un collisionneur, et la seule qui change quelque
+        /// chose au jeu. Il est posé assez haut pour arrêter un joueur qui recule et assez bas pour
+        /// qu'on puisse le franchir en sautant : tomber à l'eau doit rester possible — c'est ce qui
+        /// donne son prix au pont — mais cesser d'être un accident.
+        ///
+        /// Les ouvertures sont au milieu de chaque flanc, là où les chaloupes viennent se ranger à
+        /// couple : c'est par là qu'on aborde et qu'on est abordé, et une rambarde continue aurait
+        /// enfermé l'équipe sur son propre pont.
+        /// </summary>
+        private static void BuildShipRails(Transform rig)
+        {
+            const float RailHeight = 1.6f;
+            const float RailY = 1.8f;
+
+            // Les deux flancs, en deux tronçons chacun : l'ouverture est laissée au milieu.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    GameObject rail = EnsurePrimitiveChild(
+                        rig,
+                        side < 0 ? $"RailLeft{(end < 0 ? "Aft" : "Fore")}" : $"RailRight{(end < 0 ? "Aft" : "Fore")}",
+                        PrimitiveType.Cube);
+
+                    rail.transform.localPosition = new Vector3(side * 4.3f, RailY, end * 6.5f);
+                    rail.transform.localScale = new Vector3(0.4f, RailHeight, 7f);
+                    MaterialBuilder.Paint(rail, "ShipRail", Palette.ShipRail);
+                }
+            }
+
+            // La poupe est fermée : rien ne vient jamais s'y ranger, et c'est le dos du pilote.
+            GameObject stern = EnsurePrimitiveChild(rig, "RailStern", PrimitiveType.Cube);
+            stern.transform.localPosition = new Vector3(0f, RailY, -9.8f);
+            stern.transform.localScale = new Vector3(9f, RailHeight, 0.4f);
+            MaterialBuilder.Paint(stern, "ShipRail", Palette.ShipRail);
         }
 
         /// <summary>

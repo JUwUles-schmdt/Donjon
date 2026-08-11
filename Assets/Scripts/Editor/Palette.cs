@@ -81,6 +81,19 @@ namespace Donjon.Editor
         // --- Haute mer ---
         public static readonly Color Sea = new Color(0.12f, 0.3f, 0.5f);
         public static readonly Color ShipHull = new Color(0.42f, 0.27f, 0.15f);
+
+        /// <summary>Les mâts et les vergues, d'un bois plus clair que la coque goudronnée.</summary>
+        public static readonly Color ShipMast = new Color(0.56f, 0.42f, 0.26f);
+
+        /// <summary>La toile des voiles : écrue, la seule surface claire du navire.</summary>
+        public static readonly Color ShipSail = new Color(0.88f, 0.85f, 0.76f);
+
+        /// <summary>
+        /// Le bastingage. Plus clair que la coque à dessein : c'est la seule pièce du navire qui
+        /// arrête un joueur, et l'on doit voir où elle s'arrête — les deux ouvertures de flanc se
+        /// lisent alors comme des ouvertures, et non comme un défaut de montage.
+        /// </summary>
+        public static readonly Color ShipRail = new Color(0.6f, 0.45f, 0.28f);
         public static readonly Color ShipHelm = new Color(0.72f, 0.55f, 0.28f);
         public static readonly Color Skiff = new Color(0.25f, 0.15f, 0.12f);
         public static readonly Color FinishZone = new Color(0.95f, 0.85f, 0.3f);
