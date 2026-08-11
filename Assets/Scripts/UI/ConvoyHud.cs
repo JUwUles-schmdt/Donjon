@@ -26,6 +26,9 @@ namespace Donjon.UI
         [SerializeField] private RectTransform _marker;
         [SerializeField] private Image _travelled;
 
+        [Tooltip("Le pourcentage parcouru, écrit au bout de la piste. Facultatif.")]
+        [SerializeField] private TMP_Text _percentLabel;
+
         [Header("Vagues")]
         [SerializeField] private TMP_Text _waveLabel;
 
@@ -52,6 +55,15 @@ namespace Donjon.UI
             {
                 float width = _track.rect.width;
                 _marker.anchoredPosition = new Vector2(Mathf.Lerp(0f, width, progress), _marker.anchoredPosition.y);
+            }
+
+            // Le chiffre à côté de la jauge, et non à sa place. Une barre dit « ça avance » d'un
+            // coup d'œil et ne dit jamais de combien : à mi-course, deux équipes qui n'ont pas la
+            // même idée de la longueur de la route lisent la même image. Le pourcentage tranche, et
+            // c'est lui qu'on regarde quand on décide de tenir un dernier assaut ou de pousser.
+            if (_percentLabel != null)
+            {
+                _percentLabel.text = $"{Mathf.FloorToInt(progress * 100f)} %";
             }
 
             if (_waveLabel != null)

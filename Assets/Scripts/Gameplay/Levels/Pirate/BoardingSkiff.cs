@@ -60,6 +60,9 @@ namespace Donjon.Gameplay.Levels.Pirate
         private const float BoardingSeconds = 0.4f;
 
         private EnemyHealth _health;
+
+        /// <summary>Le prisonnier qu'elle transporte, s'il y en a un. Libéré quand elle coule.</summary>
+        private CagedPrisoner _prisoner;
         private EnemyTelegraph _telegraph;
         private NetworkedEnemy _enemy;
         private Action _action = Action.Veille;
@@ -107,16 +110,48 @@ namespace Donjon.Gameplay.Levels.Pirate
             _health = GetComponent<EnemyHealth>();
             _telegraph = GetComponent<EnemyTelegraph>();
             _enemy = GetComponent<NetworkedEnemy>();
+            _prisoner = GetComponentInChildren<CagedPrisoner>(true);
         }
 
         private void OnEnable()
         {
             NetMessageRelay.Listen(NetMessageKind.EtatEnnemi, OnStateReceived);
+
+            if (_health != null)
+            {
+                _health.Defeated += OnSunk;
+            }
         }
 
         private void OnDisable()
         {
             NetMessageRelay.Forget(NetMessageKind.EtatEnnemi, OnStateReceived);
+
+            if (_health != null)
+            {
+                _health.Defeated -= OnSunk;
+            }
+        }
+
+        /// <summary>
+        /// Coulée, elle rend sa liberté à qui elle retenait.
+        ///
+        /// La chute passe par le même chemin partout — celui qui la décide comme ceux qui
+        /// l'apprennent traversent <c>EnemyHealth.ApplyDefeat</c> — si bien que la cage s'ouvre sur
+        /// les deux écrans sans qu'aucun message n'ait à porter cette ouverture.
+        ///
+        /// La chaloupe s'éteint en tombant : le prisonnier est donc détaché d'elle avant, sinon il
+        /// disparaîtrait avec ce qui le retenait, ce qui serait une drôle de délivrance.
+        /// </summary>
+        private void OnSunk(EnemyHealth health)
+        {
+            if (_prisoner == null)
+            {
+                return;
+            }
+
+            _prisoner.transform.SetParent(null, true);
+            _prisoner.Free();
         }
 
         /// <summary>

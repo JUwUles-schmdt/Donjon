@@ -35,8 +35,18 @@ namespace Donjon.Gameplay.Levels.Pirate
         [SerializeField] private float _speed = 16f;
 
         [Header("Équipage")]
-        [SerializeField] private float _secondsBetweenWaves = 4f;
-        [SerializeField] private int _perWave = 3;
+        /// <summary>
+        /// Ils arrivaient par trois toutes les quatre secondes. Trois spectres qui paraissent
+        /// ensemble ne se combattent pas, ils se subissent : on en tue un, les deux autres sont déjà
+        /// au contact, et il n'y a rien à décider — seulement à balayer. Un seul, très souvent, pose
+        /// la question inverse : celui-là, on le prend maintenant ou on recule d'un pas ? Le débit
+        /// est le même, la lecture est entièrement différente.
+        /// </summary>
+        [Tooltip("Temps entre deux spectres. Court : c'est un filet continu, pas des bordées.")]
+        [SerializeField] private float _secondsBetweenWaves = 1.1f;
+
+        [Tooltip("Nombre de spectres déversés à la fois. Un : ils arrivent à la file.")]
+        [SerializeField] private int _perWave = 1;
 
         [Tooltip("Nombre de spectres présents au-delà duquel il cesse d'en envoyer.")]
         [SerializeField] private int _maxAlive = 8;
@@ -61,6 +71,36 @@ namespace Donjon.Gameplay.Levels.Pirate
         private float _simulatedTime;
 
         public override string DisplayName => "LE VAISSEAU FANTÔME";
+
+        /// <summary>
+        /// Combien de spectres tiennent le pont en ce moment.
+        ///
+        /// Recompté à la demande plutôt que tenu à jour : un spectre abattu est repris par le
+        /// simulateur, et une entrée morte est plus sûre qu'un compteur qu'il faudrait décrémenter
+        /// au bon moment sur chacune des machines.
+        ///
+        /// <b>Ce compte n'est juste que là où le vaisseau est simulé.</b> Ailleurs, la liste est
+        /// vide — c'est l'hôte qui déverse, et lui seul retient ce qu'il a fait naître. L'ATH ne
+        /// s'en sert donc pas : elle compte les créatures présentes dans la scène, que les deux
+        /// machines voient à l'identique. Voir <c>PirateBossHud</c>.
+        /// </summary>
+        public int SpectresAlive
+        {
+            get
+            {
+                int alive = 0;
+
+                foreach (GameObject spectre in _spawned)
+                {
+                    if (spectre != null && spectre.activeInHierarchy)
+                    {
+                        alive++;
+                    }
+                }
+
+                return alive;
+            }
+        }
 
         /// <summary>
         /// Ce qu'il fait, dit dans les termes communs à tous les ennemis. Là où il n'est pas simulé,

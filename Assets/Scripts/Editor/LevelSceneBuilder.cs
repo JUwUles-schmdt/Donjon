@@ -1731,9 +1731,22 @@ namespace Donjon.Editor
             ShipHull hull = EnsureComponent<ShipHull>(ship);
             EditorSerialization.SetReference(hull, "_level", controller);
 
-            BuildSkiffs(controller, ship.transform, ballPrefab);
+            // Les canonnières des montages antérieurs s'en vont, elles et leurs pièces. La traversée
+            // se jouait entièrement à distance : vingt-six chaloupes qui tiraient de loin, un canon
+            // de poupe qui répondait, et une équipe qui n'avait aucune raison de descendre du poste
+            // où elle était. Ce qui reste — les abordages — est le seul moment où le niveau
+            // demandait autre chose, et c'est lui qu'il fallait garder.
+            for (int i = 1; i <= 30; i++)
+            {
+                DestroyByName($"CannonSkiff{i}");
+            }
+
             BuildBoardingSkiffs(controller, shipController, boarderPrefab);
             BuildBosses(controller, spectrePrefab, finish.transform.position);
+
+            // Le bandeau du gardien, monté après lui : il ne montre rien pendant la route et ne
+            // paraît qu'au réveil de celui que le tirage a désigné.
+            UiBuilder.BuildPirateBossHud(controller);
         }
 
         /// <summary>
@@ -1941,115 +1954,6 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(compass, "_distanceLabel", UiBuilder.BuildCompassLabel(mount.transform));
         }
 
-        /// <summary>
-        /// Les chaloupes canonnières, échelonnées le long de la route plutôt que massées au départ.
-        ///
-        /// Elles arrivent d'abord seules, puis par deux et des deux bords à la fois : une équipe
-        /// qui n'a qu'un canon doit alors choisir laquelle traiter, et accepter d'encaisser l'autre.
-        /// C'est ce qui fait monter la traversée sans avoir à durcir une seule chaloupe.
-        /// </summary>
-        /// <summary>Nombre de canonnières semées le long de la route.</summary>
-        private const int PirateSkiffCount = 26;
-
-        private static void BuildSkiffs(PirateLevelController controller, Transform target, GameObject ballPrefab)
-        {
-            // Les postes sont calculés sur la longueur de la route et non écrits un par un : celle-ci
-            // a quadruplé, et une liste de coordonnées les aurait toutes laissées entassées dans le
-            // premier quart, avec quatre cents unités de mer vide derrière.
-            //
-            // Une par côté en alternance, l'écart au cap variant d'un poste à l'autre : deux files
-            // parallèles se longeraient sans jamais obliger à choisir un bord.
-            Vector3[] posts = new Vector3[PirateSkiffCount];
-
-            for (int i = 0; i < posts.Length; i++)
-            {
-                float along = Mathf.Lerp(0.12f, 0.97f, i / (float)(posts.Length - 1));
-                float side = i % 2 == 0 ? -1f : 1f;
-                float offset = 18f + i % 5 * 3f;
-
-                posts[i] = new Vector3(side * offset, 1f, PirateRouteLength * along);
-            }
-
-            for (int i = 0; i < posts.Length; i++)
-            {
-                GameObject go = EnsurePrimitive($"CannonSkiff{i + 1}", PrimitiveType.Cube, posts[i]);
-                go.transform.localScale = new Vector3(2f, 1f, 3.5f);
-                MaterialBuilder.Paint(go, "Skiff", Palette.Skiff);
-
-                CannonSkiff skiff = EnsureComponent<CannonSkiff>(go);
-                EditorSerialization.SetReference(skiff, "_level", controller);
-                EditorSerialization.SetReference(skiff, "_target", target);
-                EditorSerialization.SetFloat(skiff, "_damagePerShot", 8f);
-                EditorSerialization.SetFloat(skiff, "_secondsBetweenShots", 3f);
-                EditorSerialization.SetFloat(skiff, "_range", 30f);
-
-                // Elle vise huit dixièmes de seconde avant de tirer, en se tournant vers le bateau.
-                // C'est peu, mais c'est ce qui distingue un tir qu'on a vu venir d'une taxe.
-                EditorSerialization.SetFloat(skiff, "_aimSeconds", 0.8f);
-                EditorSerialization.SetFloat(skiff, "_turnSpeed", 120f);
-
-                BuildSkiffCannon(skiff, ballPrefab);
-
-                // Onze degrés d'écart et trois quarts de correction : à vingt-cinq mètres, le coup
-                // tombe à cinq mètres près de son point visé. Un navire lancé et manœuvrant en
-                // esquive une bonne part, un navire à l'arrêt les prend tous.
-                EditorSerialization.SetFloat(skiff, "_spreadDegrees", 11f);
-                EditorSerialization.SetFloat(skiff, "_leadAccuracy", 0.75f);
-                EditorSerialization.SetFloat(skiff, "_ballSpeed", 32f);
-
-                EnsureComponent<EnemyTelegraph>(go);
-
-                // Elle se coule désormais : sans points de vie, le canon de poupe tirerait dans
-                // quelque chose d'indestructible, et n'aurait servi à rien.
-                EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(go), "_maxHealth", 70f);
-
-                // Semée dans sa scène, elle y reste d'un bout à l'autre du niveau : elle n'a donc
-                // pas à naître de l'hôte, seulement à recevoir de lui son identité et sa pose.
-                MakeNetworkedEnemy(go);
-            }
-        }
-
-        /// <summary>
-        /// La pièce d'une chaloupe canonnière : un affût, une volée qui pointe, une bouche.
-        ///
-        /// Bâtie sous un nœud dont l'échelle annule celle de la coque, comme celle du navire des
-        /// joueurs : la chaloupe est un cube étiré, et tout ce qu'on lui accroche sortirait à ses
-        /// proportions. La volée est un nœud vide et non le cylindre lui-même — le pointage lui
-        /// écrit sa rotation entière, ce qui remettrait un cylindre debout.
-        /// </summary>
-        private static void BuildSkiffCannon(CannonSkiff skiff, GameObject ballPrefab)
-        {
-            Transform hull = skiff.transform;
-            Vector3 scale = hull.localScale;
-
-            GameObject mount = FindOrCreateChild(hull, "CannonMount");
-            mount.transform.localPosition = new Vector3(0f, 0.5f, 0.1f);
-            mount.transform.localRotation = Quaternion.identity;
-            mount.transform.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
-
-            GameObject barrel = FindOrCreateChild(mount.transform, "Barrel");
-            barrel.transform.localPosition = new Vector3(0f, 0.35f, 0f);
-
-            GameObject tube = EnsurePrimitive($"{skiff.name}Tube", PrimitiveType.Cylinder, Vector3.zero);
-            tube.transform.SetParent(barrel.transform, false);
-            tube.transform.localPosition = new Vector3(0f, 0f, 0.5f);
-            tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            tube.transform.localScale = new Vector3(0.3f, 0.5f, 0.3f);
-            RemoveCollider(tube);
-            MaterialBuilder.Paint(tube, "Cannon", Palette.Cannon);
-
-            GameObject muzzle = FindOrCreateChild(barrel.transform, "Muzzle");
-            muzzle.transform.localPosition = new Vector3(0f, 0f, 1.15f);
-
-            // La volée réplique sa pose, comme celle du navire : c'est elle qui annonce d'où le
-            // coup partira, et un pointage qu'un seul écran verrait ne préviendrait qu'un joueur.
-            ReplicateChildPose(barrel);
-
-            EditorSerialization.SetReference(skiff, "_barrel", barrel.transform);
-            EditorSerialization.SetReference(skiff, "_muzzle", muzzle.transform);
-            EditorSerialization.SetReference(skiff, "_ballTemplate", ballPrefab);
-        }
-
         /// <summary>Rend un enfant du nom demandé, créé vide s'il manque.</summary>
         private static GameObject FindOrCreateChild(Transform parent, string name)
         {
@@ -2063,6 +1967,118 @@ namespace Donjon.Editor
             GameObject child = new GameObject(name);
             child.transform.SetParent(parent, false);
             return child;
+        }
+
+        /// <summary>
+        /// Ce qui fait d'un cube une chaloupe : une proue en coin, un plat-bord, un mât à voile
+        /// noire, et la cage où ces gens-là gardent leurs prises.
+        ///
+        /// Tout est monté sous un nœud dont l'échelle annule celle de la coque, comme le canon du
+        /// navire des joueurs : le cube mesure deux et demi sur un sur quatre, et tout ce qu'on lui
+        /// accroche sortirait à ces proportions-là.
+        ///
+        /// La cage n'est pas un ornement, c'est ce qui donne une raison d'aborder plutôt que de
+        /// contourner. Elle est posée à la poupe, là où on la voit du navire quand la chaloupe vient
+        /// se ranger à couple — sinon on ne saurait pas qu'il y a quelqu'un dedans avant de l'avoir
+        /// coulée, et le choix ne se poserait jamais.
+        /// </summary>
+        private static void BuildSkiffRig(Transform hull, PirateLevelController level)
+        {
+            Vector3 scale = hull.localScale;
+
+            GameObject rig = FindOrCreateChild(hull, "SkiffRig");
+            rig.transform.localPosition = Vector3.zero;
+            rig.transform.localRotation = Quaternion.identity;
+            rig.transform.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
+
+            GameObject bow = EnsurePrimitiveChild(rig.transform, "Bow", PrimitiveType.Cube);
+            bow.transform.localPosition = new Vector3(0f, 0f, 2.2f);
+            bow.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            bow.transform.localScale = new Vector3(1.5f, 1.1f, 1.5f);
+            RemoveCollider(bow);
+            MaterialBuilder.Paint(bow, "BoardingSkiff", Palette.BoardingSkiff);
+
+            // Le plat-bord : deux bordés le long des flancs, qui donnent au cube une épaisseur de
+            // coque plutôt qu'une arête franche.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                GameObject rail = EnsurePrimitiveChild(rig.transform, side < 0 ? "RailLeft" : "RailRight", PrimitiveType.Cube);
+                rail.transform.localPosition = new Vector3(side * 1.15f, 0.7f, 0f);
+                rail.transform.localScale = new Vector3(0.22f, 0.5f, 4f);
+                RemoveCollider(rail);
+                MaterialBuilder.Paint(rail, "BoardingSkiff", Palette.BoardingSkiff);
+            }
+
+            GameObject mast = EnsurePrimitiveChild(rig.transform, "Mast", PrimitiveType.Cylinder);
+            mast.transform.localPosition = new Vector3(0f, 2.6f, 0.4f);
+            mast.transform.localScale = new Vector3(0.2f, 2.4f, 0.2f);
+            RemoveCollider(mast);
+            MaterialBuilder.Paint(mast, "GhostMast", Palette.GhostMast);
+
+            GameObject sail = EnsurePrimitiveChild(rig.transform, "Sail", PrimitiveType.Cube);
+            sail.transform.localPosition = new Vector3(0f, 3.2f, 0.15f);
+            sail.transform.localScale = new Vector3(2.6f, 2.6f, 0.1f);
+            RemoveCollider(sail);
+            MaterialBuilder.Paint(sail, "PirateSail", Palette.PirateSail);
+
+            BuildSkiffCage(rig.transform, level);
+        }
+
+        /// <summary>
+        /// La cage de la poupe et son prisonnier : quatre barreaux, une silhouette dedans, et le
+        /// panneau par lequel il parle une fois libre.
+        ///
+        /// Le prisonnier est un enfant de la cage et non de la coque : la chaloupe coulée le
+        /// détache d'elle-même, et il resterait sinon accroché à un bateau qui vient de s'éteindre.
+        /// </summary>
+        private static void BuildSkiffCage(Transform rig, PirateLevelController level)
+        {
+            GameObject cage = FindOrCreateChild(rig, "Cage");
+            cage.transform.localPosition = new Vector3(0f, 1.1f, -1.3f);
+            cage.transform.localRotation = Quaternion.identity;
+            cage.transform.localScale = Vector3.one;
+
+            GameObject bars = FindOrCreateChild(cage.transform, "Bars");
+            bars.transform.localPosition = Vector3.zero;
+            bars.SetActive(true);
+
+            // Quatre montants aux coins, et un chapeau : de quoi lire une cage de loin sans qu'elle
+            // cache celui qu'elle enferme, qui est tout ce qu'on doit voir.
+            for (int i = 0; i < 4; i++)
+            {
+                float x = (i % 2 == 0 ? -1f : 1f) * 0.55f;
+                float z = (i < 2 ? -1f : 1f) * 0.55f;
+
+                GameObject bar = EnsurePrimitiveChild(bars.transform, $"Bar{i + 1}", PrimitiveType.Cylinder);
+                bar.transform.localPosition = new Vector3(x, 0f, z);
+                bar.transform.localScale = new Vector3(0.1f, 0.85f, 0.1f);
+                RemoveCollider(bar);
+                MaterialBuilder.Paint(bar, "CageBar", Palette.CageBar);
+            }
+
+            GameObject roof = EnsurePrimitiveChild(bars.transform, "Roof", PrimitiveType.Cube);
+            roof.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+            roof.transform.localScale = new Vector3(1.3f, 0.12f, 1.3f);
+            RemoveCollider(roof);
+            MaterialBuilder.Paint(roof, "CageBar", Palette.CageBar);
+
+            GameObject captive = EnsurePrimitiveChild(cage.transform, "Captive", PrimitiveType.Capsule);
+            captive.transform.localPosition = new Vector3(0f, -0.05f, 0f);
+            captive.transform.localScale = new Vector3(0.45f, 0.55f, 0.45f);
+            RemoveCollider(captive);
+            MaterialBuilder.Paint(captive, "Captive", Palette.Captive);
+
+            CagedPrisoner prisoner = EnsureComponent<CagedPrisoner>(cage);
+            EditorSerialization.SetReference(prisoner, "_level", level);
+            EditorSerialization.SetReference(prisoner, "_bars", bars);
+            EditorSerialization.SetFloat(prisoner, "_speakRadius", 14f);
+            EditorSerialization.SetReference(prisoner, "_label", UiBuilder.BuildPrisonerLabel(cage.transform));
+
+            // Un volume, parce que le composant en exige un : c'est ce qui rend le prisonnier
+            // repérable et lui donnera, plus tard, de quoi être approché autrement qu'en coulant.
+            SphereCollider reach = EnsureComponent<SphereCollider>(cage);
+            reach.isTrigger = true;
+            reach.radius = 1.2f;
         }
 
         /// <summary>
@@ -2091,6 +2107,8 @@ namespace Donjon.Editor
 
                 EnsureComponent<EnemyTelegraph>(go);
                 EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(go), "_maxHealth", 90f);
+
+                BuildSkiffRig(go.transform, controller);
 
                 BoardingSkiff skiff = EnsureComponent<BoardingSkiff>(go);
                 EditorSerialization.SetReference(skiff, "_level", controller);
@@ -2237,12 +2255,19 @@ namespace Donjon.Editor
             EnsureComponent<EnemyTelegraph>(go);
             EditorSerialization.SetFloat(EnsureComponent<EnemyHealth>(go), "_maxHealth", 320f);
 
+            BuildGhostShipRig(go.transform);
+
             GhostShipBoss boss = EnsureComponent<GhostShipBoss>(go);
             EditorSerialization.SetReference(boss, "_boarderTemplate", boarderTemplate);
             EditorSerialization.SetFloat(boss, "_standoff", 9f);
             EditorSerialization.SetFloat(boss, "_speed", 16f);
-            EditorSerialization.SetFloat(boss, "_secondsBetweenWaves", 4f);
-            EditorSerialization.SetInt(boss, "_perWave", 3);
+
+            // Un spectre à la fois, très souvent, plutôt que trois toutes les quatre secondes. Trois
+            // qui paraissent ensemble ne se combattent pas, ils se subissent : on en tue un, les
+            // deux autres sont déjà au contact. Un seul pose la question inverse — celui-là, on le
+            // prend maintenant ou on recule d'un pas ? Le débit est le même, la lecture change tout.
+            EditorSerialization.SetFloat(boss, "_secondsBetweenWaves", 1.1f);
+            EditorSerialization.SetInt(boss, "_perWave", 1);
             EditorSerialization.SetInt(boss, "_maxAlive", 8);
             EditorSerialization.SetFloat(boss, "_boarderHealth", 1f);
             EditorSerialization.SetFloat(boss, "_deckHeight", 2.2f);
@@ -2254,6 +2279,89 @@ namespace Donjon.Editor
 
             go.SetActive(false);
             return boss;
+        }
+
+        /// <summary>
+        /// Ce qui fait d'un cube blafard un vaisseau fantôme : une proue, un château arrière, trois
+        /// mâts et leurs voiles en lambeaux.
+        ///
+        /// Tout est monté sous un nœud dont l'échelle annule celle de la coque, comme le canon du
+        /// navire des joueurs. Le cube mesure six sur deux et demi sur seize, et tout ce qu'on lui
+        /// accroche sort à ces proportions-là : une voile posée directement dessus serait un
+        /// mouchoir étiré sur seize unités de long.
+        ///
+        /// Les voiles sont volontairement percées — trois lés séparés plutôt qu'une surface pleine.
+        /// C'est ce qui distingue un vaisseau fantôme d'un vaisseau : on doit voir le ciel au
+        /// travers, et le voir de loin, puisque c'est à sa silhouette qu'on le reconnaît avant de
+        /// savoir lequel des trois gardiens on a tiré.
+        /// </summary>
+        private static void BuildGhostShipRig(Transform hull)
+        {
+            Vector3 scale = hull.localScale;
+
+            GameObject rig = FindOrCreateChild(hull, "GhostRig");
+            rig.transform.localPosition = Vector3.zero;
+            rig.transform.localRotation = Quaternion.identity;
+            rig.transform.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
+
+            // La proue : un coin effilé à l'avant, tourné de quarante-cinq degrés pour fendre l'eau.
+            GameObject bow = EnsurePrimitiveChild(rig.transform, "Bow", PrimitiveType.Cube);
+            bow.transform.localPosition = new Vector3(0f, 0f, 9f);
+            bow.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            bow.transform.localScale = new Vector3(3.6f, 2.4f, 3.6f);
+            RemoveCollider(bow);
+            MaterialBuilder.Paint(bow, "GhostShip", Palette.GhostShip);
+
+            // Le château arrière, plus haut que le pont : c'est lui qui donne au vaisseau sa
+            // silhouette de vieux navire de haut bord.
+            GameObject castle = EnsurePrimitiveChild(rig.transform, "SternCastle", PrimitiveType.Cube);
+            castle.transform.localPosition = new Vector3(0f, 2.2f, -5.5f);
+            castle.transform.localScale = new Vector3(5.4f, 3f, 4.5f);
+            RemoveCollider(castle);
+            MaterialBuilder.Paint(castle, "GhostShip", Palette.GhostShip);
+
+            float[] masts = { 5f, -0.5f, -5.5f };
+            float[] heights = { 11f, 13f, 9f };
+
+            for (int i = 0; i < masts.Length; i++)
+            {
+                GameObject mast = EnsurePrimitiveChild(rig.transform, $"Mast{i + 1}", PrimitiveType.Cylinder);
+                mast.transform.localPosition = new Vector3(0f, heights[i] * 0.5f, masts[i]);
+                mast.transform.localScale = new Vector3(0.35f, heights[i] * 0.5f, 0.35f);
+                RemoveCollider(mast);
+                MaterialBuilder.Paint(mast, "GhostMast", Palette.GhostMast);
+
+                BuildGhostSail(rig.transform, $"Sail{i + 1}", masts[i], heights[i]);
+            }
+        }
+
+        /// <summary>
+        /// Une voile en lambeaux : trois lés verticaux séparés par du vide, pendus à leur vergue.
+        ///
+        /// Trois lés et non une toile : c'est le vide entre eux qui fait le linceul. Une voile
+        /// pleine, quelle que soit sa couleur, se lit comme une voile — et le vaisseau ne serait
+        /// alors qu'un navire pâle.
+        /// </summary>
+        private static void BuildGhostSail(Transform rig, string name, float along, float mastHeight)
+        {
+            GameObject yard = EnsurePrimitiveChild(rig, $"{name}Yard", PrimitiveType.Cylinder);
+            yard.transform.localPosition = new Vector3(0f, mastHeight * 0.78f, along);
+            yard.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            yard.transform.localScale = new Vector3(0.22f, 3.4f, 0.22f);
+            RemoveCollider(yard);
+            MaterialBuilder.Paint(yard, "GhostMast", Palette.GhostMast);
+
+            float[] strips = { -2.1f, 0f, 2.1f };
+            float[] lengths = { 3.4f, 4.6f, 2.8f };
+
+            for (int i = 0; i < strips.Length; i++)
+            {
+                GameObject strip = EnsurePrimitiveChild(rig, $"{name}Strip{i + 1}", PrimitiveType.Cube);
+                strip.transform.localPosition = new Vector3(strips[i], mastHeight * 0.78f - lengths[i] * 0.5f, along);
+                strip.transform.localScale = new Vector3(1.5f, lengths[i], 0.12f);
+                RemoveCollider(strip);
+                MaterialBuilder.Paint(strip, "GhostSail", Palette.GhostSail);
+            }
         }
 
         /// <summary>Côté d'une salle d'échecs, murs compris.</summary>

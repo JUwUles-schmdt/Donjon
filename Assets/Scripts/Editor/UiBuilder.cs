@@ -6,6 +6,7 @@ using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
 using Donjon.Gameplay.Levels.Colosseum;
 using Donjon.Gameplay.Levels.Convoy;
+using Donjon.Gameplay.Levels.Pirate;
 using Donjon.Gameplay.Player;
 using Donjon.UI;
 using TMPro;
@@ -729,6 +730,13 @@ namespace Donjon.Editor
             markerRect.anchoredPosition = Vector2.zero;
             markerRect.sizeDelta = new Vector2(18f, 26f);
 
+            // Le pourcentage, juste sous le bout de la piste et aligné à droite : c'est là que le
+            // regard finit sa course en lisant la barre, et c'est le chiffre qu'on cherche quand la
+            // jauge seule ne suffit plus à décider si l'on tient un dernier assaut ou si l'on pousse.
+            TMP_Text percent = CreateAnchoredLabel(root.transform, "Percent", "0 %", 22, new Vector2(-40f, -20f), new Vector2(240f, 28f));
+            percent.alignment = TextAlignmentOptions.Right;
+            percent.color = new Color(1f, 0.95f, 0.8f, 1f);
+
             TMP_Text wave = CreateAnchoredLabel(root.transform, "Wave", string.Empty, 20, new Vector2(0f, -22f), new Vector2(1000f, 26f));
 
             TMP_Text hold = CreateAnchoredLabel(root.transform, "Held", "CONVOI BLOQUÉ", 22, new Vector2(0f, -48f), new Vector2(1000f, 28f));
@@ -740,6 +748,7 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(hud, "_track", trackRect);
             EditorSerialization.SetReference(hud, "_marker", markerRect);
             EditorSerialization.SetReference(hud, "_travelled", travelledImage);
+            EditorSerialization.SetReference(hud, "_percentLabel", percent);
             EditorSerialization.SetReference(hud, "_waveLabel", wave);
             EditorSerialization.SetReference(hud, "_holdLabel", hold);
         }
@@ -777,6 +786,39 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(hud, "_level", level);
             EditorSerialization.SetReference(hud, "_waveLabel", wave);
             EditorSerialization.SetReference(hud, "_detailLabel", detail);
+        }
+
+        /// <summary>
+        /// Monte le bandeau du gardien de l'arrivée : son nom, et ce qui tient encore le pont.
+        ///
+        /// Il ne paraît qu'une fois le gardien réveillé. Pendant la route, il n'y a rien à en dire —
+        /// et une ligne vide en haut de l'écran pendant toute la traversée apprendrait seulement à
+        /// ne plus regarder à cet endroit-là, au moment précis où il faudra le faire.
+        /// </summary>
+        public static void BuildPirateBossHud(PirateLevelController level)
+        {
+            GameObject canvas = EnsureCanvas("PirateHudCanvas");
+
+            GameObject root = CreateChild(canvas.transform, "PirateBoss");
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -24f);
+            rect.sizeDelta = new Vector2(760f, 80f);
+
+            TMP_Text name = CreateAnchoredLabel(root.transform, "BossName", string.Empty, 32, new Vector2(0f, -8f), new Vector2(760f, 42f));
+            name.color = new Color(0.75f, 0.9f, 0.85f, 1f);
+            name.gameObject.SetActive(false);
+
+            TMP_Text count = CreateAnchoredLabel(root.transform, "Boarders", string.Empty, 22, new Vector2(0f, -50f), new Vector2(760f, 28f));
+            count.color = new Color(1f, 0.82f, 0.6f, 1f);
+            count.gameObject.SetActive(false);
+
+            PirateBossHud hud = EnsureComponent<PirateBossHud>(root);
+            EditorSerialization.SetReference(hud, "_level", level);
+            EditorSerialization.SetReference(hud, "_nameLabel", name);
+            EditorSerialization.SetReference(hud, "_countLabel", count);
         }
 
         /// <summary>
@@ -868,6 +910,40 @@ namespace Donjon.Editor
         /// où aller mais pas combien il en reste — et une mer sans fin annoncée se traverse à
         /// l'aveugle.
         /// </summary>
+        /// <summary>
+        /// Suspend au-dessus d'une cage le panneau par lequel son prisonnier parle.
+        ///
+        /// Un panneau du monde et non de l'interface : ce que dit cet homme vient de lui, et le
+        /// mettre en haut de l'écran l'aurait détaché de la cage où il faut aller le chercher — on
+        /// aurait lu un renseignement tombé du ciel plutôt que quelqu'un qu'on vient de délivrer.
+        ///
+        /// Il fait face à la caméra par lui-même, comme la barre d'une pièce d'échecs : une
+        /// inscription plate sur l'eau ne se lit que d'un seul bord.
+        /// </summary>
+        public static TMP_Text BuildPrisonerLabel(Transform cage)
+        {
+            GameObject root = CreateChild(cage, "Speech");
+
+            Canvas canvas = EnsureComponent<Canvas>(root);
+            canvas.renderMode = RenderMode.WorldSpace;
+
+            RectTransform rect = root.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(900f, 90f);
+            rect.localPosition = new Vector3(0f, 1.8f, 0f);
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.one * 0.01f;
+
+            TMP_Text label = CreateLabel(root.transform, "Value", string.Empty, 34);
+            Stretch(label.rectTransform);
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = new Color(0.95f, 0.92f, 0.78f, 1f);
+
+            EnsureComponent<Billboard>(root);
+
+            label.gameObject.SetActive(false);
+            return label;
+        }
+
         public static TMP_Text BuildCompassLabel(Transform mount)
         {
             GameObject root = CreateChild(mount, "Distance");

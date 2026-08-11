@@ -88,6 +88,19 @@ namespace Donjon.Editor
         /// <summary>La chaloupe d'abordage, plus claire que la canonnière : les deux menaces ne se traitent pas pareil, elles ne doivent pas se ressembler.</summary>
         public static readonly Color BoardingSkiff = new Color(0.46f, 0.31f, 0.16f);
 
+        /// <summary>La voile des chaloupes : noire, pour qu'on les repère avant de les identifier.</summary>
+        public static readonly Color PirateSail = new Color(0.14f, 0.13f, 0.15f);
+
+        /// <summary>Le fer des cages, froid au milieu des bois chauds de la chaloupe.</summary>
+        public static readonly Color CageBar = new Color(0.35f, 0.36f, 0.4f);
+
+        /// <summary>
+        /// Le prisonnier. Une teinte claire et un peu terne : il doit se distinguer des pirates qui
+        /// le gardent au premier coup d'œil, sans quoi l'équipe le prendrait pour l'un d'eux et le
+        /// canonnerait avec le reste.
+        /// </summary>
+        public static readonly Color Captive = new Color(0.86f, 0.82f, 0.7f);
+
         public static readonly Color Pirate = new Color(0.62f, 0.22f, 0.24f);
 
         public static readonly Color Cannon = new Color(0.22f, 0.22f, 0.25f);
@@ -99,6 +112,15 @@ namespace Donjon.Editor
 
         /// <summary>Le vaisseau fantôme, blafard : il se voit de loin sur une mer sombre.</summary>
         public static readonly Color GhostShip = new Color(0.62f, 0.78f, 0.72f);
+
+        /// <summary>Le bois mort de ses mâts, plus sombre que sa coque : elle est ce qui luit.</summary>
+        public static readonly Color GhostMast = new Color(0.3f, 0.36f, 0.36f);
+
+        /// <summary>
+        /// Ses voiles en lambeaux. Presque blanches et à peine bleutées : c'est ce qu'on aperçoit en
+        /// premier au-dessus de la brume, avant même de distinguer la coque.
+        /// </summary>
+        public static readonly Color GhostSail = new Color(0.82f, 0.88f, 0.87f);
 
         // --- Salles d'échecs ---
         public static readonly Color ChessWall = new Color(0.2f, 0.2f, 0.24f);

@@ -48,6 +48,16 @@ namespace Donjon.Gameplay.Levels.Pirate
         [Tooltip("Profondeur à laquelle il s'abat, sous sa hauteur de repos.")]
         [SerializeField] private float _slamDepth = 1.8f;
 
+        [Header("Ondulation")]
+        [Tooltip("Amplitude du balancement au repos, en degrés d'inclinaison.")]
+        [SerializeField] private float _swayDegrees = 9f;
+
+        [Tooltip("Balancements par seconde. Lent : c'est une masse dans l'eau, pas un fouet.")]
+        [SerializeField] private float _swaysPerSecond = 0.35f;
+
+        [Tooltip("De combien il s'enroule vers l'arrière en armant son coup, en degrés.")]
+        [SerializeField] private float _coilDegrees = 28f;
+
         private EnemyHealth _health;
         private EnemyTelegraph _telegraph;
         private NetworkedEnemy _enemy;
@@ -55,7 +65,19 @@ namespace Donjon.Gameplay.Levels.Pirate
         private float _actionStart;
         private float _actionEndsAt;
         private Vector3 _restPosition;
+        private Quaternion _restRotation;
         private bool _hasStruck;
+
+        /// <summary>
+        /// Le décalage de phase de ce bras dans l'ondulation commune. Sans lui, les six tentacules
+        /// d'un même kraken se balanceraient à l'unisson : on ne verrait plus une bête mais un
+        /// mécanisme, ce qui est exactement le contraire de ce qu'on veut d'une masse vivante.
+        ///
+        /// Tiré du nom de l'objet et non au sort : le montage nomme les bras par leur rang, et une
+        /// phase tirée à chaque éveil aurait donné une ondulation différente sur chaque machine — la
+        /// pose du bras étant répliquée, les deux se seraient contredites une image sur deux.
+        /// </summary>
+        private float _swayPhase;
 
         /// <summary>Ce qu'on a annoncé de son geste, pour ne reparler qu'à ses changements.</summary>
         private Action _announcedAction = Action.Dresse;
@@ -110,6 +132,12 @@ namespace Donjon.Gameplay.Levels.Pirate
             _telegraph = GetComponent<EnemyTelegraph>();
             _enemy = GetComponent<NetworkedEnemy>();
             _restPosition = transform.localPosition;
+            _restRotation = transform.localRotation;
+
+            // Une phase par bras, déduite de son nom : « KrakenTentacle3 » ondule un tiers de cycle
+            // après « KrakenTentacle1 ». Le calcul vaut la même chose sur les deux machines, ce qui
+            // n'aurait pas été le cas d'un tirage.
+            _swayPhase = Mathf.Abs(name.GetHashCode() % 360) * Mathf.Deg2Rad;
         }
 
         private void OnEnable()
@@ -181,9 +209,55 @@ namespace Donjon.Gameplay.Levels.Pirate
                     break;
             }
 
+            Onduler(progress);
+
             _telegraph?.SetStance(Stance);
             AnnounceActionIfChanged();
             _simulatedTime += delta;
+        }
+
+        /// <summary>
+        /// L'ondulation du bras : un balancement continu, et un enroulement pendant qu'il arme.
+        ///
+        /// Six cylindres parfaitement droits et parfaitement immobiles autour d'un navire ne se
+        /// lisaient pas comme un kraken mais comme des piliers — on ne savait même pas qu'ils
+        /// étaient vivants avant qu'ils ne s'abattent. Le balancement, lent et décalé d'un bras à
+        /// l'autre, est ce qui les fait tenir ensemble comme une bête.
+        ///
+        /// L'enroulement, lui, n'est pas décoratif : le bras part en arrière avant de tomber, comme
+        /// un bras qui prend son élan. C'est la même information que sa montée, dite une seconde
+        /// fois par la forme — et un joueur qui ne regarde pas la hauteur voit quand même le coup
+        /// venir. Il se relâche d'un coup au moment de la frappe, ce qui donne le fouetté.
+        ///
+        /// Le tout est écrit dans la rotation, jamais dans la position : celle-ci porte la hauteur,
+        /// qui est ce que le coup annonce, et y ajouter un balancement en brouillerait la lecture.
+        /// Comme la position, la rotation voyage par la réplication de la pose ; ce calcul n'a donc
+        /// lieu que là où l'on simule le bras, et se voit partout.
+        /// </summary>
+        private void Onduler(float progress)
+        {
+            // Le temps de simulation plutôt que Time.time, comme tous les délais de cette conduite :
+            // c'est le seul qui avance à la même cadence que le pas qui écrit la pose.
+            float sway = Mathf.Sin(_simulatedTime * _swaysPerSecond * Mathf.PI * 2f + _swayPhase) * _swayDegrees;
+
+            float coil = 0f;
+
+            switch (_action)
+            {
+                case Action.Annonce:
+                    // Il s'enroule à mesure qu'il monte : les deux disent la même chose, et arrivent
+                    // à leur maximum au même instant — celui d'avant la chute.
+                    coil = -_coilDegrees * Mathf.SmoothStep(0f, 1f, progress);
+                    break;
+
+                case Action.Frappe:
+                    // Et il se déroule d'un coup, plus vite qu'il ne s'est enroulé : c'est ce
+                    // décalage entre les deux vitesses qui fait le fouetté plutôt que le va-et-vient.
+                    coil = Mathf.Lerp(-_coilDegrees, _coilDegrees * 0.5f, progress * progress);
+                    break;
+            }
+
+            transform.localRotation = _restRotation * Quaternion.Euler(coil, 0f, sway);
         }
 
         /// <summary>
