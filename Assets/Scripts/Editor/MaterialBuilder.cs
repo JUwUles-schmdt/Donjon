@@ -24,6 +24,10 @@ namespace Donjon.Editor
         /// Peint un objet, en créant le matériau du rôle demandé s'il n'existe pas encore.
         /// Sans <see cref="Renderer"/>, l'objet est laissé tel quel : les volumes de détection
         /// et les points d'ancrage n'ont rien à montrer.
+        ///
+        /// C'est aussi, et pour la même raison, le seul endroit du montage où un modèle importé
+        /// vient remplacer une primitive : tout ce qui se voit passe ici avec le nom de son rôle en
+        /// main. Voir <see cref="ArtDresser"/> — sans modèle prévu, rien ne change.
         /// </summary>
         public static void Paint(GameObject go, string role, Color color)
         {
@@ -39,7 +43,11 @@ namespace Donjon.Editor
                 return;
             }
 
+            // Le matériau est écrit même quand un modèle va prendre la place : la palette reste
+            // complète, c'est elle qui tient la liste des rôles habillables, et retirer le modèle
+            // doit rendre le jeu exactement tel qu'il était.
             renderer.sharedMaterial = Get(role, color);
+            ArtDresser.Dress(go, role);
         }
 
         /// <summary>

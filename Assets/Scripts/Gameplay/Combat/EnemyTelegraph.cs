@@ -1,3 +1,4 @@
+using Donjon.Core.Art;
 using Donjon.Core.Net;
 using UnityEngine;
 
@@ -42,12 +43,8 @@ namespace Donjon.Gameplay.Combat
         /// </summary>
         private const float FleeTint = 0.65f;
 
-        private static readonly int s_baseColor = Shader.PropertyToID("_BaseColor");
-
-        private Renderer _renderer;
-        private MaterialPropertyBlock _block;
+        private TintGroup _skin;
         private NetworkedEnemy _enemy;
-        private Color _restingColor = Color.white;
         private EnemyStance _stance = EnemyStance.Veille;
 
         /// <summary>L'état annoncé en ce moment.</summary>
@@ -80,26 +77,14 @@ namespace Donjon.Gameplay.Combat
         {
             _enemy = GetComponent<NetworkedEnemy>();
 
-            // Le sien d'abord, celui d'un enfant à défaut : un ennemi en plusieurs morceaux porte
-            // son comportement sur un nœud vide, et c'est sa forme qu'il faut teinter.
-            _renderer = GetComponent<Renderer>();
+            // Sa peau, quelle qu'elle soit : sa propre forme, le modèle qui l'habille, ou son
+            // premier morceau. Ce qui compte est que l'annonce se voie sur tout ce qui se voit — un
+            // modèle importé arrive en plusieurs pièces, et n'en teinter qu'une ne s'annonce pas.
+            _skin = new TintGroup(gameObject);
 
-            if (_renderer == null)
-            {
-                _renderer = GetComponentInChildren<MeshRenderer>();
-            }
-
-            _block = new MaterialPropertyBlock();
-
-            if (_renderer == null)
+            if (_skin.IsEmpty)
             {
                 Debug.LogWarning($"{nameof(EnemyTelegraph)} : {name} n'a rien à montrer, ses coups ne s'annonceront que par le texte.", this);
-                return;
-            }
-
-            if (_renderer.sharedMaterial != null)
-            {
-                _restingColor = _renderer.sharedMaterial.GetColor(s_baseColor);
             }
         }
 
@@ -119,7 +104,7 @@ namespace Donjon.Gameplay.Combat
         /// </summary>
         private void LateUpdate()
         {
-            Paint(ColorFor(_stance));
+            Paint(_stance);
         }
 
         /// <summary>
@@ -165,15 +150,25 @@ namespace Donjon.Gameplay.Combat
             }
         }
 
-        private Color ColorFor(EnemyStance stance)
+        /// <summary>
+        /// Teinte sans toucher aux matériaux, chaque morceau gardant sa couleur propre pour base.
+        /// </summary>
+        private void Paint(EnemyStance stance)
         {
+            if (_skin == null || _skin.IsEmpty)
+            {
+                return;
+            }
+
             switch (stance)
             {
                 case EnemyStance.Annonce:
-                    return Color.Lerp(_restingColor, _announceColor, Mathf.PingPong(Time.time * _pulsesPerSecond, 1f));
+                    _skin.Blend(_announceColor, Mathf.PingPong(Time.time * _pulsesPerSecond, 1f));
+                    return;
 
                 case EnemyStance.Coup:
-                    return _strikeColor;
+                    _skin.Paint(_strikeColor);
+                    return;
 
                 case EnemyStance.Fuite:
                     // Froide et fixe, là où l'annonce est chaude et battante. Un battement veut
@@ -185,28 +180,13 @@ namespace Donjon.Gameplay.Combat
                     // créature est ce qui dit *laquelle* elle est, et une cave où tout ce qui
                     // détale devient du même bleu ne se lit plus. On doit voir à la fois qu'elle
                     // décroche et laquelle décroche.
-                    return Color.Lerp(_restingColor, _fleeColor, FleeTint);
+                    _skin.Blend(_fleeColor, FleeTint);
+                    return;
 
                 default:
-                    return _restingColor;
+                    _skin.Reset();
+                    return;
             }
-        }
-
-        /// <summary>
-        /// Teinte sans toucher au matériau : celui-ci est partagé par tous ceux qui portent le même
-        /// rôle, et l'écrire ici repeindrait toute la salle — jusque dans les autres scènes,
-        /// l'asset étant commun.
-        /// </summary>
-        private void Paint(Color color)
-        {
-            if (_renderer == null)
-            {
-                return;
-            }
-
-            _renderer.GetPropertyBlock(_block);
-            _block.SetColor(s_baseColor, color);
-            _renderer.SetPropertyBlock(_block);
         }
     }
 }

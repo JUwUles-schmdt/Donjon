@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Donjon.Core.Art;
 using Donjon.Core.Economy;
 using Donjon.Core.Levels;
 using UnityEditor;
@@ -55,12 +56,44 @@ namespace Donjon.Editor
 
             SceneBuilder.BuildAll();
 
+            // La liste des rôles habillables se relève une fois tout peint : elle est faite des
+            // matériaux écrits, et un rôle apparu pendant ce montage n'existait pas avant lui.
+            CatalogBuilder.BuildArtCatalog();
+
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
             Debug.Log($"Donjon : montage terminé. {trackCount} pistes d'amélioration, "
                       + $"{weaponCount} types d'armes, {levelCount} niveaux, "
                       + $"{EditorBuildSettings.scenes.Length} scènes déclarées.");
+        }
+
+        /// <summary>
+        /// Refait la liste des rôles habillables, sans rien monter d'autre.
+        ///
+        /// C'est l'entrée à passer après avoir importé un pack : elle ne coûte rien, n'ouvre aucune
+        /// scène et ne touche à aucun modèle déjà posé. Le montage complet, lui, reste nécessaire
+        /// pour que les modèles apparaissent réellement dans les scènes et les prefabs.
+        /// </summary>
+        [MenuItem("Donjon/Rafraîchir le catalogue d'art", priority = 1)]
+        public static void RefreshArtCatalog()
+        {
+            ArtCatalog catalog = CatalogBuilder.BuildArtCatalog();
+            AssetDatabase.SaveAssets();
+
+            int dressed = 0;
+
+            foreach (ArtEntry entry in catalog.Entries)
+            {
+                if (entry != null && entry.Model != null)
+                {
+                    dressed++;
+                }
+            }
+
+            Debug.Log($"Donjon : catalogue d'art à jour. {catalog.Entries.Count} rôles, dont {dressed} habillés. "
+                      + $"Modèles pris aussi par convention de nom dans {ArtDresser.ModelsFolder}. "
+                      + "Repasse « Monter le projet » pour les voir dans les scènes.");
         }
 
         [MenuItem("Donjon/Vérifier les catalogues", priority = 20)]

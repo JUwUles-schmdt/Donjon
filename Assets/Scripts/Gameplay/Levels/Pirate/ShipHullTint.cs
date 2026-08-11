@@ -1,3 +1,4 @@
+using Donjon.Core.Art;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Levels.Pirate
@@ -28,20 +29,18 @@ namespace Donjon.Gameplay.Levels.Pirate
         [Tooltip("La couleur de la coque à bout, quand il ne reste plus rien à encaisser.")]
         [SerializeField] private Color _brokenColor = Color.white;
 
-        private static readonly int s_baseColor = Shader.PropertyToID("_BaseColor");
-
-        private Renderer _renderer;
-        private MaterialPropertyBlock _block;
+        private TintGroup _hull;
 
         private void Awake()
         {
-            _renderer = GetComponent<Renderer>();
-            _block = new MaterialPropertyBlock();
+            // La coque, ou le modèle qui l'habille : une coque importée arrive en plusieurs pièces,
+            // et blanchir la seule quille ne se verrait pas de la barre.
+            _hull = new TintGroup(gameObject);
         }
 
         private void LateUpdate()
         {
-            if (_renderer == null || _level == null)
+            if (_hull == null || _hull.IsEmpty || _level == null)
             {
                 return;
             }
@@ -49,10 +48,7 @@ namespace Donjon.Gameplay.Levels.Pirate
             // Teinte sans toucher au matériau : il est partagé, et l'écrire ici blanchirait tout
             // ce qui porte du bois dans la scène, chaloupes ennemies comprises.
             float ratio = _level.IsRunning || _level.IsFinished ? _level.HullRatio : 1f;
-
-            _renderer.GetPropertyBlock(_block);
-            _block.SetColor(s_baseColor, Color.Lerp(_brokenColor, _healthyColor, ratio));
-            _renderer.SetPropertyBlock(_block);
+            _hull.Paint(Color.Lerp(_brokenColor, _healthyColor, ratio));
         }
     }
 }

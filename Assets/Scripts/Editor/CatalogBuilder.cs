@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using Donjon.Core.Art;
 using Donjon.Core.Combat;
 using Donjon.Core.Economy;
 using Donjon.Core.Levels;
@@ -272,6 +273,50 @@ namespace Donjon.Editor
             catalog.Configure(levels);
             EditorUtility.SetDirty(catalog);
             return catalog;
+        }
+
+        /// <summary>
+        /// Tient à jour la liste des rôles habillables, sans jamais toucher aux modèles posés.
+        ///
+        /// La liste des rôles n'est pas écrite ici : elle est <b>relevée sur les matériaux</b>. Un
+        /// rôle existe exactement quand le montage a peint quelque chose sous ce nom, et la
+        /// palette est donc la seule source qui ne puisse pas mentir — une liste tenue à la main
+        /// aurait oublié un mur au premier niveau ajouté.
+        ///
+        /// C'est le seul asset du montage qui se met à jour au lieu de se refaire. Tout le reste
+        /// est reproductible et donc jetable ; celui-ci porte des liaisons vers des fichiers que
+        /// personne ne sait recréer, et les perdre coûterait une soirée de reglissage.
+        /// </summary>
+        public static ArtCatalog BuildArtCatalog()
+        {
+            ArtCatalog catalog = LoadOrCreate<ArtCatalog>(ArtDresser.CatalogPath);
+            IReadOnlyList<string> orphans = catalog.Refresh(PaintedRoles());
+            EditorUtility.SetDirty(catalog);
+
+            foreach (string orphan in orphans)
+            {
+                Debug.LogWarning(
+                    $"CatalogBuilder : le rôle {orphan} porte un modèle mais n'est plus peint nulle part. "
+                    + "Sa ligne est gardée — à toi de la retirer si le rôle a été renommé.");
+            }
+
+            return catalog;
+        }
+
+        /// <summary>
+        /// Les rôles que le montage sait peindre, un par matériau écrit dans la palette.
+        /// </summary>
+        private static IEnumerable<string> PaintedRoles()
+        {
+            if (!Directory.Exists(MaterialBuilder.MaterialsFolder))
+            {
+                yield break;
+            }
+
+            foreach (string path in Directory.GetFiles(MaterialBuilder.MaterialsFolder, "*.mat"))
+            {
+                yield return Path.GetFileNameWithoutExtension(path);
+            }
         }
 
         /// <summary>Les noms de scènes attendus par les définitions de niveaux.</summary>
