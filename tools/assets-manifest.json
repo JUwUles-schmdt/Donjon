@@ -1,0 +1,317 @@
+{
+  "_lisezMoi": [
+    "La seule liste des fichiers d'art et de son importes. tools/fetch-assets.ps1 n'en connait aucune autre.",
+    "Un role est le nom d'un materiau (Assets/Art/Materials/*.mat) ou d'un role sonore (SoundRoles.All).",
+    "La casse compte : un fichier mal capitalise devient invisible au pont, en silence.",
+    "Chaque licence est relevee sur la page de la source, jamais presumee d'apres le site.",
+    "Un role sans correspondance credible reste vide, et la raison est dite dans 'vides'."
+  ],
+
+  "destinations": {
+    "modeles": "Assets/Art/Models",
+    "sons": "Assets/Audio/Sfx"
+  },
+
+  "kenney": {
+    "_note": "L'URL de l'archive porte un condensat qui change a chaque republication : elle se releve sur la page, jamais figee ici.",
+    "packs": {
+      "mini-dungeon": {
+        "page": "https://kenney.nl/assets/mini-dungeon",
+        "auteur": "Kenney",
+        "licence": "CC0 1.0",
+        "textures": ["Models/FBX format/Textures/colormap.png"]
+      },
+      "castle-kit": {
+        "page": "https://kenney.nl/assets/castle-kit",
+        "auteur": "Kenney",
+        "licence": "CC0 1.0",
+        "textures": ["Models/FBX format/Textures/colormap.png"]
+      },
+      "space-kit": {
+        "page": "https://kenney.nl/assets/space-kit",
+        "auteur": "Kenney",
+        "licence": "CC0 1.0",
+        "textures": []
+      },
+      "impact-sounds": {
+        "page": "https://kenney.nl/assets/impact-sounds",
+        "auteur": "Kenney",
+        "licence": "CC0 1.0",
+        "textures": []
+      },
+      "rpg-audio": {
+        "page": "https://kenney.nl/assets/rpg-audio",
+        "auteur": "Kenney",
+        "licence": "CC0 1.0",
+        "textures": []
+      },
+      "interface-sounds": {
+        "page": "https://kenney.nl/assets/interface-sounds",
+        "auteur": "Kenney",
+        "licence": "CC0 1.0",
+        "textures": []
+      }
+    }
+  },
+
+  "polyPizza": {
+    "_note": "Le .glb se releve dans le HTML de la fiche (https://static.poly.pizza/<uuid>.glb). L'API exige une cle : ne pas y passer. Les licences y sont mixtes et se relevent fiche par fiche.",
+    "dossier": "poly-pizza"
+  },
+
+  "modeles": [
+    {
+      "role": "Rat",
+      "source": "poly",
+      "id": "iltq5bVNaV",
+      "titre": "Rat",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0"
+    },
+    {
+      "role": "RatEnrage",
+      "source": "poly",
+      "id": "iltq5bVNaV",
+      "titre": "Rat",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0",
+      "pourquoi": "Le meme rat que les autres : ce qui distingue l'enrage est sa teinte, que le materiau du role porte deja."
+    },
+    {
+      "role": "RatToxique",
+      "source": "poly",
+      "id": "iltq5bVNaV",
+      "titre": "Rat",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0",
+      "pourquoi": "Idem : meme corps, teinte du role."
+    },
+    {
+      "role": "RatAlpha",
+      "source": "poly",
+      "id": "iltq5bVNaV",
+      "titre": "Rat",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0",
+      "pourquoi": "Idem : meme corps, la taille venant de la primitive."
+    },
+    {
+      "role": "Brigand",
+      "source": "poly",
+      "id": "RaWl2GJ0NZ",
+      "titre": "Warrior",
+      "auteur": "mastjie",
+      "licence": "CC0 1.0"
+    },
+    {
+      "role": "Pirate",
+      "source": "poly",
+      "id": "sN18LyyHAU",
+      "titre": "Pirate Captain",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0"
+    },
+    {
+      "role": "Captive",
+      "source": "poly",
+      "id": "7pn3R6hPvE",
+      "titre": "Farmer",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0",
+      "pourquoi": "Un villageois fait un prisonnier credible ; les captifs du niveau pirate sont des civils, pas des combattants."
+    },
+    {
+      "role": "Minotaur",
+      "source": "poly",
+      "id": "LnfIziKv4o",
+      "titre": "Demon",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0",
+      "pourquoi": "Aucun minotaure libre trouve ; un demon cornu et massif tient le meme role a l'oeil."
+    },
+    {
+      "role": "VaultBeast",
+      "source": "poly",
+      "id": "xtMYEVzyw0",
+      "titre": "Yeti",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0"
+    },
+    {
+      "role": "Megalodon",
+      "source": "poly",
+      "id": "AyHTK3zUSG",
+      "titre": "Shark",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0"
+    },
+
+    {
+      "role": "Alien",
+      "source": "kenney",
+      "pack": "space-kit",
+      "fichier": "Models/FBX format/alien.fbx"
+    },
+    {
+      "role": "AlienWall",
+      "source": "kenney",
+      "pack": "space-kit",
+      "fichier": "Models/FBX format/corridor_wall.fbx"
+    },
+    {
+      "role": "AlienDoor",
+      "source": "kenney",
+      "pack": "space-kit",
+      "fichier": "Models/FBX format/gate_simple.fbx"
+    },
+    {
+      "role": "CaveWall",
+      "source": "kenney",
+      "pack": "mini-dungeon",
+      "fichier": "Models/FBX format/wall.fbx"
+    },
+    {
+      "role": "CaveFloor",
+      "source": "kenney",
+      "pack": "mini-dungeon",
+      "fichier": "Models/FBX format/floor.fbx"
+    },
+    {
+      "role": "ChessWall",
+      "source": "kenney",
+      "pack": "castle-kit",
+      "fichier": "Models/FBX format/wall.fbx"
+    },
+    {
+      "role": "ChessDoor",
+      "source": "kenney",
+      "pack": "castle-kit",
+      "fichier": "Models/FBX format/door.fbx"
+    },
+    {
+      "role": "ArenaWall",
+      "source": "kenney",
+      "pack": "castle-kit",
+      "fichier": "Models/FBX format/wall.fbx"
+    },
+    {
+      "role": "ArenaGate",
+      "source": "kenney",
+      "pack": "castle-kit",
+      "fichier": "Models/FBX format/gate.fbx"
+    }
+  ],
+
+  "sons": [
+    {
+      "role": "CoupPorte",
+      "pack": "impact-sounds",
+      "fichiers": [
+        "Audio/impactPunch_medium_000.ogg",
+        "Audio/impactPunch_medium_001.ogg",
+        "Audio/impactPunch_medium_002.ogg"
+      ]
+    },
+    {
+      "role": "CoupEncaisseJoueur",
+      "pack": "impact-sounds",
+      "fichiers": [
+        "Audio/impactPunch_heavy_000.ogg",
+        "Audio/impactPunch_heavy_001.ogg"
+      ]
+    },
+    {
+      "role": "CoupEncaisseEnnemi",
+      "pack": "impact-sounds",
+      "fichiers": [
+        "Audio/impactSoft_medium_000.ogg",
+        "Audio/impactSoft_medium_001.ogg",
+        "Audio/impactSoft_medium_002.ogg"
+      ]
+    },
+    {
+      "role": "EnnemiMort",
+      "pack": "impact-sounds",
+      "fichiers": [
+        "Audio/impactSoft_heavy_000.ogg",
+        "Audio/impactSoft_heavy_001.ogg"
+      ]
+    },
+    {
+      "role": "EnnemiAnnonce",
+      "pack": "impact-sounds",
+      "fichiers": ["Audio/impactBell_heavy_000.ogg"],
+      "pourquoi": "Une cloche sourde : l'annonce doit s'entendre par-dessus la melee sans se confondre avec un coup."
+    },
+    {
+      "role": "CoffreOuvert",
+      "pack": "rpg-audio",
+      "fichiers": ["Audio/creak1.ogg", "Audio/creak2.ogg"]
+    },
+    {
+      "role": "GesteArme",
+      "pack": "rpg-audio",
+      "fichiers": ["Audio/knifeSlice.ogg", "Audio/knifeSlice2.ogg"]
+    },
+    {
+      "role": "PasJoueur",
+      "pack": "impact-sounds",
+      "fichiers": [
+        "Audio/footstep_concrete_000.ogg",
+        "Audio/footstep_concrete_001.ogg",
+        "Audio/footstep_concrete_002.ogg",
+        "Audio/footstep_concrete_003.ogg"
+      ]
+    },
+    {
+      "role": "AchatBoutique",
+      "pack": "rpg-audio",
+      "fichiers": ["Audio/handleCoins.ogg", "Audio/handleCoins2.ogg"]
+    },
+    {
+      "role": "NiveauReussi",
+      "pack": "interface-sounds",
+      "fichiers": ["Audio/confirmation_001.ogg"]
+    },
+    {
+      "role": "NiveauEchoue",
+      "pack": "interface-sounds",
+      "fichiers": ["Audio/error_002.ogg"]
+    }
+  ],
+
+  "vides": [
+    {
+      "roles": ["WeaponSteel", "WeaponGuard", "WeaponGrip", "MaceHead", "BroomHandle", "BroomBristles"],
+      "pourquoi": "Ces roles sont des morceaux, pas des objets : WeaponModelBuilder assemble chaque arme de plusieurs primitives, et le meme role sert a plusieurs armes. Un modele d'epee entiere pose la donnerait trois epees emboitees par arme."
+    },
+    {
+      "roles": ["ShipHull", "ShipMast", "ShipSail", "ShipRail", "ShipHelm", "GhostShip", "GhostMast", "GhostSail", "PirateSail", "Skiff", "BoardingSkiff"],
+      "pourquoi": "Meme raison : le navire est bati morceau par morceau (coque, proue, chateau, mats, vergues, bastingage) et plusieurs morceaux partagent un role. Kenney livre pourtant de beaux navires entiers — les poser demanderait d'abord de refondre la fabrique du navire, ce qui n'est pas de ce chantier."
+    },
+    {
+      "roles": ["Kraken"],
+      "pourquoi": "Le kraken est peint bras par bras : un poulpe entier par bras donnerait huit poulpes."
+    },
+    {
+      "roles": ["Cannon"],
+      "pourquoi": "Le role couvre l'affut, le tube et le boulet. Un canon entier pose sur le boulet volerait a travers le pont."
+    },
+    {
+      "roles": ["Chest", "TreasureLid"],
+      "pourquoi": "Le coffre est un corps et un couvercle qui s'ouvre. Un coffre entier pose sur le corps laisserait le couvercle flotter a cote. Priorite 2, donc laisse en l'etat."
+    },
+    {
+      "roles": ["ChessPiece1", "ChessPiece2", "ChessPiece3", "ChessPiece4", "ChessPiece5", "ChessPiece6"],
+      "pourquoi": "Aucun jeu d'echecs libre atteignable : Kenney n'en publie pas, et rien de credible n'a ete trouve ailleurs. Cherche le 2026-08-12, a ne pas rechercher sans source nouvelle."
+    },
+    {
+      "roles": ["Ground", "Sea", "Boundary", "FinishZone", "ArenaSand", "Shockwave", "Sweep", "CompassDial", "CompassNeedle", "MinotaurHorn"],
+      "pourquoi": "Rien a gagner a devenir un maillage : sols et limites de terrain se repeteraient en tuiles visibles, et les autres sont des reperes ou des effets, pas des objets."
+    },
+    {
+      "roles": ["ArenaStands", "ArmoryRack", "AlienArmoryRack", "Cart", "DustPile", "Cobweb", "CaveCrate", "CaveCistern", "ShopCounter", "QuestBoard", "CageBar"],
+      "pourquoi": "Priorite 2, et aucune correspondance franche dans les kits retenus. Une caisse posee sur un rateau d'armes est pire que le cube qu'elle remplace."
+    }
+  ]
+}
