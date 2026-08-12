@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 9102665486029418360}
   - component: {fileID: 6980464074299828676}
   - component: {fileID: 819669593187067165}
+  - component: {fileID: 525002102558716317}
   m_Layer: 0
   m_Name: ArenaPiece
   m_TagString: Untagged
@@ -133,6 +134,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &1174440851690773885
 MonoBehaviour:
@@ -196,6 +198,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 819669593187067165}
+  - {fileID: 525002102558716317}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &819669593187067165
 MonoBehaviour:
@@ -214,3 +217,15 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &525002102558716317
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6559623769229296181}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump

@@ -14,10 +14,12 @@ GameObject:
   - component: {fileID: 5636817925463772713}
   - component: {fileID: 5007443023388570966}
   - component: {fileID: 3220356675382309164}
+  - component: {fileID: 292369538280588859}
   - component: {fileID: 3739177635746563792}
   - component: {fileID: 1035055459254005890}
   - component: {fileID: 6453128346007123757}
   - component: {fileID: 427996448154009948}
+  - component: {fileID: 1921991638999677282}
   m_Layer: 0
   m_Name: ArenaBrawler
   m_TagString: Untagged
@@ -134,6 +136,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &3220356675382309164
 MonoBehaviour:
@@ -149,6 +152,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyHealth
   _maxHealth: 30
   _disableOnDefeat: 1
+--- !u!114 &292369538280588859
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7737733669286374695}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07b084d6ae395ec4e9f9e343375525bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyMorale
+  _breakBelow: 0.3
+  _fleeSeconds: 3.5
+  _regroupSeconds: 6.2999997
+  _breakLimit: 2
+  _fleeSpeedFactor: 1.4
+  _safeDistance: 16
 --- !u!114 &3739177635746563792
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -165,6 +186,7 @@ MonoBehaviour:
   _objective: {fileID: 0}
   _moveSpeed: 3.8
   _bodyRadius: 0.5
+  _fleeLeash: 15
   _damagePerHit: 8
   _secondsBetweenHits: 1.6
   _range: 2.2
@@ -199,6 +221,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 427996448154009948}
+  - {fileID: 1921991638999677282}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &427996448154009948
 MonoBehaviour:
@@ -217,3 +240,15 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &1921991638999677282
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7737733669286374695}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump

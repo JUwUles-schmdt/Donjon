@@ -442,6 +442,7 @@ GameObject:
   - component: {fileID: 6300357501143993089}
   - component: {fileID: 3567366656900517917}
   - component: {fileID: 5587894704876295635}
+  - component: {fileID: 4346210157291146330}
   m_Layer: 0
   m_Name: ChessTour
   m_TagString: Untagged
@@ -559,6 +560,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &4086615977929347916
 MonoBehaviour:
@@ -622,6 +624,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 5587894704876295635}
+  - {fileID: 4346210157291146330}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &5587894704876295635
 MonoBehaviour:
@@ -640,6 +643,18 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &4346210157291146330
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5485331353108656497}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
 --- !u!1 &8171324445242222147
 GameObject:
   m_ObjectHideFlags: 0

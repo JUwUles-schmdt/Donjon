@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 4554254849004297298}
   - component: {fileID: 2522349838998195127}
   - component: {fileID: 2911034852664781140}
+  - component: {fileID: 7436709055966668912}
   m_Layer: 0
   m_Name: DustPile
   m_TagString: Untagged
@@ -128,7 +129,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d0fa947086939e43b9561e64ad8d673, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Cleaning.DustPile
-  _resistance: 20
+  _resistance: 32
   _minimumScale: 0.25
 --- !u!114 &4554254849004297298
 MonoBehaviour:
@@ -160,6 +161,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 2911034852664781140}
+  - {fileID: 7436709055966668912}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &2911034852664781140
 MonoBehaviour:
@@ -178,3 +180,15 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &7436709055966668912
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821442196895755906}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump

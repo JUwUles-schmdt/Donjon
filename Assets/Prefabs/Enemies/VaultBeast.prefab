@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 5429250867603959463}
   - component: {fileID: 5983100745672146486}
   - component: {fileID: 2767961523649274603}
+  - component: {fileID: 2318899100617381690}
   m_Layer: 0
   m_Name: VaultBeast
   m_TagString: Untagged
@@ -134,6 +135,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &2283850036727680351
 MonoBehaviour:
@@ -201,6 +203,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 2767961523649274603}
+  - {fileID: 2318899100617381690}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &2767961523649274603
 MonoBehaviour:
@@ -219,3 +222,15 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &2318899100617381690
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5445209322789393547}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump

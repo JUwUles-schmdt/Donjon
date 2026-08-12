@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 6804544841426155055}
   - component: {fileID: 8129746565192054206}
   - component: {fileID: 3329990826464450468}
+  - component: {fileID: 8750281264701618293}
   m_Layer: 0
   m_Name: ArenaRat
   m_TagString: Untagged
@@ -145,12 +146,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c548cecd870f81d428e1e828c052cb49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Hunt.Rat
+  _breed: 0
   _fleeRadius: 6
   _fleeSpeed: 6
   _wanderSpeed: 1.8
   _wanderSeconds: 1.6
   _roamRadius: 20
   _bodyRadius: 0.4
+  _chaseSpeed: 5.5
+  _damagePerBite: 6
+  _secondsBetweenBites: 1.4
+  _biteRange: 1.6
+  _telegraphSeconds: 0.35
+  _poisonDamage: 0
+  _poisonSeconds: 6
+  _rallyRadius: 18
 --- !u!114 &6804544841426155055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -181,6 +191,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 3329990826464450468}
+  - {fileID: 8750281264701618293}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &3329990826464450468
 MonoBehaviour:
@@ -199,3 +210,15 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &8750281264701618293
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2922380081366384720}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump

@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 824537845253997767}
   - component: {fileID: 2901520513951257398}
   - component: {fileID: 6315258449804092694}
+  - component: {fileID: 8647521991205854841}
   m_Layer: 0
   m_Name: GhostSpectre
   m_TagString: Untagged
@@ -134,6 +135,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &6025841386057184834
 MonoBehaviour:
@@ -165,6 +167,7 @@ MonoBehaviour:
   _objective: {fileID: 0}
   _moveSpeed: 3.4
   _bodyRadius: 0.5
+  _fleeLeash: 5
   _damagePerHit: 9
   _secondsBetweenHits: 1.8
   _range: 2.2
@@ -199,6 +202,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 6315258449804092694}
+  - {fileID: 8647521991205854841}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &6315258449804092694
 MonoBehaviour:
@@ -217,3 +221,15 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &8647521991205854841
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6198458539476511257}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump

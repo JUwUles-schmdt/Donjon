@@ -1309,6 +1309,7 @@ GameObject:
   - component: {fileID: 268164555}
   - component: {fileID: 268164554}
   - component: {fileID: 268164553}
+  - component: {fileID: 268164556}
   m_Layer: 0
   m_Name: Cavalier
   m_TagString: Untagged
@@ -1458,6 +1459,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &268164553
 MonoBehaviour:
@@ -1494,6 +1496,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 268164553}
+  - {fileID: 268164556}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &268164555
 MonoBehaviour:
@@ -1507,6 +1510,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
+--- !u!114 &268164556
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 268164546}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
 --- !u!1 &284864462
 GameObject:
   m_ObjectHideFlags: 0
@@ -2517,6 +2532,7 @@ GameObject:
   - component: {fileID: 370748731}
   - component: {fileID: 370748730}
   - component: {fileID: 370748729}
+  - component: {fileID: 370748732}
   m_Layer: 0
   m_Name: Dame
   m_TagString: Untagged
@@ -2666,6 +2682,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &370748729
 MonoBehaviour:
@@ -2702,6 +2719,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 370748729}
+  - {fileID: 370748732}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &370748731
 MonoBehaviour:
@@ -2715,6 +2733,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
+--- !u!114 &370748732
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 370748722}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
 --- !u!1 &402882018
 GameObject:
   m_ObjectHideFlags: 0
@@ -3031,6 +3061,7 @@ GameObject:
   - component: {fileID: 450383838}
   - component: {fileID: 450383837}
   - component: {fileID: 450383836}
+  - component: {fileID: 450383839}
   m_Layer: 0
   m_Name: Roi
   m_TagString: Untagged
@@ -3179,6 +3210,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &450383836
 MonoBehaviour:
@@ -3215,6 +3247,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 450383836}
+  - {fileID: 450383839}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &450383838
 MonoBehaviour:
@@ -3228,6 +3261,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
+--- !u!114 &450383839
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 450383829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
 --- !u!1 &453958049
 GameObject:
   m_ObjectHideFlags: 0
@@ -4910,6 +4955,7 @@ GameObject:
   - component: {fileID: 660688452}
   - component: {fileID: 660688451}
   - component: {fileID: 660688450}
+  - component: {fileID: 660688453}
   m_Layer: 0
   m_Name: Fou
   m_TagString: Untagged
@@ -5059,6 +5105,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &660688450
 MonoBehaviour:
@@ -5095,6 +5142,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 660688450}
+  - {fileID: 660688453}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &660688452
 MonoBehaviour:
@@ -5108,6 +5156,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
+--- !u!114 &660688453
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 660688443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
 --- !u!1 &661105820
 GameObject:
   m_ObjectHideFlags: 0
@@ -9381,6 +9441,8 @@ GameObject:
   - component: {fileID: 1202940836}
   - component: {fileID: 1202940835}
   - component: {fileID: 1202940834}
+  - component: {fileID: 1202940838}
+  - component: {fileID: 1202940837}
   m_Layer: 0
   m_Name: Pion
   m_TagString: Untagged
@@ -9530,6 +9592,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &1202940834
 MonoBehaviour:
@@ -9566,6 +9629,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 1202940834}
+  - {fileID: 1202940837}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &1202940836
 MonoBehaviour:
@@ -9579,6 +9643,36 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
+--- !u!114 &1202940837
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1202940827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
+--- !u!114 &1202940838
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1202940827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07b084d6ae395ec4e9f9e343375525bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyMorale
+  _breakBelow: 0.35
+  _fleeSeconds: 2.5
+  _regroupSeconds: 4.5
+  _breakLimit: 2
+  _fleeSpeedFactor: 1.4
+  _safeDistance: 9
 --- !u!1 &1211377853
 GameObject:
   m_ObjectHideFlags: 0
@@ -12878,6 +12972,7 @@ GameObject:
   - component: {fileID: 1602520512}
   - component: {fileID: 1602520511}
   - component: {fileID: 1602520510}
+  - component: {fileID: 1602520513}
   m_Layer: 0
   m_Name: Tour
   m_TagString: Untagged
@@ -13027,6 +13122,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &1602520510
 MonoBehaviour:
@@ -13063,6 +13159,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 1602520510}
+  - {fileID: 1602520513}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &1602520512
 MonoBehaviour:
@@ -13076,6 +13173,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
+--- !u!114 &1602520513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602520503}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
 --- !u!1 &1607114472
 GameObject:
   m_ObjectHideFlags: 0

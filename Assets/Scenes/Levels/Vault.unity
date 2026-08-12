@@ -237,6 +237,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: c93f35486164d3a4ea13b0c12374bcde, type: 3}
   - {fileID: 21300000, guid: b0baed45edc7b0846a2e7a849010c876, type: 3}
   - {fileID: 21300000, guid: e052b8d72adee3943aaf64cc81cbcc96, type: 3}
+  _takePromptUI: {fileID: 0}
 --- !u!135 &28760730
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -1932,6 +1933,7 @@ GameObject:
   - component: {fileID: 466630612}
   - component: {fileID: 466630611}
   - component: {fileID: 466630610}
+  - component: {fileID: 466630613}
   m_Layer: 0
   m_Name: Minotaur
   m_TagString: Untagged
@@ -2011,6 +2013,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Alien.AdaptiveAlien
   _maxHealth: 420
+  _adapts: 0
   _adaptationPerHit: 0.035
   _maxResistance: 0.65
 --- !u!114 &466630606
@@ -2027,6 +2030,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!23 &466630607
 MeshRenderer:
@@ -2143,6 +2147,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 466630610}
+  - {fileID: 466630613}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &466630612
 MonoBehaviour:
@@ -2156,6 +2161,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
+--- !u!114 &466630613
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 466630602}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
 --- !u!1 &480430935
 GameObject:
   m_ObjectHideFlags: 0
@@ -4097,6 +4114,9 @@ MonoBehaviour:
   _floorMaterial: {fileID: 2100000, guid: 9920499592e50bb41a9881ec5c02857a, type: 2}
   _buildFloor: 0
   _exitReach: 3.5
+  _exitBeaconHeight: 7
+  _exitBeaconRange: 46
+  _exitBeaconColor: {r: 0.55, g: 0.95, b: 0.7, a: 1}
 --- !u!4 &915832528
 Transform:
   m_ObjectHideFlags: 0
@@ -4667,12 +4687,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Vault.VaultLevelController
   _maze: {fileID: 915832527}
-  _chestTemplate: {fileID: 28760728}
+  _chestTemplate: {fileID: 5523205295195990017, guid: d7a9a147b775f984ea7679300940257b, type: 3}
   _chestCount: 10
   _beastTemplate: {fileID: 5445209322789393547, guid: 6262194052a4e6f4bae8f82d3a64a7da, type: 3}
   _beastCount: 4
   _beastSafeDistance: 18
-  _treasureTemplate: {fileID: 1251259407}
+  _treasureTemplate: {fileID: 1065240236369891947, guid: 44681978741b85e46bf038f681fe2211, type: 3}
   _minotaur: {fileID: 466630605}
   _minotaurDelaySeconds: 2
 --- !u!4 &1033957483

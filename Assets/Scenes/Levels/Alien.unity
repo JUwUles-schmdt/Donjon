@@ -1186,6 +1186,7 @@ GameObject:
   - component: {fileID: 268164556}
   - component: {fileID: 268164555}
   - component: {fileID: 268164554}
+  - component: {fileID: 268164557}
   m_Layer: 0
   m_Name: Alien
   m_TagString: Untagged
@@ -1206,6 +1207,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Alien.AdaptiveAlien
   _maxHealth: 400
+  _adapts: 1
   _adaptationPerHit: 0.03
   _maxResistance: 0.6
 --- !u!23 &268164548
@@ -1359,6 +1361,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &268164554
 MonoBehaviour:
@@ -1395,6 +1398,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 268164554}
+  - {fileID: 268164557}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &268164556
 MonoBehaviour:
@@ -1408,6 +1412,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d1f4ef19c9d4dd4bb0ed11bd59cd00e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.NetworkedEnemy
+--- !u!114 &268164557
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 268164546}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
 --- !u!1 &284864462
 GameObject:
   m_ObjectHideFlags: 0
@@ -3871,6 +3887,9 @@ MonoBehaviour:
   _floorMaterial: {fileID: 2100000, guid: 9920499592e50bb41a9881ec5c02857a, type: 2}
   _buildFloor: 0
   _exitReach: 3
+  _exitBeaconHeight: 7
+  _exitBeaconRange: 46
+  _exitBeaconColor: {r: 0.55, g: 0.95, b: 0.7, a: 1}
 --- !u!4 &556129504
 Transform:
   m_ObjectHideFlags: 0

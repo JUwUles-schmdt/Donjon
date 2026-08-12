@@ -307,9 +307,11 @@ GameObject:
   - component: {fileID: 8745551691816105580}
   - component: {fileID: 5144605158861040343}
   - component: {fileID: 8205035511852735634}
+  - component: {fileID: 3265220025909280996}
   - component: {fileID: 1075601893776324}
   - component: {fileID: 1454690935918002602}
   - component: {fileID: 8345407168185671775}
+  - component: {fileID: 3228158435611037888}
   m_Layer: 0
   m_Name: ChessPion
   m_TagString: Untagged
@@ -427,6 +429,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &8205035511852735634
 MonoBehaviour:
@@ -460,6 +463,24 @@ MonoBehaviour:
   _chargeKnockback: 12
   _telegraphSeconds: 0.5
   _abilityTelegraphSeconds: 0.7
+--- !u!114 &3265220025909280996
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2712002357885310898}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07b084d6ae395ec4e9f9e343375525bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyMorale
+  _breakBelow: 0.35
+  _fleeSeconds: 2.5
+  _regroupSeconds: 4.5
+  _breakLimit: 2
+  _fleeSpeedFactor: 1.4
+  _safeDistance: 9
 --- !u!114 &1075601893776324
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -490,6 +511,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 8345407168185671775}
+  - {fileID: 3228158435611037888}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &8345407168185671775
 MonoBehaviour:
@@ -508,6 +530,18 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &3228158435611037888
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2712002357885310898}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
 --- !u!1 &5627696903126798724
 GameObject:
   m_ObjectHideFlags: 0

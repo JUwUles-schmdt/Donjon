@@ -523,6 +523,7 @@ GameObject:
   - component: {fileID: 1633387762953937952}
   - component: {fileID: 8987149734861177187}
   - component: {fileID: 2369559736901028318}
+  - component: {fileID: 8413275460354238108}
   m_Layer: 0
   m_Name: ChessDame
   m_TagString: Untagged
@@ -640,6 +641,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
   _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
   _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
   _pulsesPerSecond: 4
 --- !u!114 &8068068178126519214
 MonoBehaviour:
@@ -703,6 +705,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 2369559736901028318}
+  - {fileID: 8413275460354238108}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &2369559736901028318
 MonoBehaviour:
@@ -721,3 +724,15 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &8413275460354238108
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8149349546411630733}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump

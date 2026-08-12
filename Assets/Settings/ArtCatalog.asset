@@ -1,0 +1,423 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14e418a4b4bc46145aa15a00851c4a22, type: 3}
+  m_Name: ArtCatalog
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Art.ArtCatalog
+  _entries:
+  - _role: Alien
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: AlienArmoryRack
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: AlienDoor
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: AlienWall
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ArenaGate
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ArenaSand
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ArenaStands
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ArenaWall
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ArmoryRack
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: BoardingSkiff
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Boundary
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Brigand
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: BroomBristles
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: BroomHandle
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: CageBar
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Cannon
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Captive
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Cart
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: CaveCistern
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: CaveCrate
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: CaveFloor
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: CaveWall
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ChessDoor
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ChessPiece1
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ChessPiece2
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ChessPiece3
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ChessPiece4
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ChessPiece5
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ChessPiece6
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ChessWall
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Chest
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Cobweb
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: CompassDial
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: CompassNeedle
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: DustPile
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: FinishZone
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: GhostMast
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: GhostSail
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: GhostShip
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Ground
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Kraken
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: MaceHead
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Megalodon
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Minotaur
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: MinotaurHorn
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Pirate
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: PirateSail
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Player
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: QuestBoard
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Rat
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: RatAlpha
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: RatEnrage
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: RatToxique
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Sea
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ShipHelm
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ShipHull
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ShipMast
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ShipRail
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ShipSail
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Shockwave
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: ShopCounter
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Skiff
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Sweep
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: TreasureLid
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: VaultBeast
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: WeaponGrip
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: WeaponGuard
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: WeaponSteel
+    _model: {fileID: 0}
+    _fitToShape: 1
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}

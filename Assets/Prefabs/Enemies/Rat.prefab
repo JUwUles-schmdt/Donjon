@@ -13,10 +13,12 @@ GameObject:
   - component: {fileID: 7795603432517945000}
   - component: {fileID: 3371029404490817862}
   - component: {fileID: 1607083770380009291}
+  - component: {fileID: 83235418979295475}
   - component: {fileID: 5009221378722305514}
   - component: {fileID: 3039843047562703564}
   - component: {fileID: 4155524347858356218}
   - component: {fileID: 8567162007455124598}
+  - component: {fileID: 2198909910692764718}
   m_Layer: 0
   m_Name: Rat
   m_TagString: Untagged
@@ -133,6 +135,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyHealth
   _maxHealth: 8
   _disableOnDefeat: 1
+--- !u!114 &83235418979295475
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7157438871049148220}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 604b2329e895593449107582a2278a58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Combat.EnemyTelegraph
+  _announceColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  _strikeColor: {r: 1, g: 0.16, b: 0.12, a: 1}
+  _fleeColor: {r: 0.42, g: 0.62, b: 0.9, a: 1}
+  _pulsesPerSecond: 4
 --- !u!114 &5009221378722305514
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -145,12 +163,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c548cecd870f81d428e1e828c052cb49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Donjon.Runtime::Donjon.Gameplay.Levels.Hunt.Rat
+  _breed: 0
   _fleeRadius: 7
   _fleeSpeed: 6.5
   _wanderSpeed: 1.8
   _wanderSeconds: 1.6
   _roamRadius: 12
   _bodyRadius: 0.4
+  _chaseSpeed: 5
+  _damagePerBite: 4
+  _secondsBetweenBites: 1.6
+  _biteRange: 1.6
+  _telegraphSeconds: 0.35
+  _poisonDamage: 0
+  _poisonSeconds: 6
+  _rallyRadius: 18
 --- !u!114 &3039843047562703564
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -181,6 +208,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 8567162007455124598}
+  - {fileID: 2198909910692764718}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &8567162007455124598
 MonoBehaviour:
@@ -199,3 +227,15 @@ MonoBehaviour:
   SyncParent: 0
   _autoAOIOverride: 1
   DisableSharedModeInterpolation: 0
+--- !u!114 &2198909910692764718
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7157438871049148220}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f927c80824e6075438ccc10324ade678, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Net.SimulationPump
