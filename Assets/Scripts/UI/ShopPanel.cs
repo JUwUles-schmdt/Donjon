@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using Donjon.Core.Audio;
 using Donjon.Core.Economy;
 using Donjon.Core.Flow;
 using Donjon.Core.Net;
+using Donjon.Gameplay.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,6 +23,15 @@ namespace Donjon.UI
         [SerializeField] private Button _closeButton;
 
         private readonly List<UpgradeTrackRow> _rows = new List<UpgradeTrackRow>();
+
+        /// <summary>
+        /// Les pistes dont ce client attend la confirmation, avec le palier qu'elles portaient à la
+        /// demande. C'est en comparant à ce palier, une fois l'état de l'hôte revenu, que ce client
+        /// sait si l'achat a abouti — sans cela, un état adopté ne dirait ni pourquoi ni pour qui il
+        /// a changé, et pourrait tout aussi bien venir d'une récompense de niveau.
+        /// </summary>
+        private readonly Dictionary<UpgradeKey, int> _pendingPurchases = new Dictionary<UpgradeKey, int>();
+
         private ProgressionState _progression;
         private ProgressionRelay _relay;
         private UpgradeCatalog _catalog;
@@ -131,14 +142,21 @@ namespace Donjon.UI
                     return;
                 }
 
+                // Retenu avant l'envoi : c'est ce palier-ci qui dira, à la réponse de l'hôte, si
+                // cette demande précise a abouti.
+                _pendingPurchases[key] = _progression.Upgrades.GetTier(key);
                 _relay.RequestPurchase(key);
                 SetMessage("Demande envoyée à l'hôte…");
                 return;
             }
 
-            SetMessage(_progression.TryPurchaseNextTier(key, out PurchaseRefusal refusal)
-                ? string.Empty
-                : _progression.Describe(key, refusal));
+            bool purchased = _progression.TryPurchaseNextTier(key, out PurchaseRefusal refusal);
+            SetMessage(purchased ? string.Empty : _progression.Describe(key, refusal));
+
+            if (purchased)
+            {
+                SoundDirector.Instance?.Play(SoundRoles.AchatBoutique);
+            }
 
             // Les paliers sont communs à l'équipe : toutes les lignes se rafraîchissent, pas
             // seulement celle qui vient d'être achetée.
@@ -155,11 +173,55 @@ namespace Donjon.UI
             // L'état de l'hôte vient d'arriver : s'il porte le palier demandé, la ligne le montre,
             // et le message d'attente n'a plus lieu d'être.
             SetMessage(string.Empty);
+            AnnouncePendingPurchases();
             RefreshAll();
+        }
+
+        /// <summary>
+        /// Parmi les demandes en attente, celles dont le palier a réellement avancé : c'est un
+        /// achat conclu, et lui seul se fait entendre. Un état adopté pour une autre raison — la
+        /// récompense d'un niveau, l'achat d'un coéquipier sur une piste qu'on n'a pas soi-même
+        /// demandée — ne porte l'entrée d'aucune piste en attente, et reste donc silencieux ici.
+        /// </summary>
+        private void AnnouncePendingPurchases()
+        {
+            if (_pendingPurchases.Count == 0 || _progression == null)
+            {
+                return;
+            }
+
+            List<UpgradeKey> resolved = null;
+
+            foreach (KeyValuePair<UpgradeKey, int> pending in _pendingPurchases)
+            {
+                if (_progression.Upgrades.GetTier(pending.Key) <= pending.Value)
+                {
+                    continue;
+                }
+
+                SoundDirector.Instance?.Play(SoundRoles.AchatBoutique);
+                resolved ??= new List<UpgradeKey>();
+                resolved.Add(pending.Key);
+            }
+
+            if (resolved == null)
+            {
+                return;
+            }
+
+            foreach (UpgradeKey key in resolved)
+            {
+                _pendingPurchases.Remove(key);
+            }
         }
 
         private void OnPurchaseRefused(UpgradeKey key, PurchaseRefusal refusal)
         {
+            // Une demande refusée n'aboutira jamais : la garder en attente ferait sonner un achat
+            // au prochain état adopté pour une tout autre raison, si le palier venait à avancer
+            // par ailleurs.
+            _pendingPurchases.Remove(key);
+
             // Le refus est dit avec ce que cette machine sait de la piste : le prix vient de son
             // propre catalogue, si bien que « il manque 50 » est calculé ici et non transporté.
             SetMessage(_progression?.Describe(key, refusal));

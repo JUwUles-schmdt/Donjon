@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Donjon.Core.Art;
+using Donjon.Core.Audio;
 using Donjon.Core.Economy;
 using Donjon.Core.Levels;
 using UnityEditor;
@@ -36,12 +37,18 @@ namespace Donjon.Editor
             // rechargera depuis le disque une fois sa scène ouverte.
             CatalogBuilder.BuildBroom();
 
+            // Le catalogue de sons doit exister sur le disque avant que les scènes n'ouvrent :
+            // contrairement au catalogue d'art, le directeur en garde une référence sérialisée, et
+            // SceneBuilder la lie juste après avoir ouvert chaque scène — voir CatalogBuilder.Load.
+            SoundCatalog sounds = CatalogBuilder.BuildSoundCatalog();
+
             // Le bilan se relève maintenant, avant que le montage n'ouvre la moindre scène : les
-            // trois catalogues ne survivent pas à ces ouvertures, et les interroger après coup
-            // ferait échouer le montage sur sa dernière ligne. Voir CatalogBuilder.Load.
+            // catalogues ne survivent pas à ces ouvertures, et les interroger après coup ferait
+            // échouer le montage sur sa dernière ligne. Voir CatalogBuilder.Load.
             int trackCount = upgrades.Tracks.Count;
             int weaponCount = weapons.Weapons.Count;
             int levelCount = levels.Levels.Count;
+            int soundCount = sounds.Entries.Count;
 
             // Les catalogues doivent être écrits sur le disque avant le montage : les scènes et le
             // prefab les rechargent depuis la base de données, une fois chacun ouvert.
@@ -64,7 +71,7 @@ namespace Donjon.Editor
             AssetDatabase.Refresh();
 
             Debug.Log($"Donjon : montage terminé. {trackCount} pistes d'amélioration, "
-                      + $"{weaponCount} types d'armes, {levelCount} niveaux, "
+                      + $"{weaponCount} types d'armes, {levelCount} niveaux, {soundCount} rôles sonores, "
                       + $"{EditorBuildSettings.scenes.Length} scènes déclarées.");
         }
 
@@ -94,6 +101,32 @@ namespace Donjon.Editor
             Debug.Log($"Donjon : catalogue d'art à jour. {catalog.Entries.Count} rôles, dont {dressed} habillés. "
                       + $"Modèles pris aussi par convention de nom dans {ArtDresser.ModelsFolder}. "
                       + "Repasse « Monter le projet » pour les voir dans les scènes.");
+        }
+
+        /// <summary>
+        /// Jumelle sonore de <see cref="RefreshArtCatalog"/> : refait la liste des rôles et va
+        /// chercher les clips par convention de nom, sans rien monter d'autre. Le montage complet
+        /// reste nécessaire pour que le directeur de chaque scène pointe vers ce catalogue à jour.
+        /// </summary>
+        [MenuItem("Donjon/Rafraîchir le catalogue de sons", priority = 2)]
+        public static void RefreshSoundCatalog()
+        {
+            SoundCatalog catalog = CatalogBuilder.BuildSoundCatalog();
+            AssetDatabase.SaveAssets();
+
+            int dressed = 0;
+
+            foreach (SoundEntry entry in catalog.Entries)
+            {
+                if (entry != null && !entry.IsSilent)
+                {
+                    dressed++;
+                }
+            }
+
+            Debug.Log($"Donjon : catalogue de sons à jour. {catalog.Entries.Count} rôles, dont {dressed} pourvus. "
+                      + $"Clips pris aussi par convention de nom dans {SoundDresser.ClipsFolder}. "
+                      + "Repasse « Monter le projet » pour lier ce catalogue dans les scènes.");
         }
 
         [MenuItem("Donjon/Vérifier les catalogues", priority = 20)]

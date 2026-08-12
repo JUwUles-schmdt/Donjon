@@ -1,5 +1,7 @@
+using Donjon.Core.Audio;
 using Donjon.Core.Net;
 using Donjon.Core.Session;
+using Donjon.Gameplay.Audio;
 using Fusion;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -62,6 +64,12 @@ namespace Donjon.Gameplay.Player
 
         /// <summary>Vitesse verticale en partie : la pesanteur y est intégrée à la main.</summary>
         private float _fallSpeed;
+
+        /// <summary>Le temps qui sépare deux pas entendus. Purement sonore : ne règle aucune vitesse de jeu.</summary>
+        private const float FootstepInterval = 0.42f;
+
+        /// <summary>Compte à rebours avant le prochain pas entendu.</summary>
+        private float _nextFootstepTime;
 
         /// <summary>La touche de saut du pas précédent, pour ne sauter qu'au moment où elle s'enfonce.</summary>
         private bool _wasJumpPressed;
@@ -621,7 +629,50 @@ namespace Donjon.Gameplay.Player
             // L'inclinaison est appliquée à chaque image et non au pas de simulation : la vue doit
             // suivre la souris sans attendre, y compris entre deux pas.
             _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+
+            UpdateFootsteps();
             return true;
+        }
+
+        /// <summary>
+        /// Le pas du joueur local, à la cadence, et seulement au sol.
+        ///
+        /// Décidé ici et non au pas de simulation : en partie, seul l'hôte exécute
+        /// <see cref="FixedUpdateNetwork"/>, y compris pour les avatars des autres joueurs — un
+        /// client n'y passerait donc jamais, et n'entendrait jamais ses propres pas. Le geste est
+        /// local par nature, comme la caméra qu'il accompagne dans cette même méthode : chacun
+        /// entend les siens, sur sa propre machine, qu'il tienne l'hôte ou non.
+        ///
+        /// Les pas des coéquipiers restent silencieux par ce chemin : aucun canal ne les réplique,
+        /// et lire l'intention brute et la position d'un avatar distant pour leur faire un tour
+        /// séparé demanderait la même chose qu'un geste d'arme lointain — hors du périmètre de ce
+        /// chantier, voir <see cref="Donjon.Gameplay.Player.PlayerWeapon.TryAttack"/>.
+        /// </summary>
+        private void UpdateFootsteps()
+        {
+            Vector2 moveInput = _moveAction.action.ReadValue<Vector2>();
+
+            Transform checkPoint = _groundCheck != null ? _groundCheck : transform;
+            bool grounded = Physics.CheckSphere(checkPoint.position, _groundCheckRadius, _groundLayer);
+
+            if (!grounded || IsDowned || moveInput.sqrMagnitude <= 0.0001f)
+            {
+                // Un pas repart franc à la reprise plutôt que de continuer un compte entamé avant
+                // l'arrêt : sans quoi le premier pas d'une nouvelle marche arriverait en avance,
+                // au prorata du temps passé immobile.
+                _nextFootstepTime = 0f;
+                return;
+            }
+
+            _nextFootstepTime -= Time.deltaTime;
+
+            if (_nextFootstepTime > 0f)
+            {
+                return;
+            }
+
+            _nextFootstepTime = FootstepInterval;
+            SoundDirector.Instance?.Play(SoundRoles.PasJoueur, transform.position);
         }
 
         private void FixedUpdate()

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using Donjon.Core.Audio;
 using Donjon.Core.Combat;
 using Donjon.Core.Economy;
 using Donjon.Core.Net;
 using Donjon.Core.Session;
+using Donjon.Gameplay.Audio;
 using Donjon.Gameplay.Combat;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -311,8 +313,20 @@ namespace Donjon.Gameplay.Player
 
             _attackInterval = CurrentSecondsBetweenAttacks;
             _nextAttackTime = Time.time + _attackInterval;
-            ApplyDamageInRange(definition, 1f, 1f, 0f);
+            int touched = ApplyDamageInRange(definition, 1f, 1f, 0f);
             Attacked?.Invoke(definition);
+
+            // Personnels aux deux : ni l'un ni l'autre ne voyage vers les coéquipiers — le geste vu
+            // de loin passe par AvatarGestureRelay (WeaponAnimator), hors du périmètre de ce
+            // chantier, et l'ajouter ouvrirait un canal que la spec interdit. Ce que chaque machine
+            // entend déjà de la cible touchée vient d'ailleurs : EnemyHealth, sur le fait répliqué.
+            SoundDirector.Instance?.Play(SoundRoles.GesteArme, AttackOrigin.position);
+
+            if (touched > 0)
+            {
+                SoundDirector.Instance?.Play(SoundRoles.CoupPorte, AttackOrigin.position);
+            }
+
             return true;
         }
 
@@ -354,7 +368,22 @@ namespace Donjon.Gameplay.Player
             // portée de l'épée dans un niveau où personne n'en a.
             WeaponDefinition definition = _levelWeapon != null ? _levelWeapon : FindDefinition(weaponType);
 
-            return definition == null ? 0 : ApplyDamageInRange(definition, 1f, 1f, 0f);
+            if (definition == null)
+            {
+                return 0;
+            }
+
+            int touched = ApplyDamageInRange(definition, 1f, 1f, 0f);
+
+            // Entendu chez l'hôte seulement, comme le coup qu'il rejoue : c'est la seule machine où
+            // cette méthode s'exécute (voir le garde ci-dessus), et le geste lui-même s'est déjà
+            // fait entendre chez l'auteur du coup par le chemin ordinaire.
+            if (touched > 0)
+            {
+                SoundDirector.Instance?.Play(SoundRoles.CoupPorte, AttackOrigin.position);
+            }
+
+            return touched;
         }
 
         /// <summary>
@@ -379,12 +408,22 @@ namespace Donjon.Gameplay.Player
 
             _attackInterval = CurrentSecondsBetweenAttacks;
             _nextAttackTime = Time.time + _attackInterval;
-            return ApplyDamageInRange(definition, damageMultiplier, rangeMultiplier, knockback);
+            int touched = ApplyDamageInRange(definition, damageMultiplier, rangeMultiplier, knockback);
+
+            if (touched > 0)
+            {
+                SoundDirector.Instance?.Play(SoundRoles.CoupPorte, AttackOrigin.position);
+            }
+
+            return touched;
         }
+
+        /// <summary>L'origine des coups : à hauteur de torse si réglée, sinon l'avatar lui-même.</summary>
+        private Transform AttackOrigin => _attackOrigin != null ? _attackOrigin : transform;
 
         private int ApplyDamageInRange(WeaponDefinition definition, float damageMultiplier, float rangeMultiplier, float knockback)
         {
-            Transform origin = _attackOrigin != null ? _attackOrigin : transform;
+            Transform origin = AttackOrigin;
             float range = definition.Range * rangeMultiplier;
             int count = Physics.OverlapSphereNonAlloc(origin.position, range, _hits, _targetLayers, QueryTriggerInteraction.Ignore);
             float damage = CurrentDamage * damageMultiplier;

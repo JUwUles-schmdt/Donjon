@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.IO;
+using Donjon.Core.Audio;
 using Donjon.Core.Economy;
 using Donjon.Core.Flow;
 using Donjon.Core.Levels;
 using Donjon.Core.Net;
+using Donjon.Gameplay.Audio;
 using Donjon.Gameplay.Player;
 using Donjon.Core.Session;
 using Donjon.UI;
@@ -197,6 +199,25 @@ namespace Donjon.Editor
                 flow, "_weaponCatalog", CatalogBuilder.Load<WeaponCatalog>(CatalogBuilder.WeaponCatalogPath));
             EditorSerialization.SetString(flow, "_hubSceneName", HubSceneName);
             EditorSerialization.SetString(launcher, "_mainMenuSceneName", MainMenuSceneName);
+
+            EnsureSound(bootstrap);
+        }
+
+        /// <summary>
+        /// Pose le directeur de sons et son oreille, et lie le catalogue une fois la scène ouverte.
+        ///
+        /// Le catalogue est rechargé ici et non transporté depuis avant l'ouverture de la scène :
+        /// c'est le piège que <c>CLAUDE.md</c> documente, déjà payé une fois sur les catalogues de
+        /// niveaux — un asset chargé avant s'écrit « None » en silence, et le jeu se lance sans un
+        /// bruit sans qu'aucun message ne l'explique.
+        /// </summary>
+        private static void EnsureSound(GameObject bootstrap)
+        {
+            SoundDirector director = EnsureComponent<SoundDirector>(bootstrap);
+            EditorSerialization.SetReference(
+                director, "_catalog", CatalogBuilder.Load<SoundCatalog>(CatalogBuilder.SoundCatalogPath));
+
+            EnsureComponent<SoundListenerRig>(bootstrap);
         }
 
         /// <summary>

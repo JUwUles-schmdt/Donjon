@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Donjon.Core.Audio;
 using Donjon.Core.Combat;
 using Donjon.Core.Economy;
+using Donjon.Gameplay.Audio;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Player
@@ -181,6 +183,7 @@ namespace Donjon.Gameplay.Player
 
             EnsureReady();
             _health.TakeDamage(damage.Amount * (1f - _damageReduction));
+            SoundDirector.Instance?.Play(SoundRoles.CoupEncaisseJoueur, transform.position);
         }
 
         /// <summary>

@@ -1,5 +1,7 @@
 using Donjon.Core.Art;
+using Donjon.Core.Audio;
 using Donjon.Core.Net;
+using Donjon.Gameplay.Audio;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Combat
@@ -71,6 +73,13 @@ namespace Donjon.Gameplay.Combat
 
             _stance = stance;
             Announce();
+
+            // Chez celui qui la simule : c'est ici que la posture est décidée, et cet appel ne
+            // tourne jamais chez un client — voir le garde en tête de méthode.
+            if (stance == EnemyStance.Annonce)
+            {
+                SoundDirector.Instance?.Play(SoundRoles.EnnemiAnnonce, transform.position);
+            }
         }
 
         private void Awake()
@@ -144,10 +153,21 @@ namespace Donjon.Gameplay.Combat
 
             byte stance = reader.ReadByte();
 
-            if (reader.IsIntact)
+            if (!reader.IsIntact)
             {
-                _stance = (EnemyStance)stance;
+                return;
             }
+
+            EnemyStance received = (EnemyStance)stance;
+
+            // Chez le client : c'est ici que la posture arrive et s'applique, l'autre moitié de
+            // « en arrivant » — voir EnemyHealth.ApplyDefeat pour le même principe côté mort.
+            if (received == EnemyStance.Annonce && _stance != received)
+            {
+                SoundDirector.Instance?.Play(SoundRoles.EnnemiAnnonce, transform.position);
+            }
+
+            _stance = received;
         }
 
         /// <summary>

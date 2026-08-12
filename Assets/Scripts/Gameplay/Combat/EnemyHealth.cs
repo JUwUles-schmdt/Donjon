@@ -1,6 +1,8 @@
 using System;
+using Donjon.Core.Audio;
 using Donjon.Core.Combat;
 using Donjon.Core.Net;
+using Donjon.Gameplay.Audio;
 using UnityEngine;
 
 namespace Donjon.Gameplay.Combat
@@ -136,6 +138,9 @@ namespace Donjon.Gameplay.Combat
 
             if (Health.Current > 0f)
             {
+                // Encaissé sans tomber : le coup qui achève joue le rôle de la mort à la place,
+                // plus bas — les deux à la fois ferait deux sons pour un seul coup.
+                SoundDirector.Instance?.Play(SoundRoles.CoupEncaisseEnnemi, transform.position);
                 return;
             }
 
@@ -230,10 +235,20 @@ namespace Donjon.Gameplay.Combat
                 return;
             }
 
+            // Relevé avant d'écraser la réserve : c'est en comparant à l'ancienne valeur qu'on sait
+            // ici, chez le client, si ce message dit un coup encaissé plutôt qu'une simple remise à
+            // niveau — la mort, elle, arrive par son propre message et se joue dans ApplyDefeat.
+            float previous = _health?.Current ?? current;
+
             // La réserve est refaite plutôt que corrigée : c'est la valeur de l'hôte qui a raison,
             // et un client qui rattraperait l'écart par soustraction accumulerait ses erreurs.
             _health = new HealthPool(max);
             _health.TakeDamage(max - current);
+
+            if (current < previous && current > 0f)
+            {
+                SoundDirector.Instance?.Play(SoundRoles.CoupEncaisseEnnemi, transform.position);
+            }
         }
 
         private void OnDefeatReceived(NetMessage message)
@@ -254,6 +269,11 @@ namespace Donjon.Gameplay.Combat
         {
             _isDefeated = true;
             Defeated?.Invoke(this);
+
+            // Ici, et nulle part ailleurs : c'est le seul point que la chute emprunte chez l'hôte
+            // comme chez le client (voir le commentaire de la méthode), et c'est donc le seul qui
+            // la fasse entendre une fois chez chacun.
+            SoundDirector.Instance?.Play(SoundRoles.EnnemiMort, transform.position);
 
             if (!_disableOnDefeat)
             {

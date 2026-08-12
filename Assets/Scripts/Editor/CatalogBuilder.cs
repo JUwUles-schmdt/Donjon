@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using Donjon.Core.Art;
+using Donjon.Core.Audio;
 using Donjon.Core.Combat;
 using Donjon.Core.Economy;
 using Donjon.Core.Levels;
@@ -317,6 +318,63 @@ namespace Donjon.Editor
             {
                 yield return Path.GetFileNameWithoutExtension(path);
             }
+        }
+
+        /// <summary>Chemin du catalogue de sons, à côté de celui de l'art.</summary>
+        public const string SoundCatalogPath = SettingsFolder + "/SoundCatalog.asset";
+
+        /// <summary>
+        /// Tient à jour la liste des rôles sonores, calqué sur <see cref="BuildArtCatalog"/>.
+        ///
+        /// Contrairement aux rôles d'art, le vocabulaire sonore n'est pas relevé sur un dossier :
+        /// il est déclaré une bonne fois dans <see cref="SoundRoles.All"/> — voir sa note pour le
+        /// pourquoi. Un rôle resté silencieux reçoit ici les clips que la convention de nom trouve
+        /// sous <see cref="SoundDresser.ClipsFolder"/> ; un rôle déjà pourvu, par la main de Jules
+        /// ou par un montage précédent, n'est jamais reconsidéré — <c>Adopt</c> ne touche que les
+        /// entrées encore vides.
+        /// </summary>
+        public static SoundCatalog BuildSoundCatalog()
+        {
+            SoundCatalog catalog = LoadOrCreate<SoundCatalog>(SoundCatalogPath);
+            IReadOnlyList<string> orphans = catalog.Refresh(SoundRoles.All);
+
+            foreach (SoundEntry entry in catalog.Entries)
+            {
+                if (entry == null || !entry.IsSilent)
+                {
+                    continue;
+                }
+
+                IReadOnlyList<AudioClip> found = SoundDresser.FindByConvention(entry.Role);
+
+                if (found.Count == 0)
+                {
+                    continue;
+                }
+
+                // Une entrée neuve et encore vide n'a que ses valeurs par défaut à perdre : Adopt
+                // recopie aussi la famille et le volume de ce gabarit jetable, mais ils valent ceux
+                // que l'entrée porte déjà tant que personne n'y a touché à la main.
+                AudioClip[] clips = new AudioClip[found.Count];
+
+                for (int i = 0; i < found.Count; i++)
+                {
+                    clips[i] = found[i];
+                }
+
+                entry.Adopt(new SoundEntry(entry.Role, entry.Family, clips));
+            }
+
+            EditorUtility.SetDirty(catalog);
+
+            foreach (string orphan in orphans)
+            {
+                Debug.LogWarning(
+                    $"CatalogBuilder : le rôle sonore {orphan} porte des clips mais n'est plus déclaré dans "
+                    + "SoundRoles. Sa ligne est gardée — à toi de la retirer si le rôle a été renommé.");
+            }
+
+            return catalog;
         }
 
         /// <summary>Les noms de scènes attendus par les définitions de niveaux.</summary>

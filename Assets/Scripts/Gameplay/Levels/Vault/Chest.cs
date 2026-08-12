@@ -1,4 +1,6 @@
 using System;
+using Donjon.Core.Audio;
+using Donjon.Gameplay.Audio;
 using Donjon.Gameplay.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -161,6 +163,7 @@ namespace Donjon.Gameplay.Levels.Vault
         private void Ouvrir()
         {
             _isOpened = true;
+            SoundDirector.Instance?.Play(SoundRoles.CoffreOuvert, transform.position);
 
             // Le hasard du moteur, et non la suite de la partie : ce tirage n'a pas à être le même
             // chez les deux joueurs, et l'y faire puiser décalerait au contraire la suite commune
