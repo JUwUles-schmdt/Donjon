@@ -1,3 +1,4 @@
+using System.IO;
 using Donjon.Core.Art;
 using UnityEditor;
 using UnityEngine;
@@ -23,8 +24,8 @@ namespace Donjon.Editor
     /// <list type="number">
     /// <item>le catalogue d'art, qui porte aussi les corrections d'échelle et d'orientation ;</item>
     /// <item>la convention de nom : un fichier <c>Assets/Art/Models/&lt;Rôle&gt;</c>, quelle qu'en
-    /// soit l'extension usuelle. Rien à régler, rien à cliquer — importer un pack et renommer le
-    /// modèle qu'on garde suffit.</item>
+    /// soit l'extension usuelle, posé à plat ou dans un sous-dossier. Rien à régler, rien à cliquer
+    /// — importer un pack et renommer le modèle qu'on garde suffit.</item>
     /// </list>
     /// </summary>
     public static class ArtDresser
@@ -99,6 +100,7 @@ namespace Donjon.Editor
             instance.name = ModelChildName;
             instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(Euler(entry)));
             Strip(instance, target.layer);
+            ImportedMaterialConverter.Convert(instance);
 
             if (!TryWorldBounds(instance, out Bounds modelBounds))
             {
@@ -172,8 +174,8 @@ namespace Donjon.Editor
 
         /// <summary>
         /// Cherche <c>Assets/Art/Models/&lt;Rôle&gt;</c>, une extension après l'autre. Par chemin
-        /// direct et non par recherche : cette question se pose une fois par objet peint, et une
-        /// recherche dans la base coûterait cent fois plus qu'une lecture qui échoue.
+        /// direct et non par recherche dans la base : cette question se pose une fois par objet
+        /// peint, et une recherche coûterait cent fois plus qu'une lecture qui échoue.
         /// </summary>
         private static GameObject FindByConvention(string role)
         {
@@ -187,7 +189,66 @@ namespace Donjon.Editor
                 }
             }
 
-            return null;
+            return FindInPackFolder(role);
+        }
+
+        /// <summary>
+        /// Le même rôle, cherché cette fois dans les sous-dossiers.
+        ///
+        /// <b>Pourquoi les sous-dossiers existent</b> : les kits libres livrent presque tous leur
+        /// texture sous le même nom — cinq des kits retenus embarquent un <c>colormap.png</c> —, et
+        /// un modèle importé désigne la sienne par un chemin relatif à sa propre place. Tout mettre
+        /// à plat ferait donc résoudre les cinq vers la même image, et l'on aurait un navire peint
+        /// aux couleurs d'un donjon, sans qu'aucune erreur ne le dise. Un dossier par kit, avec son
+        /// atlas à côté, rend cette résolution juste — et le nom du fichier reste le rôle.
+        ///
+        /// Un seul parcours du dossier plutôt qu'une lecture par extension, et rien n'est gardé
+        /// d'un appel à l'autre : ce qu'on garderait serait un chemin, mais un <c>GameObject</c>
+        /// retenu par-dessus l'ouverture d'une scène deviendrait une référence morte.
+        /// </summary>
+        private static GameObject FindInPackFolder(string role)
+        {
+            if (!Directory.Exists(ModelsFolder))
+            {
+                return null;
+            }
+
+            string best = null;
+            int bestRank = int.MaxValue;
+
+            foreach (string path in Directory.EnumerateFiles(ModelsFolder, $"{role}.*", SearchOption.AllDirectories))
+            {
+                // La casse compte : c'est le nom du rôle, et Windows ne la distinguerait pas seul.
+                // Écarte aussi les « <Rôle>.fbx.meta », que le motif attrape sans cela.
+                if (!string.Equals(Path.GetFileNameWithoutExtension(path), role, System.StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                int rank = Rank(Path.GetExtension(path));
+
+                if (rank < bestRank)
+                {
+                    bestRank = rank;
+                    best = path;
+                }
+            }
+
+            return best == null ? null : AssetDatabase.LoadAssetAtPath<GameObject>(best.Replace('\\', '/'));
+        }
+
+        /// <summary>Le rang de l'extension dans l'ordre de préférence ; hors liste, jamais retenu.</summary>
+        private static int Rank(string extension)
+        {
+            for (int i = 0; i < s_extensions.Length; i++)
+            {
+                if (string.Equals(s_extensions[i], extension, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+
+            return int.MaxValue;
         }
 
         /// <summary>
