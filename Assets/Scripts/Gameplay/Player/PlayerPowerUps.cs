@@ -288,7 +288,11 @@ namespace Donjon.Gameplay.Player
             switch (_active)
             {
                 case PowerUpKind.Panacee:
-                    _health.Heal(_health.Health.Max * _panaceaRatio);
+                    // Par la demande et non par le soin direct : la panacée part d'une touche, donc
+                    // de la machine qui pilote cet avatar, et l'hôte — qui tient la barre — n'a
+                    // aucun moyen de l'apprendre autrement. Le souffle de la même trouvaille, lui,
+                    // se voit : il voyage par le canal des gestes.
+                    _health.RequestHeal(_panaceaRatio);
                     break;
 
                 case PowerUpKind.Souffle:

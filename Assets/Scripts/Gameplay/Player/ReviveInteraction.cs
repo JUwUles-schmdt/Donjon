@@ -5,6 +5,16 @@ namespace Donjon.Gameplay.Player
     /// <summary>
     /// Relever un coéquipier à terre en restant à son contact. C'est ce qui donne son sens à la
     /// coopération : sans coéquipier debout, tomber vaut échec du niveau.
+    ///
+    /// <b>La jauge court chez celui qui relève, la relève se prononce chez l'hôte.</b> Le partage
+    /// n'est pas arbitraire : une jauge qui attendrait le tour du réseau pour avancer ne se
+    /// sentirait pas, et un joueur lâcherait le contact en croyant qu'il ne se passe rien. Elle
+    /// avance donc sur place, et ce qui part au bout est une demande — l'hôte vérifie la portée
+    /// avant de remettre debout, parce que rien de ce qui se compte chez un client ne fait foi.
+    ///
+    /// Elle ne compte que sur l'avatar qu'on pilote. Les copies des coéquipiers vivent sur cette
+    /// machine et joueraient chacune leur propre décompte : quatre relèves pour un seul geste, et
+    /// trois d'entre elles décidées par une machine qui n'a rien vu.
     /// </summary>
     [RequireComponent(typeof(PlayerHealth))]
     public class ReviveInteraction : MonoBehaviour
@@ -41,7 +51,9 @@ namespace Donjon.Gameplay.Player
         /// </summary>
         public void Tick(float deltaTime)
         {
-            if (_health.IsDowned)
+            // Rien ne se compte sur la copie d'un coéquipier : elle n'est ici que pour être vue.
+            // Hors ligne, IsOwned rend vrai et le décompte se joue comme avant.
+            if (!_health.IsOwned || _health.IsDowned)
             {
                 Cancel();
                 return;
@@ -66,7 +78,10 @@ namespace Donjon.Gameplay.Player
 
             if (_elapsed >= _reviveSeconds)
             {
-                _target.Revive();
+                // Une demande, et non la relève elle-même : chez l'hôte elle est appliquée sur
+                // place, chez un client elle part et c'est l'état redit qui remettra le coéquipier
+                // debout sur les deux écrans à la fois.
+                _target.RequestRevive();
                 Cancel();
             }
         }

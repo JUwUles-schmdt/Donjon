@@ -91,11 +91,11 @@ namespace Donjon.Core.Flow
                 return;
             }
 
-            // La mise à terre se décide encore chacun de son côté : chaque machine ne connaît que
-            // les barres de vie qu'elle simule, et un client se croit donc seul en jeu dès que son
-            // avatar tombe. Sans cette garde il conclurait à l'échec de toute l'équipe pendant que
-            // l'hôte, lui, voit encore quelqu'un debout — deux parties qui finissent différemment.
-            // C'est l'hôte qui prononce, et son issue redescend par le canal.
+            // Les barres de vie voyagent désormais, et toutes les machines voient donc bien la même
+            // équipe tomber. La garde reste, et pour une autre raison : une issue de niveau est
+            // versée avec sa récompense, et elle ne se prononce qu'une fois. C'est l'hôte qui la
+            // prononce, et elle redescend par le canal — un client qui la prononcerait aussi la
+            // ferait compter deux fois chez lui.
             if (!NetworkAuthority.IsHost)
             {
                 return;

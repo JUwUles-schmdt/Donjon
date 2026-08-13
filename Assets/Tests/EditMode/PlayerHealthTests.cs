@@ -198,6 +198,78 @@ namespace Donjon.Tests.EditMode
             Assert.AreEqual(2, _allDownedAnnonces);
         }
 
+        /// <summary>
+        /// Les deux demandes ont un chemin direct chez qui décide, et le solo est ce cas-là : sans
+        /// lui, la panacée d'un joueur seul ne rendrait rien et sa relève n'arriverait jamais,
+        /// puisqu'il n'y a personne à qui adresser la demande.
+        /// </summary>
+        [Test]
+        public void EnSolo_UnSoinDemande_RendSaPartDuMaximum()
+        {
+            PlayerHealth joueur = CreerJoueur();
+            Frapper(joueur, 60f);
+            float avant = joueur.Health.Current;
+
+            joueur.RequestHeal(0.25f);
+
+            Assert.AreEqual(avant + joueur.Health.Max * 0.25f, joueur.Health.Current, 0.001f);
+        }
+
+        [Test]
+        public void EnSolo_UnSoinDemandeAuDelaDuMaximum_NeDepassePasLaBarre()
+        {
+            PlayerHealth joueur = CreerJoueur();
+            Frapper(joueur, 10f);
+
+            joueur.RequestHeal(5f);
+
+            Assert.AreEqual(joueur.Health.Max, joueur.Health.Current, 0.001f);
+        }
+
+        /// <summary>
+        /// Un joueur à terre ne se soigne pas lui-même : il attend qu'un coéquipier vienne le
+        /// relever, et laisser sa panacée le remettre debout retirerait à la relève sa raison
+        /// d'être.
+        /// </summary>
+        [Test]
+        public void UnJoueurAterre_NeSeSoignePasEnDemandant()
+        {
+            PlayerHealth joueur = CreerJoueur();
+            Frapper(joueur, 500f);
+
+            joueur.RequestHeal(1f);
+
+            Assert.AreEqual(0f, joueur.Health.Current);
+            Assert.IsTrue(joueur.IsDowned);
+        }
+
+        [Test]
+        public void EnSolo_UneReleveDemandee_RemetDebout()
+        {
+            PlayerHealth joueur = CreerJoueur();
+            Frapper(joueur, 500f);
+
+            joueur.RequestRevive();
+
+            Assert.IsFalse(joueur.IsDowned);
+            Assert.Greater(joueur.Health.Current, 0f);
+        }
+
+        /// <summary>
+        /// Hors ligne, tout le monde décide de tout — c'est la règle qui garde une scène de niveau
+        /// jouable ouverte seule dans l'éditeur. Les gardes ajoutées pour l'hôte ne doivent donc
+        /// rien fermer ici, et ce test le dit une fois pour toutes plutôt qu'une fois par méthode.
+        /// </summary>
+        [Test]
+        public void HorsLigne_UnAvatarSansIdentiteReseau_DecideDeSaPropreBarre()
+        {
+            PlayerHealth joueur = CreerJoueur();
+
+            Assert.IsTrue(joueur.IsSimulated);
+            Assert.IsTrue(joueur.IsOwned);
+            Assert.AreEqual(0u, joueur.NetId);
+        }
+
         private PlayerHealth CreerJoueur()
         {
             GameObject go = new GameObject("Joueur");

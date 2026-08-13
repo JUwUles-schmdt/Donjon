@@ -23,10 +23,11 @@ namespace Donjon.Gameplay.Player
     /// tombe passe par le contrat de dégâts ordinaire — la parade couvre donc contre le venin comme
     /// contre le reste, ce qui est le seul comportement qu'un joueur puisse déduire tout seul.
     ///
-    /// À plusieurs, il vaut ce que valent tous les dégâts d'ennemi aujourd'hui : ils s'appliquent là
-    /// où la créature est simulée, et les points de vie d'un joueur ne voyagent pas encore d'un
-    /// écran à l'autre. Le venin n'ajoute donc aucune dette réseau, il hérite de celle qui est déjà
-    /// écrite — et il en sortira le jour où les points de vie des joueurs en sortiront.
+    /// À plusieurs, il vaut ce que valent tous les dégâts d'ennemi : il tombe là où la créature est
+    /// simulée, c'est-à-dire chez l'hôte, et ce qu'il retranche redescend avec le reste de la barre
+    /// — <see cref="PlayerHealth.TakeDamage"/> porte la garde pour tout ce qui frappe, le venin
+    /// compris. Il n'a donc rien à répliquer pour son compte : le mal se compte chez celui qui le
+    /// pose, et seul son résultat voyage.
     /// </summary>
     [DisallowMultipleComponent]
     public class PlayerPoison : MonoBehaviour

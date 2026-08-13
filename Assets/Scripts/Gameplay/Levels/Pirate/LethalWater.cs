@@ -22,11 +22,10 @@ namespace Donjon.Gameplay.Levels.Pirate
     /// touchant l'eau, comme avant. C'est ce qui empêche la mer de devenir un raccourci — sauter
     /// par-dessus bord pour se replacer à la barre reste une très mauvaise idée.
     ///
-    /// Pas de garde d'hôte ici, à la différence de <see cref="ShipHull"/>, et c'est la même raison
-    /// qu'avant : les points de vie du joueur ne sont pas répliqués, ce qui est un non-goal
-    /// explicite du socle réseau. La chute se prononce donc là où l'on simule les avatars. Le
-    /// repêchage lui-même, en revanche, replace un avatar — et cela, seule la machine qui pilote cet
-    /// avatar a le droit de le faire : voir <see cref="Repecher"/>.
+    /// Pas de garde d'hôte ici, à la différence de <see cref="ShipHull"/>, et il n'en faut plus :
+    /// <see cref="PlayerHealth.TakeDamage"/> porte la sienne depuis que les barres de vie voyagent.
+    /// La mer peut donc voir tomber qui elle veut sur chaque machine — seule celle qui simule
+    /// l'avatar retranchera, et l'annoncera aux autres.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public class LethalWater : MonoBehaviour
