@@ -38,24 +38,32 @@ namespace Donjon.Editor
             GameObject canvas = EnsureCanvas("MainMenuCanvas");
             EnsureEventSystem();
 
+            // Un voile plein écran, sous le panneau. Sans lui le menu est une boîte qui flotte sur
+            // la couleur d'effacement de la caméra ; avec lui, c'est un écran.
+            GameObject backdrop = CreateChild(canvas.transform, "Backdrop");
+            EnsureImage(backdrop, UiTheme.Voile);
+            Stretch(backdrop.GetComponent<RectTransform>());
+
             GameObject panel = EnsurePanel(canvas.transform, "MainMenuPanel", new Vector2(620f, 420f));
             VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
             MakeSelfSizing(panel);
-            layout.spacing = 18f;
+            layout.spacing = UiTheme.EcartSerre;
+            layout.padding = new RectOffset(UiTheme.Marge, UiTheme.Marge, UiTheme.Marge, UiTheme.Marge);
             layout.childAlignment = TextAnchor.MiddleCenter;
 
-            CreateLabel(panel.transform, "Title", "DONJON", 64);
-            CreateLabel(panel.transform, "Subtitle", "Coopération à quatre", BodySize);
+            CreateLabel(panel.transform, "Title", "DONJON", UiTheme.TailleTitre).color = UiTheme.Accent;
+            CreateLabel(panel.transform, "Subtitle", "Coopération à quatre", UiTheme.TailleCorps).color = UiTheme.TexteDiscret;
 
             // Le pseudo se saisit ici, avant tout le reste : c'est la première chose qu'on voit en
             // ouvrant le jeu, et la seule qui doive être faite avant de pouvoir jouer à plusieurs.
-            CreateLabel(panel.transform, "NameCaption", "Pseudo", BodySize);
+            Heading(panel.transform, "NameCaption", "PSEUDO");
             TMP_InputField nameField = CreateInputField(panel.transform, "NameField", "ton pseudo");
             nameField.characterLimit = PlayerIdentity.MaxLength;
 
-            TMP_Text nameHint = CreateLabel(panel.transform, "NameHint", string.Empty, 16);
+            TMP_Text nameHint = CreateLabel(panel.transform, "NameHint", string.Empty, UiTheme.TailleNote);
+            nameHint.color = UiTheme.TexteDiscret;
 
-            CreateLabel(panel.transform, "SlotsCaption", "Sauvegardes", BodySize);
+            Heading(panel.transform, "SlotsCaption", "SAUVEGARDES");
 
             GameObject slotsRoot = CreateChild(panel.transform, "Slots");
             EnsureVerticalLayout(slotsRoot).spacing = 6f;
@@ -67,9 +75,14 @@ namespace Donjon.Editor
                 slots[i] = BuildSaveSlotRow(slotsRoot.transform, i + 1);
             }
 
-            Button play = CreateButton(panel.transform, "Play", "Jouer");
+            // « Jouer » porte l'accent et « Quitter » non : c'est tout ce qu'il faut pour que l'œil
+            // trouve le bouton qu'il cherche sans lire les deux.
+            Spacer(panel.transform, "GapActions");
+            Button play = CreateButton(panel.transform, "Play", "Jouer", UiTheme.Bouton.Principal);
             Button quit = CreateButton(panel.transform, "Quit", "Quitter");
-            TMP_Text version = CreateLabel(panel.transform, "Version", string.Empty, 16);
+
+            TMP_Text version = CreateLabel(panel.transform, "Version", string.Empty, UiTheme.TailleNote);
+            version.color = UiTheme.TexteDiscret;
 
             MainMenuScreen screen = EnsureComponent<MainMenuScreen>(panel);
             EditorSerialization.SetReference(screen, "_playButton", play);
@@ -89,11 +102,17 @@ namespace Donjon.Editor
         private static SaveSlotRow BuildSaveSlotRow(Transform parent, int slot)
         {
             GameObject row = CreateChild(parent, $"Slot{slot}");
-            EnsureRowLayout(row, 8f);
 
-            TMP_Text label = AsCell(CreateLabel(row.transform, "Label", $"Emplacement {slot}", BodySize), 1f);
+            // Un fond propre à la ligne : trois emplacements alignés sans cadre se lisent comme une
+            // seule masse, et l'on ne voit plus lequel de ces boutons va avec lequel.
+            EnsureImage(row, UiTheme.Bloc);
+            EnsureRowLayout(row, UiTheme.EcartSerre).padding = new RectOffset(12, 12, 8, 8);
+
+            TMP_Text label = AsCell(CreateLabel(row.transform, "Label", $"Emplacement {slot}", UiTheme.TailleCorps), 1f);
+            label.alignment = TextAlignmentOptions.Left;
+
             Button select = CreateButton(row.transform, "Select", "Reprendre");
-            Button erase = CreateButton(row.transform, "Erase", "Effacer");
+            Button erase = CreateButton(row.transform, "Erase", "Effacer", UiTheme.Bouton.Danger);
             EnsureSize(erase.gameObject, new Vector2(120f, s_buttonSize.y));
 
             SaveSlotRow component = EnsureComponent<SaveSlotRow>(row);
@@ -1459,7 +1478,7 @@ namespace Donjon.Editor
         private static GameObject EnsurePanel(Transform parent, string name, Vector2 size)
         {
             GameObject panel = FindChild(parent, name) ?? CreateChild(parent, name);
-            Skin(EnsureImage(panel, new Color(0f, 0f, 0f, 0.6f)), UiSkin.Panel);
+            Skin(EnsureImage(panel, UiTheme.Panneau), UiSkin.Panel);
 
             RectTransform rect = panel.GetComponent<RectTransform>();
             rect.sizeDelta = size;
@@ -1507,6 +1526,29 @@ namespace Donjon.Editor
             return child == null ? null : child.gameObject;
         }
 
+        /// <summary>
+        /// L'intitulé d'une section : petit, en capitales, dans le ton d'accent. Il ne se lit pas
+        /// vraiment — il sépare, ce qui est tout ce qu'on lui demande. Sans lui, le pseudo, les
+        /// sauvegardes et les actions forment une seule colonne où l'œil ne trouve pas de prise.
+        /// </summary>
+        private static TMP_Text Heading(Transform parent, string name, string text)
+        {
+            TMP_Text label = CreateLabel(parent, name, text, UiTheme.TailleSection);
+            label.color = UiTheme.Section;
+            label.characterSpacing = 8f;
+            return label;
+        }
+
+        /// <summary>
+        /// Un blanc dans une pile verticale. Une pile n'a qu'un écart, le même partout ; c'est ce
+        /// qui permet d'en ouvrir un plus grand là où un groupe se termine.
+        /// </summary>
+        private static void Spacer(Transform parent, string name)
+        {
+            GameObject go = CreateChild(parent, name);
+            EnsureSize(go, new Vector2(1f, UiTheme.EcartLarge));
+        }
+
         private static TMP_Text CreateLabel(Transform parent, string name, string text, int size)
         {
             GameObject go = CreateChild(parent, name);
@@ -1514,6 +1556,11 @@ namespace Donjon.Editor
             label.text = text;
             label.fontSize = size;
             label.alignment = TextAlignmentOptions.Center;
+
+            // Le blanc pur est le seul ton que TMP donne par défaut, et il tranche durement sur un
+            // panneau sombre. Celui du thème est à peine cassé ; les appelants qui veulent autre
+            // chose l'écrivent après, comme le fait le bouton pour son intitulé.
+            label.color = UiTheme.Texte;
 
             // Le retour à la ligne est posé ici, et non laissé au réglage par défaut de TMP : une
             // étiquette montée par script ne le reçoit jamais. TMP ne charge ses réglages par défaut
@@ -1581,11 +1628,21 @@ namespace Donjon.Editor
 
         private static Button CreateButton(Transform parent, string name, string label)
         {
+            return CreateButton(parent, name, label, UiTheme.Bouton.Neutre);
+        }
+
+        /// <summary>
+        /// Un bouton, coloré selon ce qu'il fait — voir <see cref="UiTheme.Bouton"/>. C'est le seul
+        /// endroit du montage qui décide de l'apparence d'un bouton, et le seul qui ait à la
+        /// connaître.
+        /// </summary>
+        private static Button CreateButton(Transform parent, string name, string label, UiTheme.Bouton kind)
+        {
             GameObject go = CreateChild(parent, name);
-            Image background = Skin(EnsureImage(go, new Color(1f, 1f, 1f, 0.2f)), UiSkin.Button);
+            Image background = Skin(EnsureImage(go, UiTheme.Fond(kind)), UiSkin.Button);
             Button button = EnsureComponent<Button>(go);
             SetPressedSprite(button, background);
-            CreateLabel(go.transform, "Label", label, BodySize);
+            CreateLabel(go.transform, "Label", label, UiTheme.TailleCorps).color = UiTheme.Intitule(kind);
             go.GetComponent<RectTransform>().sizeDelta = s_buttonSize;
             EnsureSize(go, s_buttonSize);
             return button;
