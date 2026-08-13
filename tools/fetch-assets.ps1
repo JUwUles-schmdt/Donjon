@@ -178,9 +178,15 @@ function Add-Copied {
 function Assert-Roles {
     # Un role mal capitalise ne provoque aucune erreur : il rend simplement le fichier invisible
     # au pont, et l'on cherche longtemps pourquoi un mur reste un cube. Verifie donc ici, contre
-    # les deux seules sources de verite : les materiaux pour l'art, SoundRoles pour le son.
+    # les seules sources de verite : les materiaux et WeaponType pour l'art, SoundRoles pour le son.
     $arts = @(Get-ChildItem -LiteralPath (Join-Path $Repo "Assets\Art\Materials") -Filter *.mat |
               ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) })
+
+    # Les armes n'ont pas de materiau a elles : une epee est un assemblage dont chaque morceau
+    # porte le role de sa matiere, partage avec les trois autres armes. Le role qui designe une
+    # epee est le nom du type d'arme, et CatalogBuilder.PaintedRoles le lit au meme endroit.
+    $weaponFile = Get-Content -Raw -LiteralPath (Join-Path $Repo "Assets\Scripts\Core\Economy\WeaponType.cs")
+    $arts += @([regex]::Matches($weaponFile, '(?m)^\s{8}(\w+) = \d') | ForEach-Object { $_.Groups[1].Value })
 
     $rolesFile = Get-Content -Raw -LiteralPath (Join-Path $Repo "Assets\Scripts\Core\Audio\SoundRoles.cs")
     $sounds = @([regex]::Matches($rolesFile, 'public const string \w+ = "(\w+)"') |

@@ -12,6 +12,11 @@ namespace Donjon.Core.Art
     ///
     /// Une entrée sans modèle n'est pas une erreur : c'est la ligne d'un rôle qui n'a pas encore
     /// trouvé le sien, et qui garde sa primitive. C'est l'état de départ de tout le catalogue.
+    ///
+    /// <b>Rien ne s'habille sans que cette ligne le dise.</b> Tant que <see cref="Fit"/> vaut
+    /// <see cref="ArtFit.Aucun"/> — sa valeur par défaut —, le rôle garde sa primitive quoi qu'il
+    /// traîne sous <c>Assets/Art/Models</c>. C'est ce qui permet d'habiller le jeu un lot à la fois
+    /// et de constater chaque lot avant le suivant, au lieu de tout basculer d'un montage.
     /// </summary>
     [Serializable]
     public class ArtEntry
@@ -19,11 +24,11 @@ namespace Donjon.Core.Art
         [Tooltip("Le rôle habillé, tel que le matériau le nomme. Ne pas l'inventer : il vient du montage.")]
         [SerializeField] private string _role;
 
-        [Tooltip("Le modèle qui remplace la primitive. Vide : la primitive reste.")]
+        [Tooltip("Le modèle qui remplace la primitive. Vide : celui qui porte le nom du rôle sous Assets/Art/Models, s'il y en a un.")]
         [SerializeField] private GameObject _model;
 
-        [Tooltip("Ajuster le modèle au volume de la primitive. Décocher pour le poser à sa taille d'origine.")]
-        [SerializeField] private bool _fitToShape = true;
+        [Tooltip("Sur quoi le modèle se règle — et s'il est posé du tout. Aucun : la primitive reste.")]
+        [SerializeField] private ArtFit _fit = ArtFit.Aucun;
 
         [Tooltip("Grossissement appliqué après l'ajustement. 1 = la taille de la primitive.")]
         [SerializeField] private float _scale = 1f;
@@ -38,17 +43,33 @@ namespace Donjon.Core.Art
         {
         }
 
-        public ArtEntry(string role, GameObject model = null)
+        public ArtEntry(string role, GameObject model = null, ArtFit fit = ArtFit.Aucun)
         {
             _role = role;
             _model = model;
+            _fit = fit;
         }
 
         public string Role => _role;
 
         public GameObject Model => _model;
 
-        public bool FitToShape => _fitToShape;
+        public ArtFit Fit => _fit;
+
+        /// <summary>
+        /// Si ce rôle est habillé. La seule question que pose la fabrique avant de chercher un
+        /// modèle : sans elle, un fichier déposé au bon nom s'appliquerait partout sans avoir été
+        /// voulu.
+        /// </summary>
+        public bool IsDressed => _fit != ArtFit.Aucun;
+
+        /// <summary>
+        /// Si la ligne porte quelque chose qu'un montage ne saurait pas refaire : un modèle lié à la
+        /// main, ou un réglage posé dessus. C'est ce qui décide si une ligne devenue orpheline se
+        /// jette ou se garde — un modèle n'est pas la seule chose qui coûte une soirée à retrouver,
+        /// une orientation relevée au degré près en est une autre.
+        /// </summary>
+        public bool IsConfigured => _model != null || _fit != ArtFit.Aucun;
 
         /// <summary>Jamais nul ni négatif : un modèle à l'échelle zéro serait un objet disparu sans message.</summary>
         public float Scale => _scale > 0f ? _scale : 1f;
@@ -69,7 +90,7 @@ namespace Donjon.Core.Art
             }
 
             _model = other._model;
-            _fitToShape = other._fitToShape;
+            _fit = other._fit;
             _scale = other._scale;
             _euler = other._euler;
             _offset = other._offset;

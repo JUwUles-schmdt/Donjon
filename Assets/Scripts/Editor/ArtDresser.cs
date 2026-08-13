@@ -6,13 +6,12 @@ using UnityEngine;
 namespace Donjon.Editor
 {
     /// <summary>
-    /// Habille une primitive du modèle prévu pour son rôle, quand il y en a un.
+    /// Habille une primitive du modèle prévu pour son rôle, quand le catalogue le demande.
     ///
     /// <b>Un seul point d'entrée dans tout le montage</b> : <see cref="MaterialBuilder.Paint"/>.
     /// Tout ce qui se voit passe déjà par là pour recevoir sa couleur, avec le nom de son rôle en
     /// main ; brancher l'habillage ailleurs aurait voulu dire retrouver et modifier deux cent
-    /// cinquante endroits, et en oublier. Ici, ajouter un modèle à un rôle suffit à l'habiller
-    /// partout où ce rôle est peint — les dix-huit murs d'une salle d'un coup.
+    /// cinquante endroits, et en oublier.
     ///
     /// Ce qui est remplacé est <b>la forme, jamais le corps</b>. La primitive garde son
     /// collisionneur, sa taille, ses composants et sa place ; elle perd son maillage et son rendu,
@@ -20,20 +19,18 @@ namespace Donjon.Editor
     /// équilibré : la portée d'une morsure, la hauteur d'un bastingage et la largeur d'un couloir ne
     /// bougent pas d'un pouce, et retirer le modèle rend exactement le jeu d'avant.
     ///
-    /// Deux façons de désigner un modèle, dans cet ordre :
-    /// <list type="number">
-    /// <item>le catalogue d'art, qui porte aussi les corrections d'échelle et d'orientation ;</item>
-    /// <item>la convention de nom : un fichier <c>Assets/Art/Models/&lt;Rôle&gt;</c>, quelle qu'en
-    /// soit l'extension usuelle, posé à plat ou dans un sous-dossier. Rien à régler, rien à cliquer
-    /// — importer un pack et renommer le modèle qu'on garde suffit.</item>
-    /// </list>
+    /// <b>Rien ne s'habille qui n'ait été demandé, rôle par rôle.</b> Le catalogue d'art décide seul,
+    /// par le mode d'ajustement de la ligne — voir <see cref="ArtFit"/>, qui dit aussi pourquoi. Un
+    /// modèle déposé sous <see cref="ModelsFolder"/> ne fait rien tant que son rôle est éteint : la
+    /// convention de nom sert à trouver le fichier, jamais à décider qu'on le porte. C'est ce qui
+    /// permet d'habiller le jeu un lot à la fois, de le regarder tourner, et de passer au suivant.
     /// </summary>
     public static class ArtDresser
     {
         /// <summary>Le catalogue, seul asset que le montage renseigne sans jamais l'écraser.</summary>
         public const string CatalogPath = CatalogBuilder.SettingsFolder + "/ArtCatalog.asset";
 
-        /// <summary>Où poser un modèle pour qu'il soit pris sans rien régler : un fichier par rôle.</summary>
+        /// <summary>Où poser un modèle pour qu'il soit trouvé sans rien régler : un fichier par rôle.</summary>
         public const string ModelsFolder = "Assets/Art/Models";
 
         /// <summary>
@@ -48,21 +45,16 @@ namespace Donjon.Editor
         /// </summary>
         private static readonly string[] s_extensions = { ".prefab", ".fbx", ".obj", ".blend", ".glb", ".gltf" };
 
+        /// <summary>En deçà, une dimension est tenue pour nulle : un plan n'a pas d'épaisseur.</summary>
+        private const float Epsilon = 0.0001f;
+
         /// <summary>
-        /// Pose le modèle du rôle sur cet objet, s'il en existe un. Rend faux quand rien n'est
-        /// prévu — ce qui est le cas ordinaire, et laisse la primitive telle quelle.
+        /// Pose le modèle du rôle sur cette primitive, si le catalogue le demande. Rend faux quand
+        /// le rôle est éteint, ce qui est le cas ordinaire, et laisse la primitive telle quelle.
         /// </summary>
         public static bool Dress(GameObject target, string role)
         {
-            if (target == null || string.IsNullOrEmpty(role))
-            {
-                return false;
-            }
-
-            ArtEntry entry = FindEntry(role);
-            GameObject model = entry != null && entry.Model != null ? entry.Model : FindByConvention(role);
-
-            if (model == null)
+            if (target == null || !TryResolve(role, out ArtEntry entry, out GameObject model))
             {
                 return false;
             }
@@ -71,12 +63,13 @@ namespace Donjon.Editor
         }
 
         /// <summary>
-        /// Pose un modèle donné, sans passer par le catalogue. Sépare ce qui se décide — quel modèle
-        /// pour quel rôle — de ce qui se fait, et rend le second exerçable seul.
+        /// Pose un modèle donné sur une primitive, sans passer par le catalogue pour le choisir.
+        /// Sépare ce qui se décide — quel modèle pour quel rôle — de ce qui se fait, et rend le
+        /// second exerçable seul.
         /// </summary>
         public static bool Dress(GameObject target, GameObject model, ArtEntry entry)
         {
-            if (target == null || model == null)
+            if (target == null || model == null || entry == null || !entry.IsDressed)
             {
                 return false;
             }
@@ -90,45 +83,60 @@ namespace Donjon.Editor
                 return false;
             }
 
-            GameObject instance = PrefabUtility.InstantiatePrefab(model) as GameObject;
-
-            if (instance == null)
+            if (!Place(target, model, entry, targetSize, targetCenter))
             {
-                instance = Object.Instantiate(model);
-            }
-
-            instance.name = ModelChildName;
-            instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(Euler(entry)));
-            Strip(instance, target.layer);
-            ImportedMaterialConverter.Convert(instance);
-
-            if (!TryWorldBounds(instance, out Bounds modelBounds))
-            {
-                Debug.LogWarning($"{nameof(ArtDresser)} : le modèle {model.name} n'a rien à afficher, {target.name} garde sa primitive.");
-                Object.DestroyImmediate(instance);
                 return false;
             }
 
-            float factor = Factor(entry, targetSize, modelBounds.size);
-            Vector3 natural = instance.transform.localScale;
-            Vector3 lossy = target.transform.lossyScale;
-
-            instance.transform.SetParent(target.transform, false);
-            instance.transform.localRotation = Quaternion.Euler(Euler(entry));
-            instance.transform.localPosition = Vector3.zero;
-
-            // L'échelle du parent est annulée avant d'appliquer la sienne : une primitive aplatie —
-            // le rat l'est d'un tiers en hauteur — écraserait sinon le modèle dans les mêmes
-            // proportions, et l'on aurait un beau modèle passé au rouleau.
-            instance.transform.localScale = new Vector3(
-                natural.x * factor / Safe(lossy.x),
-                natural.y * factor / Safe(lossy.y),
-                natural.z * factor / Safe(lossy.z));
-
-            Center(instance, targetCenter);
-            instance.transform.localPosition += Offset(entry);
-
             Undecorate(target);
+            return true;
+        }
+
+        /// <summary>
+        /// Habille un assemblage : un objet sans forme à lui, dont tout ce qui se voit est porté par
+        /// ses enfants. C'est le cas des armes, faites de quatre à huit primitives sous une racine
+        /// qui n'en est pas une.
+        ///
+        /// Il fallait un second chemin parce que le premier mesure le maillage de la primitive, et
+        /// qu'ici il n'y en a pas. Le reste est identique, y compris la règle : les morceaux sont
+        /// éteints et non détruits, si bien que retirer le modèle rend l'arme d'avant, et que la
+        /// sphère de détection qui porte les coups n'apprend jamais que quelque chose a changé.
+        /// </summary>
+        public static bool DressAssembly(GameObject root, string role)
+        {
+            if (root == null || !TryResolve(role, out ArtEntry entry, out GameObject model))
+            {
+                return false;
+            }
+
+            Undress(root);
+
+            // Mesuré dans le repère de la racine, et non dans celui du monde : une arme est tenue
+            // inclinée, et sa boîte alignée sur le monde serait bien plus grande que la lame — on
+            // habillerait une épée d'un modèle taillé pour sa diagonale.
+            if (!TryLocalBounds(root, out Bounds assembled))
+            {
+                return false;
+            }
+
+            if (!Place(root, model, entry, assembled.size, root.transform.TransformPoint(assembled.center)))
+            {
+                return false;
+            }
+
+            // Tout ce qui se voyait s'éteint, sauf le modèle qu'on vient de poser. Éteint et non
+            // détruit, pour la même raison qu'une primitive habillée : les morceaux portent le
+            // matériau de leur rôle, et ce sont eux que la teinte retrouve si le modèle s'en va.
+            Transform posed = root.transform.Find(ModelChildName);
+
+            foreach (Renderer part in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!part.transform.IsChildOf(posed))
+                {
+                    part.enabled = false;
+                }
+            }
+
             return true;
         }
 
@@ -149,6 +157,89 @@ namespace Donjon.Editor
             {
                 Object.DestroyImmediate(existing.gameObject);
             }
+        }
+
+        /// <summary>
+        /// Ce que le catalogue dit d'un rôle : sa ligne et son modèle, ou rien.
+        ///
+        /// <b>La garde de tout l'habillage tient dans ce <c>IsDressed</c>.</b> Un rôle qu'aucune
+        /// ligne ne déclare habillé s'arrête ici, avant même qu'on cherche un fichier — et un pack
+        /// entier déposé sous <see cref="ModelsFolder"/> reste sans effet jusqu'à ce qu'on l'ait
+        /// voulu ligne par ligne.
+        /// </summary>
+        private static bool TryResolve(string role, out ArtEntry entry, out GameObject model)
+        {
+            entry = null;
+            model = null;
+
+            if (string.IsNullOrEmpty(role))
+            {
+                return false;
+            }
+
+            entry = FindEntry(role);
+
+            if (entry == null || !entry.IsDressed)
+            {
+                return false;
+            }
+
+            model = entry.Model != null ? entry.Model : FindByConvention(role);
+            return model != null;
+        }
+
+        /// <summary>
+        /// Instancie le modèle, le met à la taille voulue et le pose au centre de ce qu'il habille.
+        /// Le seul endroit où un modèle prend sa place, que ce qu'il remplace soit une primitive ou
+        /// un assemblage.
+        /// </summary>
+        private static bool Place(
+            GameObject target,
+            GameObject model,
+            ArtEntry entry,
+            Vector3 targetSize,
+            Vector3 targetCenter)
+        {
+            GameObject instance = PrefabUtility.InstantiatePrefab(model) as GameObject;
+
+            if (instance == null)
+            {
+                instance = Object.Instantiate(model);
+            }
+
+            instance.name = ModelChildName;
+            instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(entry.Euler));
+            Strip(instance, target.layer);
+            ImportedMaterialConverter.Convert(instance);
+
+            // Mesuré après la correction d'orientation, et c'est voulu : un modèle couché qu'on
+            // redresse n'a plus la même hauteur, et c'est la hauteur d'après qu'on veut ajuster.
+            if (!TryWorldBounds(instance, out Bounds modelBounds))
+            {
+                Debug.LogWarning($"{nameof(ArtDresser)} : le modèle {model.name} n'a rien à afficher, {target.name} garde sa primitive.");
+                Object.DestroyImmediate(instance);
+                return false;
+            }
+
+            float factor = Factor(entry, targetSize, modelBounds.size);
+            Vector3 natural = instance.transform.localScale;
+            Vector3 lossy = target.transform.lossyScale;
+
+            instance.transform.SetParent(target.transform, false);
+            instance.transform.localRotation = Quaternion.Euler(entry.Euler);
+            instance.transform.localPosition = Vector3.zero;
+
+            // L'échelle du parent est annulée avant d'appliquer la sienne : une primitive aplatie —
+            // le rat l'est d'un tiers en hauteur — écraserait sinon le modèle dans les mêmes
+            // proportions, et l'on aurait un beau modèle passé au rouleau.
+            instance.transform.localScale = new Vector3(
+                natural.x * factor / Safe(lossy.x),
+                natural.y * factor / Safe(lossy.y),
+                natural.z * factor / Safe(lossy.z));
+
+            Center(instance, targetCenter);
+            instance.transform.localPosition += entry.Offset;
+            return true;
         }
 
         /// <summary>
@@ -176,6 +267,9 @@ namespace Donjon.Editor
         /// Cherche <c>Assets/Art/Models/&lt;Rôle&gt;</c>, une extension après l'autre. Par chemin
         /// direct et non par recherche dans la base : cette question se pose une fois par objet
         /// peint, et une recherche coûterait cent fois plus qu'une lecture qui échoue.
+        ///
+        /// Trouver n'est pas porter : on n'arrive ici que pour un rôle que le catalogue a déjà
+        /// déclaré habillé.
         /// </summary>
         private static GameObject FindByConvention(string role)
         {
@@ -309,31 +403,97 @@ namespace Donjon.Editor
         }
 
         /// <summary>
-        /// De combien grossir le modèle. Le plus petit des trois rapports : le modèle tient dans le
-        /// volume de la primitive au lieu d'en déborder, et garde ses proportions — un rat étiré
-        /// pour remplir une capsule aplatie serait pire que la capsule.
+        /// La boîte d'un assemblage, exprimée dans le repère de sa racine : les sommets de chaque
+        /// maillage y sont ramenés un à un. C'est plus long qu'une boîte du monde, et c'est le prix
+        /// de mesurer une épée inclinée comme une épée plutôt que comme sa diagonale.
+        /// </summary>
+        private static bool TryLocalBounds(GameObject root, out Bounds bounds)
+        {
+            bounds = default;
+            bool any = false;
+
+            foreach (MeshFilter filter in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null)
+                {
+                    continue;
+                }
+
+                Bounds mesh = filter.sharedMesh.bounds;
+
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    Vector3 point = mesh.center + Vector3.Scale(
+                        mesh.extents,
+                        new Vector3(
+                            (corner & 1) == 0 ? -1f : 1f,
+                            (corner & 2) == 0 ? -1f : 1f,
+                            (corner & 4) == 0 ? -1f : 1f));
+
+                    point = root.transform.InverseTransformPoint(filter.transform.TransformPoint(point));
+
+                    if (!any)
+                    {
+                        bounds = new Bounds(point, Vector3.zero);
+                        any = true;
+                        continue;
+                    }
+
+                    bounds.Encapsulate(point);
+                }
+            }
+
+            return any && bounds.size.sqrMagnitude > 0f;
+        }
+
+        /// <summary>
+        /// De combien grossir le modèle, d'après ce que le rôle demande. Voir <see cref="ArtFit"/> :
+        /// c'est là que chaque mode est justifié, et pourquoi il n'y en a pas un bon pour tout.
         /// </summary>
         private static float Factor(ArtEntry entry, Vector3 targetSize, Vector3 modelSize)
         {
-            float scale = entry != null ? entry.Scale : 1f;
+            float scale = entry.Scale;
 
-            if (entry != null && !entry.FitToShape)
+            switch (entry.Fit)
             {
-                return scale;
+                case ArtFit.Hauteur:
+                    return Usable(Ratio(targetSize.y, modelSize.y)) * scale;
+
+                case ArtFit.Longueur:
+                    return Usable(Ratio(Largest(targetSize), Largest(modelSize))) * scale;
+
+                case ArtFit.Volume:
+                    return Usable(Mathf.Min(
+                        Ratio(targetSize.x, modelSize.x),
+                        Ratio(targetSize.y, modelSize.y),
+                        Ratio(targetSize.z, modelSize.z))) * scale;
+
+                default:
+                    // Taille — et Aucun, qui n'arrive jamais jusqu'ici.
+                    return scale;
             }
-
-            float fit = Mathf.Min(
-                Ratio(targetSize.x, modelSize.x),
-                Ratio(targetSize.y, modelSize.y),
-                Ratio(targetSize.z, modelSize.z));
-
-            return (fit > 0f ? fit : 1f) * scale;
         }
 
         /// <summary>Un axe que le modèle n'occupe pas — une pancarte plate — ne contraint rien.</summary>
         private static float Ratio(float target, float model)
         {
-            return model > 0.0001f ? target / model : float.MaxValue;
+            return model > Epsilon ? target / model : float.MaxValue;
+        }
+
+        /// <summary>
+        /// Un rapport dont on peut se servir. Un modèle sans épaisseur sur tous ses axes rendrait
+        /// un rapport infini, et l'échelle infinie qui va avec : mieux vaut le poser tel quel et
+        /// le voir de travers que faire disparaître la scène autour.
+        /// </summary>
+        private static float Usable(float ratio)
+        {
+            return ratio > 0f && ratio < float.MaxValue ? ratio : 1f;
+        }
+
+        /// <summary>La plus grande dimension d'une boîte : sa longueur, quel que soit l'axe qui la porte.</summary>
+        private static float Largest(Vector3 size)
+        {
+            return Mathf.Max(size.x, Mathf.Max(size.y, size.z));
         }
 
         /// <summary>
@@ -394,10 +554,6 @@ namespace Donjon.Editor
             }
         }
 
-        private static Vector3 Euler(ArtEntry entry) => entry != null ? entry.Euler : Vector3.zero;
-
-        private static Vector3 Offset(ArtEntry entry) => entry != null ? entry.Offset : Vector3.zero;
-
-        private static float Safe(float scale) => Mathf.Abs(scale) > 0.0001f ? scale : 1f;
+        private static float Safe(float scale) => Mathf.Abs(scale) > Epsilon ? scale : 1f;
     }
 }

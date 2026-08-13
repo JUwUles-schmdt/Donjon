@@ -50,6 +50,47 @@ namespace Donjon.Tests.EditMode
         }
 
         [Test]
+        public void UnRoleNouveau_ArriveEteint()
+        {
+            ArtCatalog catalog = Catalogue();
+
+            catalog.Refresh(new[] { "CaveWall" });
+
+            // La garde de tout l'habillage. Sans elle, déposer un fichier nommé CaveWall.fbx sous
+            // Assets/Art/Models suffit à habiller les murs des cinq niveaux au montage suivant,
+            // sans que personne l'ait demandé — et c'est exactement ce qui les a cassés une fois.
+            Assert.IsTrue(catalog.TryGet("CaveWall", out ArtEntry mur));
+            Assert.AreEqual(ArtFit.Aucun, mur.Fit);
+            Assert.IsFalse(mur.IsDressed);
+        }
+
+        [Test]
+        public void UnMontage_NeTouchePasAuReglagePose()
+        {
+            ArtCatalog catalog = Catalogue(new ArtEntry("Rat", null, ArtFit.Hauteur));
+
+            catalog.Refresh(new[] { "Rat", "CaveWall" });
+
+            // Un réglage sans modèle est le cas ordinaire : le fichier est trouvé au nom du rôle,
+            // et ce que porte la ligne est le seul choix qui ait été fait à la main.
+            Assert.IsTrue(catalog.TryGet("Rat", out ArtEntry rat));
+            Assert.AreEqual(ArtFit.Hauteur, rat.Fit);
+        }
+
+        [Test]
+        public void UnRoleDisparuQuiPorteUnReglage_EstGardeEtNomme()
+        {
+            ArtCatalog catalog = Catalogue(new ArtEntry("RatRenomme", null, ArtFit.Hauteur));
+
+            IReadOnlyList<string> orphelins = catalog.Refresh(new[] { "CaveWall" });
+
+            // Un modèle lié n'est pas la seule chose qu'un montage ne saurait pas refaire : une
+            // orientation relevée au degré près en est une autre, et elle se perdrait sans bruit.
+            Assert.IsTrue(catalog.TryGet("RatRenomme", out _));
+            CollectionAssert.Contains(orphelins, "RatRenomme");
+        }
+
+        [Test]
         public void UnRoleDisparuSansModele_PerdSaLigne()
         {
             ArtCatalog catalog = Catalogue(new ArtEntry("MurOublie"));

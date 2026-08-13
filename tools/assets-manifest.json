@@ -147,6 +147,41 @@
     },
 
     {
+      "role": "Epee",
+      "source": "poly",
+      "id": "9lLmH8Et4K",
+      "titre": "Sword",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0",
+      "pourquoi": "Le role d'une arme est l'arme entiere, pas ses morceaux : WeaponSteel est la matiere d'une lame et les quatre armes se la partagent."
+    },
+    {
+      "role": "Rapiere",
+      "source": "poly",
+      "id": "ajOJ2NLz5m",
+      "titre": "Sword",
+      "auteur": "Quaternius",
+      "licence": "CC0 1.0",
+      "pourquoi": "La seconde epee du meme auteur, plus etroite : aucune rapiere libre trouvee, et ce qui distingue la rapiere a l'oeil est sa finesse."
+    },
+    {
+      "role": "Massue",
+      "source": "poly",
+      "id": "z59Foset56",
+      "titre": "Mace",
+      "auteur": "joney_lol",
+      "licence": "CC-BY 3.0"
+    },
+    {
+      "role": "Balai",
+      "source": "poly",
+      "id": "5dJ0_Qe5DJp",
+      "titre": "Simple Broom",
+      "auteur": "Garrett LeFever",
+      "licence": "CC-BY 3.0"
+    },
+
+    {
       "role": "Alien",
       "source": "kenney",
       "pack": "space-kit",

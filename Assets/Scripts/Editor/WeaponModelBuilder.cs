@@ -21,20 +21,38 @@ namespace Donjon.Editor
         /// <summary>Le cylindre primitif mesure deux unités de haut : sa longueur vaut deux fois son échelle.</summary>
         private const float CylinderScaleForLength = 0.5f;
 
-        /// <summary>Monte les trois armes et le balai sous le point d'ancrage donné.</summary>
+        /// <summary>
+        /// Monte les trois armes et le balai sous le point d'ancrage donné, puis habille chacune du
+        /// modèle de son rôle si le catalogue en demande un.
+        ///
+        /// L'habillage porte sur <b>l'arme entière</b>, et c'est tout l'objet de ces quatre lignes.
+        /// Les morceaux sont peints d'un rôle qui dit leur matière — <c>WeaponSteel</c>,
+        /// <c>WeaponGrip</c> — et que les quatre armes se partagent ; un modèle branché là
+        /// donnerait la même lame à l'épée, à la rapière et à la massue. Le rôle qui désigne une
+        /// épée est <c>Epee</c>, et il ne se peint nulle part : il ne vaut que pour l'assemblage.
+        ///
+        /// Les primitives restent dessous, seulement éteintes. Sans modèle prévu, rien ne change ;
+        /// avec, on retrouve le jeu d'avant en éteignant la ligne du catalogue.
+        /// </summary>
         public static void BuildAll(Transform anchor)
         {
-            BuildSword(anchor);
-            BuildRapier(anchor);
-            BuildMace(anchor);
-            BuildBroom(anchor);
+            Dress(BuildSword(anchor), WeaponType.Epee);
+            Dress(BuildRapier(anchor), WeaponType.Rapiere);
+            Dress(BuildMace(anchor), WeaponType.Massue);
+            Dress(BuildBroom(anchor), WeaponType.Balai);
+        }
+
+        /// <summary>Habille une arme montée, si son rôle est allumé dans le catalogue d'art.</summary>
+        private static void Dress(Transform root, WeaponType weaponType)
+        {
+            ArtDresser.DressAssembly(root.gameObject, weaponType.ToString());
         }
 
         /// <summary>
         /// L'épée : lame large, garde droite, pommeau lourd. C'est celle qui se tient en travers
         /// pendant une parade, d'où la garde marquée — c'est elle qu'on présente aux coups.
         /// </summary>
-        private static void BuildSword(Transform anchor)
+        private static Transform BuildSword(Transform anchor)
         {
             Transform root = CreateModel(anchor, WeaponType.Epee, new Vector3(-18f, -10f, 8f));
 
@@ -49,13 +67,15 @@ namespace Donjon.Editor
 
             Part(root, PrimitiveType.Cylinder, "WeaponSteel", Palette.WeaponSteel,
                 new Vector3(0f, 0f, 0.345f), s_lyingFlat, new Vector3(0.05f, 0.31f, 0.017f));
+
+            return root;
         }
 
         /// <summary>
         /// La rapière : tout en longueur, coquille arrondie, lame d'estoc. Sa silhouette annonce sa
         /// portée, la plus longue des trois, et sa fente droit devant.
         /// </summary>
-        private static void BuildRapier(Transform anchor)
+        private static Transform BuildRapier(Transform anchor)
         {
             Transform root = CreateModel(anchor, WeaponType.Rapiere, new Vector3(-12f, -6f, 0f));
 
@@ -70,13 +90,15 @@ namespace Donjon.Editor
 
             Part(root, PrimitiveType.Cylinder, "WeaponSteel", Palette.WeaponSteel,
                 new Vector3(0f, 0f, 0.4f), s_lyingFlat, Rod(0.022f, 0.68f));
+
+            return root;
         }
 
         /// <summary>
         /// La massue : manche court, tête cubique cloutée. Rien n'y est fin, ce qui se lit de loin
         /// et dit ce que fait son tour — écarter, et non trancher.
         /// </summary>
-        private static void BuildMace(Transform anchor)
+        private static Transform BuildMace(Transform anchor)
         {
             Transform root = CreateModel(anchor, WeaponType.Massue, new Vector3(-22f, -8f, 10f));
 
@@ -103,6 +125,8 @@ namespace Donjon.Editor
                     new Vector3(0f, 0f, 45f),
                     new Vector3(0.07f, 0.07f, 0.14f));
             }
+
+            return root;
         }
 
         /// <summary>
@@ -112,7 +136,7 @@ namespace Donjon.Editor
         /// Il est plus incliné que les trois autres, brosse vers le sol : c'est ce qui dit qu'on
         /// balaie et non qu'on se bat, avant même d'avoir donné le premier coup.
         /// </summary>
-        private static void BuildBroom(Transform anchor)
+        private static Transform BuildBroom(Transform anchor)
         {
             Transform root = CreateModel(anchor, WeaponType.Balai, new Vector3(-42f, -8f, 6f));
 
@@ -121,6 +145,8 @@ namespace Donjon.Editor
 
             Part(root, PrimitiveType.Cube, "BroomBristles", Palette.BroomBristles,
                 new Vector3(0f, 0f, 0.78f), Vector3.zero, new Vector3(0.3f, 0.07f, 0.16f));
+
+            return root;
         }
 
         /// <summary>

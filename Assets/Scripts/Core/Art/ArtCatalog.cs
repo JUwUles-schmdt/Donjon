@@ -56,9 +56,9 @@ namespace Donjon.Core.Art
         /// Refait la liste des rôles sans toucher aux modèles déjà posés.
         ///
         /// Trois sorts possibles pour une ligne : un rôle connu du montage la garde telle quelle ;
-        /// un rôle nouveau en gagne une, vide ; un rôle disparu perd la sienne — mais seulement si
-        /// elle ne porte aucun modèle. Une ligne orpheline qui porte un modèle est conservée et
-        /// signalée : mieux vaut une ligne inutile qu'une liaison perdue.
+        /// un rôle nouveau en gagne une, éteinte ; un rôle disparu perd la sienne — mais seulement
+        /// si elle ne porte rien. Une ligne orpheline qui porte un modèle ou un réglage est
+        /// conservée et signalée : mieux vaut une ligne inutile qu'une liaison perdue.
         /// </summary>
         public IReadOnlyList<string> Refresh(IEnumerable<string> roles)
         {
@@ -90,7 +90,7 @@ namespace Donjon.Core.Art
                     continue;
                 }
 
-                if (entry.Model != null)
+                if (entry.IsConfigured)
                 {
                     refreshed.Add(entry);
                     orphans.Add(entry.Role);

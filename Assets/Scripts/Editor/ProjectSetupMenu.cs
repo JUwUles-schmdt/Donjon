@@ -92,15 +92,19 @@ namespace Donjon.Editor
 
             foreach (ArtEntry entry in catalog.Entries)
             {
-                if (entry != null && entry.Model != null)
+                if (entry != null && entry.IsDressed)
                 {
                     dressed++;
                 }
             }
 
+            // Compté sur le mode d'ajustement et non sur le modèle lié : presque aucun rôle habillé
+            // n'a de modèle dans sa ligne, le fichier étant trouvé au nom sous Assets/Art/Models.
+            // Compter les liaisons aurait annoncé zéro rôle habillé sur un jeu entièrement habillé.
             Debug.Log($"Donjon : catalogue d'art à jour. {catalog.Entries.Count} rôles, dont {dressed} habillés. "
-                      + $"Modèles pris aussi par convention de nom dans {ArtDresser.ModelsFolder}. "
-                      + "Repasse « Monter le projet » pour les voir dans les scènes.");
+                      + $"Un rôle reste éteint tant que son mode d'ajustement vaut Aucun, quel que soit "
+                      + $"le modèle posé dans {ArtDresser.ModelsFolder}. "
+                      + "Repasse « Monter le projet » pour voir le résultat dans les scènes.");
         }
 
         /// <summary>

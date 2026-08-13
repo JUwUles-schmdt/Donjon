@@ -1,5 +1,11 @@
 Donjon — assets tiers
 
+Garrett LeFever
+  - Simple Broom — CC-BY 3.0 — https://poly.pizza/m/5dJ0_Qe5DJp
+
+joney_lol
+  - Mace — CC-BY 3.0 — https://poly.pizza/m/z59Foset56
+
 Kenney
   - alien.fbx — CC0 1.0 — https://kenney.nl/assets/space-kit
   - confirmation_001.ogg — CC0 1.0 — https://kenney.nl/assets/interface-sounds
@@ -41,4 +47,5 @@ Quaternius
   - Pirate Captain — CC0 1.0 — https://poly.pizza/m/sN18LyyHAU
   - Rat — CC0 1.0 — https://poly.pizza/m/iltq5bVNaV
   - Shark — CC0 1.0 — https://poly.pizza/m/AyHTK3zUSG
+  - Sword — CC0 1.0 — https://poly.pizza/m/9lLmH8Et4K
   - Yeti — CC0 1.0 — https://poly.pizza/m/xtMYEVzyw0

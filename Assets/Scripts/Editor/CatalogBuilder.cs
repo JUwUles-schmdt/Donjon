@@ -305,10 +305,23 @@ namespace Donjon.Editor
         }
 
         /// <summary>
-        /// Les rôles que le montage sait peindre, un par matériau écrit dans la palette.
+        /// Les rôles que le montage sait habiller : un par matériau écrit dans la palette, plus un
+        /// par arme.
+        ///
+        /// Les armes font exception parce qu'elles n'ont pas de matériau à elles. Une épée est un
+        /// assemblage de quatre primitives — lame, garde, poignée, pommeau — chacune peinte de son
+        /// propre rôle, et aucun de ces quatre-là ne désigne l'épée. Un modèle d'épée qui se
+        /// brancherait sur <c>WeaponSteel</c> remplacerait la lame de la rapière et celle de la
+        /// massue par la même, ce qui n'a pas de sens. Le rôle qu'il faut est l'arme entière, et le
+        /// seul endroit où ce vocabulaire est déjà tenu juste est <see cref="WeaponType"/> lui-même.
         /// </summary>
         private static IEnumerable<string> PaintedRoles()
         {
+            foreach (string weapon in System.Enum.GetNames(typeof(WeaponType)))
+            {
+                yield return weapon;
+            }
+
             if (!Directory.Exists(MaterialBuilder.MaterialsFolder))
             {
                 yield break;
