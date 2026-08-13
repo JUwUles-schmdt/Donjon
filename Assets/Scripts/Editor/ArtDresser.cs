@@ -222,6 +222,18 @@ namespace Donjon.Editor
             }
 
             float factor = Factor(entry, targetSize, modelBounds.size);
+
+            if (!Plausible(factor, modelBounds.size, targetSize))
+            {
+                Debug.LogError(
+                    $"{nameof(ArtDresser)} : le modèle {model.name} sortirait à "
+                    + $"{(modelBounds.size * factor).ToString("F3")} pour une primitive de "
+                    + $"{targetSize.ToString("F3")} — mesure douteuse, {target.name} garde sa primitive. "
+                    + $"Corrige le mode ou l'échelle de son rôle dans {CatalogPath}.");
+                Object.DestroyImmediate(instance);
+                return false;
+            }
+
             Vector3 natural = instance.transform.localScale;
             Vector3 lossy = target.transform.lossyScale;
 
@@ -377,20 +389,22 @@ namespace Donjon.Editor
         /// La boîte qui contient tout ce qu'un objet affiche, exprimée dans le repère demandé —
         /// celui du monde quand <paramref name="space"/> est nul, sinon celui d'une racine.
         ///
-        /// <b>Mesurée sur les maillages, jamais sur <c>Renderer.bounds</c></b>, qui est la boîte du
-        /// monde entretenue par le moteur et ne vaut rien tant que l'objet n'a pas été affiché. Le
-        /// montage habille des objets éteints : le minotaure et l'alien sont désactivés en fin de
-        /// montage, et un second passage les retrouve tels quels. Sur une boîte vide, le
-        /// recentrage renonce en silence, et un modèle dont le pivot est aux pieds s'enfonce de la
-        /// moitié de sa hauteur dans le sol — on croit alors à un défaut de terrain.
+        /// <b>Deux relevés selon la nature du rendu, et il a fallu se tromper deux fois pour trouver
+        /// lesquels.</b>
         ///
-        /// Les sommets sont ramenés un à un dans le repère voulu, ce qui coûte huit points par
-        /// maillage. C'est le prix de mesurer une épée inclinée comme une épée et non comme sa
-        /// diagonale, et de ne dépendre d'aucun état d'affichage.
+        /// Un maillage ordinaire se mesure sur son maillage, dans le repère de son objet : c'est
+        /// exact, et c'est ce qui permet de mesurer une épée inclinée comme une épée plutôt que
+        /// comme sa diagonale.
         ///
-        /// Un système de particules n'apparaît pas ici, faute de maillage à lui : le compter
-        /// donnerait une boîte tantôt vide, tantôt immense, et un modèle qui change de taille à
-        /// chaque montage.
+        /// Une peau se mesure sur sa boîte du monde, et sur rien d'autre. Ses sommets vivent dans
+        /// l'espace de liaison du squelette, ses os portent l'échelle, et sa boîte locale n'est
+        /// exprimée dans aucun des deux : composer l'un de ces relevés à la main revient à
+        /// appliquer deux fois une échelle qu'on ne voit pas. Le rat en est sorti deux cent
+        /// cinquante fois trop petit, c'est-à-dire invisible. <c>Renderer.bounds</c> est du monde
+        /// sans ambiguïté, et c'est le moteur qui l'a composée.
+        ///
+        /// Un système de particules n'apparaît dans ni l'un ni l'autre : le compter donnerait une
+        /// boîte tantôt vide, tantôt immense, et un modèle qui change de taille à chaque montage.
         /// </summary>
         private static bool TryMeasure(GameObject root, Transform space, out Bounds bounds)
         {
@@ -409,7 +423,15 @@ namespace Donjon.Editor
             {
                 if (skinned.sharedMesh != null)
                 {
-                    Accumulate(skinned.transform, SkinBounds(skinned), space, ref bounds, ref any);
+                    // Une peau se mesure sur sa boîte du monde, et sur rien d'autre.
+                    //
+                    // Ni son maillage ni sa boîte locale ne vivent dans le repère de son rendu : les
+                    // sommets d'une peau sont exprimés dans l'espace de liaison du squelette, et les
+                    // os portent l'échelle. Les composer à la main, c'est appliquer deux fois une
+                    // échelle qu'on ne voit pas — le rat en est sorti deux cent cinquante fois trop
+                    // petit, c'est-à-dire invisible. <c>Renderer.bounds</c> est du monde, sans
+                    // ambiguïté, et c'est le moteur qui l'a composée.
+                    Accumulate(null, skinned.bounds, space, ref bounds, ref any);
                 }
             }
 
@@ -417,44 +439,12 @@ namespace Donjon.Editor
         }
 
         /// <summary>
-        /// La boîte d'une peau, cuite à la pose de repos plutôt que lue sur ses métadonnées.
+        /// Ajoute les huit sommets d'une boîte, ramenés dans le repère voulu.
         ///
-        /// <b>C'est ce qui a rendu les rats trois fois trop petits et flottants.</b> Ni
-        /// <c>sharedMesh.bounds</c> ni <c>localBounds</c> ne sont exprimés dans le repère du rendu :
-        /// pour un modèle sorti de Blender, ils vivent dans le repère de liaison du squelette, où
-        /// l'axe vertical est Z et non Y. Le rat y mesure 0,070 en longueur et 0,023 en hauteur ;
-        /// lue ainsi, sa hauteur valait sa longueur, trois fois trop, et l'ajustement le réduisait
-        /// d'autant — dans une boîte trois fois trop haute, au milieu de laquelle son corps
-        /// paraissait léviter. Les bipèdes, presque aussi larges que hauts, ne le montraient pas.
-        ///
-        /// <see cref="SkinnedMeshRenderer.BakeMesh"/> rend les sommets tels qu'ils s'affichent, dans
-        /// le repère du rendu. C'est un maillage jeté aussitôt, et le seul relevé qui ne suppose
-        /// rien de la façon dont le modèle a été exporté.
+        /// <paramref name="frame"/> est le repère où la boîte est exprimée, ou <c>null</c> quand
+        /// elle est déjà celle du monde. <paramref name="space"/> est celui où l'on veut le
+        /// résultat, ou <c>null</c> pour le monde.
         /// </summary>
-        private static Bounds SkinBounds(SkinnedMeshRenderer skinned)
-        {
-            Mesh baked = new Mesh();
-
-            try
-            {
-                skinned.BakeMesh(baked);
-
-                if (baked.vertexCount > 0)
-                {
-                    return baked.bounds;
-                }
-            }
-            finally
-            {
-                Object.DestroyImmediate(baked);
-            }
-
-            // Une peau qu'on ne sait pas cuire garde son relevé d'origine : mieux vaut une taille
-            // approchée, que le catalogue corrige, qu'un modèle sans taille du tout.
-            return skinned.localBounds;
-        }
-
-        /// <summary>Ajoute les huit sommets d'une boîte, ramenés du repère où elle vit à celui voulu.</summary>
         private static void Accumulate(Transform frame, Bounds box, Transform space, ref Bounds bounds, ref bool any)
         {
             for (int corner = 0; corner < 8; corner++)
@@ -466,7 +456,10 @@ namespace Donjon.Editor
                         (corner & 2) == 0 ? -1f : 1f,
                         (corner & 4) == 0 ? -1f : 1f));
 
-                point = frame.TransformPoint(point);
+                if (frame != null)
+                {
+                    point = frame.TransformPoint(point);
+                }
 
                 if (space != null)
                 {
@@ -510,6 +503,35 @@ namespace Donjon.Editor
                     // Taille — et Aucun, qui n'arrive jamais jusqu'ici.
                     return scale;
             }
+        }
+
+        /// <summary>
+        /// Si la taille qui va sortir a un rapport crédible avec la primitive qu'elle habille.
+        ///
+        /// <b>Ce contrôle est la leçon d'un rat invisible.</b> Une mesure fausse ne se voit pas :
+        /// elle rend un facteur, le facteur rend un modèle, et le modèle est posé — deux cent
+        /// cinquante fois trop petit, avec la primitive éteinte par-dessus le marché. On perd alors
+        /// une créature entière sans qu'aucune erreur soit signalée, et l'on cherche du côté du
+        /// catalogue ou du fichier.
+        ///
+        /// La bande est large à dessein — d'un vingtième à cinq fois la primitive. Il ne s'agit pas
+        /// de juger du goût : un modèle qui déborde un peu de son collisionneur est voulu, et
+        /// l'échelle du rôle sert justement à cela. Il s'agit d'attraper ce qui n'a plus aucun
+        /// rapport avec ce qu'on habille, c'est-à-dire une mesure qui s'est trompée d'ordre de
+        /// grandeur. Dans ce cas la primitive reste, et le jeu reste jouable.
+        /// </summary>
+        private static bool Plausible(float factor, Vector3 modelSize, Vector3 targetSize)
+        {
+            float sorti = Largest(modelSize) * factor;
+            float attendu = Largest(targetSize);
+
+            if (sorti <= Epsilon || attendu <= Epsilon)
+            {
+                return false;
+            }
+
+            float rapport = sorti / attendu;
+            return rapport > 0.05f && rapport < 5f;
         }
 
         /// <summary>Un axe que le modèle n'occupe pas — une pancarte plate — ne contraint rien.</summary>
