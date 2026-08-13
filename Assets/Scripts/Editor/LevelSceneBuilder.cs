@@ -1086,14 +1086,26 @@ namespace Donjon.Editor
         {
             GameObject go = EnsurePrimitive("Minotaur", PrimitiveType.Capsule, new Vector3(0f, -50f, 0f));
             go.transform.localScale = new Vector3(2.6f, 2.6f, 2.6f);
-            MaterialBuilder.Paint(go, "Minotaur", Palette.Minotaur);
+            bool dressed = MaterialBuilder.Paint(go, "Minotaur", Palette.Minotaur);
 
             EnsureComponent<EnemyTelegraph>(go);
 
             // Les cornes, à hauteur de tête et de part et d'autre : c'est tout ce qui le distingue
             // d'une capsule, et c'est assez pour qu'on sache de loin ce qui vient d'entrer.
-            BuildHorn(go.transform, "HornLeft", -1f);
-            BuildHorn(go.transform, "HornRight", 1f);
+            //
+            // Elles ne valent donc que tant qu'il est une capsule. Un modèle posé sur le corps porte
+            // les siennes, et celles-ci resteraient deux cubes flottant aux tempes ; on les retire
+            // alors, y compris celles qu'un montage antérieur a laissées.
+            if (dressed)
+            {
+                DestroyChild(go.transform, "HornLeft");
+                DestroyChild(go.transform, "HornRight");
+            }
+            else
+            {
+                BuildHorn(go.transform, "HornLeft", -1f);
+                BuildHorn(go.transform, "HornRight", 1f);
+            }
 
             AdaptiveAlien alien = EnsureComponent<AdaptiveAlien>(go);
             EditorSerialization.SetFloat(alien, "_maxHealth", 420f);
@@ -3112,6 +3124,21 @@ namespace Donjon.Editor
             if (go != null)
             {
                 Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>
+        /// Retire un enfant posé par un montage antérieur. Jumelle de <see cref="DestroyByName"/>
+        /// pour ce qui pend sous un objet plutôt qu'à la racine : un morceau qu'on cesse de monter
+        /// resterait sinon en place, et un modèle habillé le garderait planté dedans.
+        /// </summary>
+        private static void DestroyChild(Transform parent, string name)
+        {
+            Transform child = parent.Find(name);
+
+            if (child != null)
+            {
+                Object.DestroyImmediate(child.gameObject);
             }
         }
 

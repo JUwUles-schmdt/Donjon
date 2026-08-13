@@ -28,26 +28,31 @@ namespace Donjon.Editor
         /// C'est aussi, et pour la même raison, le seul endroit du montage où un modèle importé
         /// vient remplacer une primitive : tout ce qui se voit passe ici avec le nom de son rôle en
         /// main. Voir <see cref="ArtDresser"/> — sans modèle prévu, rien ne change.
+        ///
+        /// Rend vrai quand un modèle a effectivement pris la place. Presque tous les appelants
+        /// l'ignorent, et c'est bien ainsi ; il ne sert qu'à ceux qui complètent une primitive de
+        /// morceaux dont un modèle rend le port inutile — les cornes du minotaure, qu'un démon
+        /// habillé porterait alors en double, aux tempes et en cubes.
         /// </summary>
-        public static void Paint(GameObject go, string role, Color color)
+        public static bool Paint(GameObject go, string role, Color color)
         {
             if (go == null)
             {
-                return;
+                return false;
             }
 
             Renderer renderer = go.GetComponent<Renderer>();
 
             if (renderer == null)
             {
-                return;
+                return false;
             }
 
             // Le matériau est écrit même quand un modèle va prendre la place : la palette reste
             // complète, c'est elle qui tient la liste des rôles habillables, et retirer le modèle
             // doit rendre le jeu exactement tel qu'il était.
             renderer.sharedMaterial = Get(role, color);
-            ArtDresser.Dress(go, role);
+            return ArtDresser.Dress(go, role);
         }
 
         /// <summary>

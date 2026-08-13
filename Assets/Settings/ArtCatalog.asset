@@ -39,7 +39,7 @@ MonoBehaviour:
     _offset: {x: 0, y: 0, z: 0}
   - _role: Alien
     _model: {fileID: 0}
-    _fit: 0
+    _fit: 1
     _scale: 1
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
@@ -105,7 +105,7 @@ MonoBehaviour:
     _offset: {x: 0, y: 0, z: 0}
   - _role: Brigand
     _model: {fileID: 0}
-    _fit: 0
+    _fit: 1
     _scale: 1
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
@@ -135,7 +135,7 @@ MonoBehaviour:
     _offset: {x: 0, y: 0, z: 0}
   - _role: Captive
     _model: {fileID: 0}
-    _fit: 0
+    _fit: 1
     _scale: 1
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
@@ -291,13 +291,13 @@ MonoBehaviour:
     _offset: {x: 0, y: 0, z: 0}
   - _role: Megalodon
     _model: {fileID: 0}
-    _fit: 0
+    _fit: 2
     _scale: 1
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
   - _role: Minotaur
     _model: {fileID: 0}
-    _fit: 0
+    _fit: 1
     _scale: 1
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
@@ -309,7 +309,7 @@ MonoBehaviour:
     _offset: {x: 0, y: 0, z: 0}
   - _role: Pirate
     _model: {fileID: 0}
-    _fit: 0
+    _fit: 1
     _scale: 1
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
@@ -423,7 +423,7 @@ MonoBehaviour:
     _offset: {x: 0, y: 0, z: 0}
   - _role: VaultBeast
     _model: {fileID: 0}
-    _fit: 0
+    _fit: 1
     _scale: 1
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}

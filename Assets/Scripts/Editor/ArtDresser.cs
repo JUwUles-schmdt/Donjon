@@ -114,7 +114,7 @@ namespace Donjon.Editor
             // Mesuré dans le repère de la racine, et non dans celui du monde : une arme est tenue
             // inclinée, et sa boîte alignée sur le monde serait bien plus grande que la lame — on
             // habillerait une épée d'un modèle taillé pour sa diagonale.
-            if (!TryLocalBounds(root, out Bounds assembled))
+            if (!TryMeasure(root, root.transform, out Bounds assembled))
             {
                 return false;
             }
@@ -214,7 +214,7 @@ namespace Donjon.Editor
 
             // Mesuré après la correction d'orientation, et c'est voulu : un modèle couché qu'on
             // redresse n'a plus la même hauteur, et c'est la hauteur d'après qu'on veut ajuster.
-            if (!TryWorldBounds(instance, out Bounds modelBounds))
+            if (!TryMeasure(instance, null, out Bounds modelBounds))
             {
                 Debug.LogWarning($"{nameof(ArtDresser)} : le modèle {model.name} n'a rien à afficher, {target.name} garde sa primitive.");
                 Object.DestroyImmediate(instance);
@@ -373,77 +373,79 @@ namespace Donjon.Editor
             return true;
         }
 
-        /// <summary>La boîte qui contient tout ce que le modèle affiche, maillages animés compris.</summary>
-        private static bool TryWorldBounds(GameObject instance, out Bounds bounds)
-        {
-            bounds = default;
-            bool any = false;
-
-            foreach (Renderer renderer in instance.GetComponentsInChildren<Renderer>())
-            {
-                if (renderer is ParticleSystemRenderer)
-                {
-                    // Un système de particules n'a pas de taille au repos : le compter donnerait une
-                    // boîte tantôt vide, tantôt immense, et un modèle qui change de taille à chaque
-                    // montage.
-                    continue;
-                }
-
-                if (!any)
-                {
-                    bounds = renderer.bounds;
-                    any = true;
-                    continue;
-                }
-
-                bounds.Encapsulate(renderer.bounds);
-            }
-
-            return any && bounds.size.sqrMagnitude > 0f;
-        }
-
         /// <summary>
-        /// La boîte d'un assemblage, exprimée dans le repère de sa racine : les sommets de chaque
-        /// maillage y sont ramenés un à un. C'est plus long qu'une boîte du monde, et c'est le prix
-        /// de mesurer une épée inclinée comme une épée plutôt que comme sa diagonale.
+        /// La boîte qui contient tout ce qu'un objet affiche, exprimée dans le repère demandé —
+        /// celui du monde quand <paramref name="space"/> est nul, sinon celui d'une racine.
+        ///
+        /// <b>Mesurée sur les maillages, jamais sur <c>Renderer.bounds</c></b>, qui est la boîte du
+        /// monde entretenue par le moteur et ne vaut rien tant que l'objet n'a pas été affiché. Le
+        /// montage habille des objets éteints : le minotaure et l'alien sont désactivés en fin de
+        /// montage, et un second passage les retrouve tels quels. Sur une boîte vide, le
+        /// recentrage renonce en silence, et un modèle dont le pivot est aux pieds s'enfonce de la
+        /// moitié de sa hauteur dans le sol — on croit alors à un défaut de terrain.
+        ///
+        /// Les sommets sont ramenés un à un dans le repère voulu, ce qui coûte huit points par
+        /// maillage. C'est le prix de mesurer une épée inclinée comme une épée et non comme sa
+        /// diagonale, et de ne dépendre d'aucun état d'affichage.
+        ///
+        /// Un système de particules n'apparaît pas ici, faute de maillage à lui : le compter
+        /// donnerait une boîte tantôt vide, tantôt immense, et un modèle qui change de taille à
+        /// chaque montage.
         /// </summary>
-        private static bool TryLocalBounds(GameObject root, out Bounds bounds)
+        private static bool TryMeasure(GameObject root, Transform space, out Bounds bounds)
         {
             bounds = default;
             bool any = false;
 
             foreach (MeshFilter filter in root.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (filter.sharedMesh == null)
+                if (filter.sharedMesh != null && filter.GetComponent<MeshRenderer>() != null)
                 {
-                    continue;
+                    Accumulate(filter.transform, filter.sharedMesh.bounds, space, ref bounds, ref any);
                 }
+            }
 
-                Bounds mesh = filter.sharedMesh.bounds;
-
-                for (int corner = 0; corner < 8; corner++)
+            foreach (SkinnedMeshRenderer skinned in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skinned.sharedMesh != null)
                 {
-                    Vector3 point = mesh.center + Vector3.Scale(
-                        mesh.extents,
-                        new Vector3(
-                            (corner & 1) == 0 ? -1f : 1f,
-                            (corner & 2) == 0 ? -1f : 1f,
-                            (corner & 4) == 0 ? -1f : 1f));
-
-                    point = root.transform.InverseTransformPoint(filter.transform.TransformPoint(point));
-
-                    if (!any)
-                    {
-                        bounds = new Bounds(point, Vector3.zero);
-                        any = true;
-                        continue;
-                    }
-
-                    bounds.Encapsulate(point);
+                    // La boîte locale et non celle du maillage : pour une peau, le maillage est
+                    // exprimé dans le repère de liaison du squelette, qui n'est pas celui du rendu.
+                    Accumulate(skinned.transform, skinned.localBounds, space, ref bounds, ref any);
                 }
             }
 
             return any && bounds.size.sqrMagnitude > 0f;
+        }
+
+        /// <summary>Ajoute les huit sommets d'une boîte, ramenés du repère où elle vit à celui voulu.</summary>
+        private static void Accumulate(Transform frame, Bounds box, Transform space, ref Bounds bounds, ref bool any)
+        {
+            for (int corner = 0; corner < 8; corner++)
+            {
+                Vector3 point = box.center + Vector3.Scale(
+                    box.extents,
+                    new Vector3(
+                        (corner & 1) == 0 ? -1f : 1f,
+                        (corner & 2) == 0 ? -1f : 1f,
+                        (corner & 4) == 0 ? -1f : 1f));
+
+                point = frame.TransformPoint(point);
+
+                if (space != null)
+                {
+                    point = space.InverseTransformPoint(point);
+                }
+
+                if (!any)
+                {
+                    bounds = new Bounds(point, Vector3.zero);
+                    any = true;
+                    continue;
+                }
+
+                bounds.Encapsulate(point);
+            }
         }
 
         /// <summary>
@@ -503,7 +505,7 @@ namespace Donjon.Editor
         /// </summary>
         private static void Center(GameObject instance, Vector3 targetCenter)
         {
-            if (TryWorldBounds(instance, out Bounds placed))
+            if (TryMeasure(instance, null, out Bounds placed))
             {
                 instance.transform.position += targetCenter - placed.center;
             }

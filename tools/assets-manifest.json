@@ -318,7 +318,7 @@
   "vides": [
     {
       "roles": ["WeaponSteel", "WeaponGuard", "WeaponGrip", "MaceHead", "BroomHandle", "BroomBristles"],
-      "pourquoi": "Ces roles sont des morceaux, pas des objets : WeaponModelBuilder assemble chaque arme de plusieurs primitives, et le meme role sert a plusieurs armes. Un modele d'epee entiere pose la donnerait trois epees emboitees par arme."
+      "pourquoi": "Ces roles sont des morceaux, pas des objets : WeaponModelBuilder assemble chaque arme de plusieurs primitives, et le meme role sert a plusieurs armes - un modele d'epee pose sur WeaponSteel donnerait la meme lame a l'epee, a la rapiere et a la massue. Les armes sont habillees depuis le 2026-08-13, mais par leur propre role - Epee, Rapiere, Massue, Balai, le nom du WeaponType - et par ArtDresser.DressAssembly, qui mesure l'assemblage entier. Ces six morceaux-la restent donc sans modele, et c'est leur materiau qui sert encore quand l'arme n'est pas habillee."
     },
     {
       "roles": ["ShipHull", "ShipMast", "ShipSail", "ShipRail", "ShipHelm", "GhostShip", "GhostMast", "GhostSail", "PirateSail", "Skiff", "BoardingSkiff"],
@@ -342,7 +342,7 @@
     },
     {
       "roles": ["Ground", "Sea", "Boundary", "FinishZone", "ArenaSand", "Shockwave", "Sweep", "CompassDial", "CompassNeedle", "MinotaurHorn"],
-      "pourquoi": "Rien a gagner a devenir un maillage : sols et limites de terrain se repeteraient en tuiles visibles, et les autres sont des reperes ou des effets, pas des objets."
+      "pourquoi": "Rien a gagner a devenir un maillage : sols et limites de terrain se repeteraient en tuiles visibles, et les autres sont des reperes ou des effets, pas des objets. MinotaurHorn est un cas a part : les cornes ne servaient qu'a distinguer une capsule d'une bete, et le modele du minotaure - un demon - porte les siennes. LevelSceneBuilder ne les monte plus quand le corps est habille, et retire celles d'un montage anterieur."
     },
     {
       "roles": ["ArenaStands", "ArmoryRack", "AlienArmoryRack", "Cart", "DustPile", "Cobweb", "CaveCrate", "CaveCistern", "ShopCounter", "QuestBoard", "CageBar"],
