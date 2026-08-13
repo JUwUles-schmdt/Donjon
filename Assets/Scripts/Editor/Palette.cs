@@ -80,6 +80,22 @@ namespace Donjon.Editor
 
         // --- Haute mer ---
         public static readonly Color Sea = new Color(0.12f, 0.3f, 0.5f);
+
+        /// <summary>
+        /// Les reliefs du tour d'horizon. Sombres et froids, presque décolorés : à cette distance
+        /// une montagne n'a plus de couleur propre, elle n'est qu'une découpe sur le ciel. C'est
+        /// aussi ce qui la tient à sa place — une crête colorée se lirait comme une île qu'on peut
+        /// atteindre, et l'on partirait vers un bord qui recule toujours.
+        /// </summary>
+        public static readonly Color Horizon = new Color(0.19f, 0.22f, 0.3f);
+
+        /// <summary>
+        /// Les étoiles. Blanches à peine bleutées, et c'est tout ce qu'on leur demande : elles ne
+        /// portent pas de matière, ne s'éclairent pas, et n'ont d'autre rôle que de donner au ciel
+        /// des points fixes contre lesquels un virement de bord se voit.
+        /// </summary>
+        public static readonly Color Star = new Color(0.92f, 0.94f, 1f);
+
         public static readonly Color ShipHull = new Color(0.42f, 0.27f, 0.15f);
 
         /// <summary>Les mâts et les vergues, d'un bois plus clair que la coque goudronnée.</summary>

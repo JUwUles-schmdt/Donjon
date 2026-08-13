@@ -51,6 +51,21 @@ namespace Donjon.Gameplay.Levels.Pirate
         [Tooltip("Les gardiens possibles de l'arrivée. Un seul est réveillé, tiré au sort.")]
         [SerializeField] private List<PirateBoss> _bosses = new List<PirateBoss>();
 
+        [Header("Tracé de la mer")]
+        [Tooltip("Les chaloupes d'abordage, replacées à chaque traversée. Semées dans la scène, jamais instanciées.")]
+        [SerializeField] private List<Transform> _skiffs = new List<Transform>();
+
+        /// <summary>
+        /// La graine du tracé, ou zéro tant qu'elle n'est pas connue.
+        ///
+        /// Chez l'hôte elle est tirée au démarrage ; chez un client elle arrive par le canal, et
+        /// peut arriver <b>avant</b> le démarrage — le canal écoute dès le chargement de la scène.
+        /// D'où la mémoire : le tracé s'applique dès qu'on a les deux, dans l'ordre où ils viennent.
+        /// </summary>
+        private int _routeSeed;
+
+        private bool _routeApplied;
+
         private float _hullLeft;
         private PirateBoss _boss;
         private ShipController _shipController;
@@ -121,6 +136,9 @@ namespace Donjon.Gameplay.Levels.Pirate
             // qu'une traversée reprise ne parte pas sur la suite de celle d'avant.
             SessionRandom.BeginLevel(Definition != null ? Definition.Id : gameObject.scene.name);
 
+            // Le tracé repart de zéro : une traversée reprise ne garde pas la mer de la précédente.
+            _routeApplied = false;
+
             // Les trois gardiens dorment jusqu'au tirage : monté éveillé, celui du fond de carte
             // canonnerait le navire depuis le départ.
             foreach (PirateBoss boss in _bosses)
@@ -133,7 +151,25 @@ namespace Donjon.Gameplay.Levels.Pirate
 
             if (NetworkAuthority.IsHost)
             {
+                // L'hôte tire la mer et la dit avant tout le reste : le gardien qu'il annoncera
+                // ensuite se tient à l'arrivée, dont la place vient d'être décidée.
+                //
+                // Tiré à partir de un, jamais zéro : zéro est ici le mot pour « je ne connais pas
+                // encore le tracé », et une graine nulle serait donc une mer que personne ne pose —
+                // l'hôte n'appliquant rien, les clients attendant une annonce déjà passée, et
+                // l'arrivée restant là où le montage l'avait laissée. Une chance sur deux
+                // milliards, mais qui ne se reproduirait jamais et ne se diagnostiquerait pas.
+                _routeSeed = 1 + SessionRandom.Level.Next(int.MaxValue - 1);
+                ApplyRoute();
+                AnnounceRoute();
                 return;
+            }
+
+            // Un client dont la graine est déjà arrivée pose sa mer maintenant : le canal écoute
+            // depuis le chargement de la scène, et l'annonce a pu précéder le démarrage.
+            if (_routeSeed != 0)
+            {
+                ApplyRoute();
             }
 
             if (_reportedHull >= 0f)
@@ -313,6 +349,56 @@ namespace Donjon.Gameplay.Levels.Pirate
             NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
         }
 
+        /// <summary>Dit la graine du tracé. Quatre octets, d'où six chaloupes et une arrivée.</summary>
+        private void AnnounceRoute()
+        {
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)LevelStateAspect.TraceDeLaMer);
+            writer.WriteInt(_routeSeed);
+            NetMessageRelay.Announce(NetMessageKind.EtatNiveau, 0u, writer);
+        }
+
+        /// <summary>
+        /// Pose la mer : l'arrivée là où le tirage la met, les chaloupes semées autour de la route
+        /// et d'autant plus serrées qu'on approche du bout.
+        ///
+        /// Rejouable sans dommage, et c'est voulu : l'hôte l'applique en tirant, un client en
+        /// recevant, et l'ordre des deux n'est pas garanti. Le tracé ne dépend que de la graine,
+        /// donc l'appliquer deux fois donne deux fois la même mer.
+        ///
+        /// Les hauteurs ne sont pas touchées. Tout flotte, et c'est le montage qui a décidé à
+        /// quelle altitude — le tracé n'a d'avis que sur le plan d'eau.
+        /// </summary>
+        private void ApplyRoute()
+        {
+            if (_routeApplied || _routeSeed == 0)
+            {
+                return;
+            }
+
+            PirateRoute route = PirateRoute.Draw(_routeSeed, PirateRouteSettings.Default);
+            _routeApplied = true;
+
+            if (_finishZone != null)
+            {
+                Vector3 place = _finishZone.position;
+                _finishZone.position = new Vector3(route.Finish.X, place.y, route.Finish.Z);
+            }
+
+            int count = Mathf.Min(_skiffs.Count, route.Skiffs.Count);
+
+            for (int i = 0; i < count; i++)
+            {
+                if (_skiffs[i] == null)
+                {
+                    continue;
+                }
+
+                Vector3 place = _skiffs[i].position;
+                _skiffs[i].position = new Vector3(route.Skiffs[i].X, place.y, route.Skiffs[i].Z);
+            }
+        }
+
         private void OnLevelStateReceived(NetMessage message)
         {
             // L'hôte reçoit ses propres annonces : il vient de les appliquer en les décidant.
@@ -325,6 +411,26 @@ namespace Donjon.Gameplay.Levels.Pirate
 
             switch ((LevelStateAspect)reader.ReadByte())
             {
+                case LevelStateAspect.TraceDeLaMer:
+                    int seed = reader.ReadInt();
+
+                    if (!reader.IsIntact || seed == 0)
+                    {
+                        break;
+                    }
+
+                    _routeSeed = seed;
+
+                    // Posée tout de suite si le niveau tourne déjà, gardée sinon : le démarrage la
+                    // reprendra. C'est le même soin que pour le gardien, et pour la même raison —
+                    // le canal parle avant que la traversée s'ouvre.
+                    if (IsRunning)
+                    {
+                        ApplyRoute();
+                    }
+
+                    break;
+
                 case LevelStateAspect.PvCoque:
                     float hull = reader.ReadQuantized(HullScale);
 

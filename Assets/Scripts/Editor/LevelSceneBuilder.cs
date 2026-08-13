@@ -1685,6 +1685,7 @@ namespace Donjon.Editor
             PirateLevelController controller = EnsureComponent<PirateLevelController>(root);
 
             BuildSea();
+            BuildHorizon();
             GameObject ship = BuildShip(player);
 
             GameObject finish = EnsurePrimitive("FinishZone", PrimitiveType.Cylinder, new Vector3(0f, 0.05f, PirateRouteLength));
@@ -1765,6 +1766,84 @@ namespace Donjon.Editor
         /// La mer : un sol très étendu, et mortel. C'est lui qui fait du pont un abri et de la
         /// chute une sanction, là où un simple décor laissait traverser le niveau à pied.
         /// </summary>
+        /// <summary>
+        /// Ce qu'on voit au loin : des montagnes tout autour, et des étoiles au-dessus.
+        ///
+        /// <b>Ce n'est pas de l'ornement.</b> Une mer sans bord ni ciel ne donne aucun repère fixe,
+        /// et un navire qui vire n'y paraît pas virer — c'est ce qui faisait de la traversée une
+        /// avancée dans du vide. Des reliefs à l'horizon rendent le cap lisible sans rien dire de
+        /// la route, ce qui est exactement le partage voulu : la boussole tient le nord, les
+        /// prisonniers renseignent, et le décor ne fait que donner à l'œil de quoi se tenir.
+        ///
+        /// Tout est posé sur un cercle très large, sans collisionneur et hors de portée : rien de
+        /// ce qui est ici ne doit pouvoir être atteint, ni arrêter un boulet.
+        /// </summary>
+        private static void BuildHorizon()
+        {
+            GameObject root = EnsurePrimitive("Horizon", PrimitiveType.Cube, Vector3.zero);
+            RemoveCollider(root);
+            Renderer marker = root.GetComponent<Renderer>();
+
+            if (marker != null)
+            {
+                marker.enabled = false;
+            }
+
+            // Un tirage à graine fixe, et non le hasard du montage : deux montages successifs
+            // donneraient sinon deux horizons, et le dépôt verrait bouger une scène que personne
+            // n'a touchée.
+            System.Random draw = new System.Random(20260813);
+
+            float center = PirateRouteLength * 0.5f;
+            const float Ring = 1400f;
+
+            for (int i = 0; i < 34; i++)
+            {
+                float angle = (i / 34f) * Mathf.PI * 2f + (float)draw.NextDouble() * 0.09f;
+                float distance = Ring * (0.82f + (float)draw.NextDouble() * 0.36f);
+                float height = 90f + (float)draw.NextDouble() * 210f;
+                float width = height * (0.9f + (float)draw.NextDouble() * 1.1f);
+
+                // Une pyramide n'existe pas en primitive : un cube tourné d'un huitième de tour et
+                // aplati se lit comme une crête, ce qui suffit à cette distance.
+                GameObject peak = EnsurePrimitiveChild(root.transform, $"Peak{i}", PrimitiveType.Cube);
+                peak.transform.position = new Vector3(
+                    Mathf.Cos(angle) * distance,
+                    height * 0.5f - 20f,
+                    center + Mathf.Sin(angle) * distance);
+                peak.transform.localRotation = Quaternion.Euler(0f, 45f + (float)draw.NextDouble() * 40f, 0f);
+                peak.transform.localScale = new Vector3(width, height, width);
+                RemoveCollider(peak);
+                MaterialBuilder.Paint(peak, "Horizon", Palette.Horizon);
+            }
+
+            // Les étoiles : de petits quads très haut, sans éclairage. Elles ne portent pas de
+            // matière — une étoile texturée n'est plus une étoile.
+            for (int i = 0; i < 90; i++)
+            {
+                float angle = (float)draw.NextDouble() * Mathf.PI * 2f;
+                float pitch = 0.25f + (float)draw.NextDouble() * 0.7f;
+                float distance = Ring * 1.35f;
+                float size = 6f + (float)draw.NextDouble() * 16f;
+
+                GameObject star = EnsurePrimitiveChild(root.transform, $"Star{i}", PrimitiveType.Quad);
+                star.transform.position = new Vector3(
+                    Mathf.Cos(angle) * distance * Mathf.Cos(pitch),
+                    260f + Mathf.Sin(pitch) * 620f,
+                    center + Mathf.Sin(angle) * distance * Mathf.Cos(pitch));
+
+                // Tournée vers le milieu de la route : un quad garde la face qu'on lui donne, et
+                // posé sans être tourné il se présenterait par la tranche — c'est-à-dire pas du
+                // tout. Le milieu plutôt que la caméra, qu'aucun montage ne connaît.
+                star.transform.rotation = Quaternion.LookRotation(
+                    new Vector3(0f, 60f, center) - star.transform.position);
+
+                star.transform.localScale = new Vector3(size, size, size);
+                RemoveCollider(star);
+                MaterialBuilder.Paint(star, "Star", Palette.Star);
+            }
+        }
+
         private static void BuildSea()
         {
             // La mer suit la route au lieu d'une taille écrite en dur : trois cents unités de large,
@@ -2219,9 +2298,10 @@ namespace Donjon.Editor
         /// </summary>
         private static void BuildBoardingSkiffs(PirateLevelController controller, ShipController ship, GameObject boarderTemplate)
         {
-            // Six abordages répartis sur toute la traversée, et non trois entassés au début : le
-            // navire s'arrête à chacun le temps qu'on dégage le pont, et c'est ce qui rythme une
-            // route devenue longue.
+            // Six abordages semés dans la scène plutôt qu'instanciés : c'est ce qui leur évite de
+            // naître de l'hôte. Leurs places ci-dessous ne servent qu'au montage — le contrôleur
+            // les replace au démarrage, d'après le tracé tiré de la graine de la partie, et les
+            // masse alors vers l'arrivée.
             Vector3[] posts = new Vector3[6];
 
             for (int i = 0; i < posts.Length; i++)
@@ -2230,9 +2310,12 @@ namespace Donjon.Editor
                 posts[i] = new Vector3(i % 2 == 0 ? 18f : -20f, 1f, PirateRouteLength * along);
             }
 
+            Transform[] places = new Transform[posts.Length];
+
             for (int i = 0; i < posts.Length; i++)
             {
                 GameObject go = EnsurePrimitive($"BoardingSkiff{i + 1}", PrimitiveType.Cube, posts[i]);
+                places[i] = go.transform;
                 go.transform.localScale = new Vector3(2.4f, 1.2f, 4f);
                 MaterialBuilder.Paint(go, "BoardingSkiff", Palette.BoardingSkiff);
 
@@ -2260,6 +2343,10 @@ namespace Donjon.Editor
                 // sans la pompe, mais sur la décision elle-même plutôt que sur le déplacement.
                 MakeNetworkedEnemy(go);
             }
+
+            // C'est par cette liste que le contrôleur les replace : sans elle, la mer serait tirée
+            // et personne ne bougerait.
+            EditorSerialization.SetArray(controller, "_skiffs", places);
         }
 
         /// <summary>

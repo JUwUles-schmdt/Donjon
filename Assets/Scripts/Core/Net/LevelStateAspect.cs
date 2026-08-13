@@ -122,6 +122,20 @@ namespace Donjon.Core.Net
         /// les autres, et ce qu'il arme part par sa posture, sur le canal des ennemis, exactement
         /// comme le patron du vaisseau alien. Le redire ici ferait deux états à tenir d'accord.
         /// </summary>
-        EtapeDeLaTraversee = 11
+        EtapeDeLaTraversee = 11,
+
+        /// <summary>
+        /// La graine du tracé de la mer : où tombe l'arrivée, et où sont semées les chaloupes.
+        ///
+        /// Indéductible s'il en est, et la plus coûteuse à manquer : un client qui ne l'a pas
+        /// cherche une arrivée qui n'est pas là, sur une mer dont les chaloupes ne sont pas où il
+        /// les voit. Quatre octets, d'où six positions se reproduisent de part et d'autre — voir
+        /// <see cref="Donjon.Core.Levels.PirateRoute"/>, qui dit pourquoi le tracé se reproduit au
+        /// lieu de se transmettre.
+        ///
+        /// Annoncée avant toute autre chose au démarrage, et re-annoncée à qui entre en retard :
+        /// c'est la seule dont tout le reste du niveau dépend.
+        /// </summary>
+        TraceDeLaMer = 12
     }
 }
