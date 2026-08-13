@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45d92df50b4f5ce4fa5cd6a703796788, type: 3}
+  m_Name: SoundCatalog
+  m_EditorClassIdentifier: Donjon.Runtime::Donjon.Core.Audio.SoundCatalog
+  _entries:
+  - _role: CoupPorte
+    _clips:
+    - {fileID: 8300000, guid: 784ca80d107e3e84faf190c38d248c4c, type: 3}
+    - {fileID: 8300000, guid: 0e76c4dbba939734597ddd48bec8e415, type: 3}
+    - {fileID: 8300000, guid: d29d8c33301d1324ea4932edf396faf6, type: 3}
+    _family: 0
+    _volume: 1
+    _range: 20
+  - _role: CoupEncaisseJoueur
+    _clips:
+    - {fileID: 8300000, guid: e3ce8154cd9528f4a8b5b868d8b9c7c8, type: 3}
+    - {fileID: 8300000, guid: a78443277719f8f4a833338b890ebfb0, type: 3}
+    _family: 0
+    _volume: 1
+    _range: 20
+  - _role: CoupEncaisseEnnemi
+    _clips:
+    - {fileID: 8300000, guid: f7bc38db3061e7e43954f04e9d969775, type: 3}
+    - {fileID: 8300000, guid: f63e36a879410e04a9fd0bd3f2a61c91, type: 3}
+    - {fileID: 8300000, guid: f1f7529dfa25f22418a25cf5bf954011, type: 3}
+    _family: 1
+    _volume: 1
+    _range: 20
+  - _role: EnnemiMort
+    _clips:
+    - {fileID: 8300000, guid: 84b32cab68603e343b05ed86e5783bb7, type: 3}
+    - {fileID: 8300000, guid: 0e9fdadc7dba64f41a9c3290bb43273b, type: 3}
+    _family: 1
+    _volume: 1
+    _range: 20
+  - _role: EnnemiAnnonce
+    _clips:
+    - {fileID: 8300000, guid: 85e8f1edfec5e834aac9c21df596a708, type: 3}
+    _family: 1
+    _volume: 1
+    _range: 20
+  - _role: CoffreOuvert
+    _clips:
+    - {fileID: 8300000, guid: a33e2985638651d40be8478db80e3fa9, type: 3}
+    - {fileID: 8300000, guid: 747f6ae012e151b428485648c3469898, type: 3}
+    _family: 2
+    _volume: 1
+    _range: 20
+  - _role: GesteArme
+    _clips:
+    - {fileID: 8300000, guid: 940ad3b53c57885409272516e1ae796c, type: 3}
+    - {fileID: 8300000, guid: b15740d5c0f3c4649aaed0ba66d809d1, type: 3}
+    _family: 0
+    _volume: 1
+    _range: 20
+  - _role: PasJoueur
+    _clips:
+    - {fileID: 8300000, guid: aabc1d4f5967c904a8b62ebdebc40da7, type: 3}
+    - {fileID: 8300000, guid: 19cc9c37824dd3748b74530c4d88c2d6, type: 3}
+    - {fileID: 8300000, guid: cfd35ca23a613b543b2214fe555a916c, type: 3}
+    - {fileID: 8300000, guid: a76275970e1754049bd03f1c1d69f12e, type: 3}
+    _family: 0
+    _volume: 1
+    _range: 20
+  - _role: AchatBoutique
+    _clips:
+    - {fileID: 8300000, guid: 799ab692f074b97438664c3311b76d79, type: 3}
+    - {fileID: 8300000, guid: 223f94ff75d665645a3fc919da2b5771, type: 3}
+    _family: 3
+    _volume: 1
+    _range: 20
+  - _role: NiveauReussi
+    _clips:
+    - {fileID: 8300000, guid: 63d74a358de53e3469a9033d2e5930b3, type: 3}
+    _family: 3
+    _volume: 1
+    _range: 20
+  - _role: NiveauEchoue
+    _clips:
+    - {fileID: 8300000, guid: 38520e62a70e01c4e8f253649f23bdcf, type: 3}
+    _family: 3
+    _volume: 1
+    _range: 20
