@@ -31,12 +31,17 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
+# Lire une entree d'archive sans tout extraire : les zips d'ambientCG pesent dix megaoctets pour une
+# carte de couleur qu'on garde, et cinq autres qu'on ne garde pas.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
 $manifestPath = Join-Path $PSScriptRoot "assets-manifest.json"
 $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
 
 $modelsRoot = Join-Path $Repo $manifest.destinations.modeles
 $soundsRoot = Join-Path $Repo $manifest.destinations.sons
 $uiRoot     = Join-Path $Repo $manifest.destinations.interfaces
+$texRoot    = Join-Path $Repo $manifest.destinations.textures
 
 # Les seules licences acceptees. Toute autre — usage non commercial, pas de modification —
 # arrete le script au lieu d'etre copiee.
@@ -81,7 +86,7 @@ function Get-KenneyArchive {
         return $zip
     }
 
-    Write-Output "  telechargement de $Pack..."
+    Write-Host "  telechargement de $Pack..."
     $html = (Invoke-WebRequest -UseBasicParsing -Uri $Page -TimeoutSec 60).Content
 
     # L'URL porte un condensat qui change a chaque republication : elle se releve, jamais se fige.
@@ -141,7 +146,7 @@ function Get-PolyModel {
     }
 
     New-Folder (Join-Path $Cache "poly")
-    Write-Output "  telechargement de poly.pizza/$Id..."
+    Write-Host "  telechargement de poly.pizza/$Id..."
 
     # Par le HTML de la fiche, jamais par api.poly.pizza qui exige une cle.
     $html = (Invoke-WebRequest -UseBasicParsing -Uri "https://poly.pizza/m/$Id" -TimeoutSec 60).Content
@@ -158,6 +163,46 @@ function Get-PolyModel {
     Set-Content -LiteralPath $licenceFile -Value $licence -Encoding utf8
 
     return [pscustomobject]@{ Path = $glb; Licence = $licence }
+}
+
+function Get-AmbientCgLicence {
+    # ambientCG ne porte pas la licence sur chaque fiche : elle est une pour tout le site, et c'est
+    # la page de documentation qui l'enonce. On la relit quand meme, plutot que de la presumer.
+    $page = (Invoke-WebRequest -UseBasicParsing -Uri $manifest.ambientCG.licencePage -TimeoutSec 60).Content
+
+    if ($page -match 'CC0\s*1\.0' -or $page -match 'CC0 1\.0 Universal') { return "CC0 1.0" }
+    return "inconnue"
+}
+
+function Get-AmbientCgColor {
+    param([string]$Id)
+
+    $folder = Join-Path $Cache "ambientcg"
+    New-Folder $folder
+
+    $zip = Join-Path $folder "${Id}_1K-JPG.zip"
+
+    if ((-not (Test-Path -LiteralPath $zip)) -or $Force) {
+        Write-Host "  telechargement de ambientcg/$Id..."
+        Invoke-WebRequest -UseBasicParsing -Uri ($manifest.ambientCG.zip -f $Id) -OutFile $zip -TimeoutSec 600
+    }
+
+    # Seule la carte de couleur sort de l'archive. Le jeu complet - normales, rugosite, deplacement,
+    # occlusion, plus un .blend - pese cinq a dix fois plus, et le shader triplanaire n'en lit aucune.
+    $wanted = $manifest.ambientCG.carte -f $Id
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+
+    try {
+        $entry = $archive.Entries | Where-Object { $_.Name -eq $wanted } | Select-Object -First 1
+        if (-not $entry) { throw "ambientcg/$Id : $wanted absent de l'archive." }
+
+        $out = Join-Path $folder $wanted
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $out, $true)
+        return $out
+    }
+    finally {
+        $archive.Dispose()
+    }
 }
 
 function Add-Copied {
@@ -211,6 +256,16 @@ function Assert-Roles {
 
     foreach ($entry in $manifest.interfaces) {
         if ($skins -cnotcontains $entry.role) { [void]$unknown.Add("interface : $($entry.role)") }
+    }
+
+    # Les familles de matiere, declarees dans MaterialFamilies : une texture copiee sous un nom que
+    # le montage ne cherche pas resterait un fichier mort dans le depot.
+    $famFile = Get-Content -Raw -LiteralPath (Join-Path $Repo "Assets\Scripts\Editor\MaterialFamilies.cs")
+    $familles = @([regex]::Matches($famFile, 'public const string \w+ = "(\w+)"') |
+                  ForEach-Object { $_.Groups[1].Value })
+
+    foreach ($entry in $manifest.textures) {
+        if ($familles -cnotcontains $entry.famille) { [void]$unknown.Add("texture : $($entry.famille)") }
     }
 
     foreach ($v in $manifest.vides) {
@@ -357,6 +412,27 @@ foreach ($entry in $manifest.interfaces) {
                -Source "Kenney" -Page $pack.page -Titre (Split-Path -Leaf $entry.fichier)
 
     Write-Output "  $($entry.role)"
+}
+
+# ---------------------------------------------------------------- textures
+
+Write-Output ""
+Write-Output "== Textures =="
+
+New-Folder $texRoot
+Assert-Licence -What "ambientCG" -Announced $manifest.ambientCG.licence -Found (Get-AmbientCgLicence)
+
+foreach ($entry in $manifest.textures) {
+    $color = Get-AmbientCgColor -Id $entry.id
+
+    # Le nom du fichier devient la famille : MaterialBuilder ne cherche que <Famille>.jpg.
+    $destination = Join-Path $texRoot "$($entry.famille).jpg"
+    Copy-Item -LiteralPath $color -Destination $destination -Force
+
+    Add-Copied -Role $entry.famille -Destination $destination -Auteur "ambientCG" -Licence $manifest.ambientCG.licence `
+               -Source "ambientCG" -Page "https://ambientcg.com/view?id=$($entry.id)" -Titre $entry.id
+
+    Write-Output "  $($entry.famille) ($($entry.id))"
 }
 
 # ---------------------------------------------------------------- credits

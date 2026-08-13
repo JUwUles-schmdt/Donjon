@@ -10,7 +10,16 @@
   "destinations": {
     "modeles": "Assets/Art/Models",
     "sons": "Assets/Audio/Sfx",
-    "interfaces": "Assets/Art/UI/Kit"
+    "interfaces": "Assets/Art/UI/Kit",
+    "textures": "Assets/Art/Textures"
+  },
+
+  "ambientCG": {
+    "_note": "API v2, sans cle. Le zip 1K-JPG porte le jeu complet de cartes ; on n'extrait que la couleur - le reste pese cinq fois plus pour un shader qui n'en lit aucune.",
+    "licence": "CC0 1.0",
+    "licencePage": "https://docs.ambientcg.com/license",
+    "zip": "https://ambientcg.com/get?file={0}_1K-JPG.zip",
+    "carte": "{0}_1K-JPG_Color.jpg"
   },
 
   "kenney": {
@@ -242,6 +251,34 @@
       "pack": "castle-kit",
       "fichier": "Models/FBX format/gate.fbx"
     }
+  ],
+
+  "_texturesLisezMoi": [
+    "Une famille de matiere est une constante de Assets/Scripts/Editor/MaterialFamilies.cs, et le nom du .jpg copie.",
+    "Une texture par matiere, pas par role : soixante-douze roles pour sept matieres.",
+    "La couleur du role continue de venir de la palette ; la texture n'apporte que le grain, normalise autour d'un gris."
+  ],
+
+  "textures": [
+    {
+      "famille": "Pierre",
+      "id": "Rock035",
+      "pourquoi": "La cave est creusee dans la roche, pas batie."
+    },
+    {
+      "famille": "Maconnerie",
+      "id": "Bricks075A",
+      "pourquoi": "L'arene et le damier sont batis de main d'homme."
+    },
+    {
+      "famille": "Bois",
+      "id": "Planks037A",
+      "pourquoi": "Des planches plutot qu'une bille : c'est un pont de navire et des caisses, pas des troncs."
+    },
+    { "famille": "Metal", "id": "Metal032" },
+    { "famille": "Sable", "id": "Ground054" },
+    { "famille": "Terre", "id": "Ground037" },
+    { "famille": "Tissu", "id": "Fabric030" }
   ],
 
   "_interfacesLisezMoi": [

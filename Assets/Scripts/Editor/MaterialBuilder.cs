@@ -19,6 +19,17 @@ namespace Donjon.Editor
         private const string BaseColorProperty = "_BaseColor";
         private const string ShaderName = "Universal Render Pipeline/Lit";
         private const string UnlitShaderName = "Universal Render Pipeline/Unlit";
+        private const string TriplanarShaderName = "Donjon/Triplanaire";
+
+        private const string BaseMapProperty = "_BaseMap";
+        private const string ScaleProperty = "_MetresParMotif";
+
+        /// <summary>
+        /// Le verdict sur le shader de matière, rendu une fois. <see cref="ShaderUtil.ShaderHasError"/>
+        /// recompile pour répondre, et la question se pose deux cent cinquante fois par montage.
+        /// </summary>
+        private static bool s_triplanarChecked;
+        private static bool s_triplanarUsable;
 
         /// <summary>
         /// Peint un objet, en créant le matériau du rôle demandé s'il n'existe pas encore.
@@ -137,9 +148,92 @@ namespace Donjon.Editor
                 AssetDatabase.SaveAssets();
             }
 
+            Texturize(material, role);
+
+            // Écrite après le choix du shader, et non avant : changer de shader ne reporte que les
+            // propriétés qui existent des deux côtés, et une teinte posée d'abord serait perdue.
             material.SetColor(BaseColorProperty, color);
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        /// <summary>
+        /// Donne au matériau la matière de sa famille, ou le laisse en aplat.
+        ///
+        /// Les deux chemins sont écrits, et c'est voulu : un rôle qui perd sa famille, ou dont la
+        /// texture disparaît du disque, retourne à l'aplat au montage suivant au lieu de garder un
+        /// shader qui ne trouve plus rien. Le montage se rejoue, il ne s'ajoute pas.
+        /// </summary>
+        private static void Texturize(Material material, string role)
+        {
+            Shader triplanar = Triplanar();
+            Texture2D texture = null;
+            float metresParMotif = 2f;
+
+            if (triplanar != null && MaterialFamilies.TryGet(role, out string family, out metresParMotif))
+            {
+                // Rechargée à chaque appel comme tout le reste : ouvrir une scène décharge les
+                // assets que plus rien ne retient, et une texture transportée d'une scène à
+                // l'autre s'écrirait vide.
+                texture = AssetDatabase.LoadAssetAtPath<Texture2D>($"{MaterialFamilies.TexturesFolder}/{family}.jpg");
+            }
+
+            if (texture == null)
+            {
+                Shader lit = Shader.Find(ShaderName);
+
+                if (lit != null && material.shader != lit)
+                {
+                    material.shader = lit;
+                }
+
+                return;
+            }
+
+            if (material.shader != triplanar)
+            {
+                material.shader = triplanar;
+            }
+
+            material.SetTexture(BaseMapProperty, texture);
+            material.SetFloat(ScaleProperty, metresParMotif);
+        }
+
+        /// <summary>
+        /// Le shader de matière, ou rien s'il manque ou ne compile pas.
+        ///
+        /// <b>Ce contrôle est la raison pour laquelle ce shader peut être écrit sans éditeur.</b> Un
+        /// shader fautif ne se signale pas : il rend le magenta, et le rendrait ici sur tout le
+        /// décor d'un coup. <see cref="ShaderUtil.ShaderHasError"/> permet au montage de le
+        /// constater et de retomber sur l'aplat d'avant, en le disant — le pire cas devient « pas de
+        /// texture » au lieu de « plus de jeu ».
+        ///
+        /// Le verdict n'est rendu qu'une fois : corriger le shader demande donc de relancer
+        /// l'éditeur, ce qui est de toute façon le cas pour tout ce qui touche à la compilation.
+        /// </summary>
+        private static Shader Triplanar()
+        {
+            Shader shader = Shader.Find(TriplanarShaderName);
+
+            if (shader == null)
+            {
+                return null;
+            }
+
+            if (!s_triplanarChecked)
+            {
+                s_triplanarChecked = true;
+                s_triplanarUsable = !ShaderUtil.ShaderHasError(shader);
+
+                if (!s_triplanarUsable)
+                {
+                    Debug.LogError(
+                        $"MaterialBuilder : {TriplanarShaderName} ne compile pas — le décor garde ses aplats. "
+                        + "Sélectionne Assets/Art/Shaders/Triplanaire.shader pour lire la ligne fautive.");
+                }
+            }
+
+            return s_triplanarUsable ? shader : null;
         }
     }
 }
