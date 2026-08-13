@@ -16,6 +16,13 @@ namespace Donjon.Core.Net
     /// </summary>
     public struct NetWriter
     {
+        /// <summary>
+        /// Ce qu'un texte peut porter d'octets, longueur non comprise. Quatre fois la borne d'un
+        /// pseudo : un caractère latin en coûte un, un emoji jusqu'à quatre, et un nom entier de
+        /// seize signes tient donc dedans quelle que soit l'écriture employée.
+        /// </summary>
+        public const int MaxStringByteCount = 64;
+
         private readonly byte[] _buffer;
         private int _position;
         private bool _overflowed;
@@ -138,6 +145,39 @@ namespace Donjon.Core.Net
         public void WriteObjectId(uint objectId)
         {
             WriteUInt(objectId);
+        }
+
+        /// <summary>
+        /// Un texte court, précédé de sa longueur en octets.
+        ///
+        /// Un octet de longueur et pas davantage : le seul texte que ce canal ait à porter est un
+        /// pseudo, borné à <c>PlayerIdentity.MaxLength</c> caractères. Ce qui dépasserait
+        /// <see cref="MaxStringByteCount"/> est tronqué à l'écriture plutôt que refusé — un nom
+        /// écourté reste un nom, là où un message perdu ferait un joueur sans étiquette.
+        ///
+        /// La troncature porte sur les octets et non sur les caractères, et elle recule jusqu'à la
+        /// dernière frontière de caractère : couper au milieu d'une séquence UTF-8 donnerait un
+        /// texte que le lecteur d'en face ne saurait pas relire.
+        /// </summary>
+        public void WriteString(string value)
+        {
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value ?? string.Empty);
+            int count = bytes.Length;
+
+            if (count > MaxStringByteCount)
+            {
+                count = MaxStringByteCount;
+
+                // Un octet de continuation vaut 10xxxxxx : tant qu'on est dessus, on est au milieu
+                // d'un caractère, et il faut reculer jusqu'à celui qui l'ouvre.
+                while (count > 0 && (bytes[count] & 0xC0) == 0x80)
+                {
+                    count--;
+                }
+            }
+
+            WriteByte((byte)count);
+            WriteBytes(bytes, 0, count);
         }
 
         /// <summary>Recopie un bloc d'octets déjà formé.</summary>

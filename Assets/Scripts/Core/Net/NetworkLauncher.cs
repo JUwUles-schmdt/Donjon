@@ -350,6 +350,18 @@ namespace Donjon.Core.Net
             // main au moment où il bâtira son dédale, et ce moment-là ne se rattrape pas.
             SendSeedTo(runner, player);
 
+            // Les pseudos se croisent ici : celui qui vient d'arriver dit le sien à la table, et
+            // l'hôte lui remet ceux qu'il connaît déjà. Rien ne redit un nom qui n'a pas changé, et
+            // c'est donc le seul moment où les deux sens ont lieu.
+            if (player == runner.LocalPlayer)
+            {
+                GameSession.Instance?.AnnounceLocalName();
+            }
+            else if (runner.IsServer)
+            {
+                GameSession.Instance?.SendRosterTo(player);
+            }
+
             // Puis ce que la boucle tient déjà : l'offre du hub, la cagnotte, les paliers. Rien de
             // tout cela ne se redit ensuite de soi-même — l'offre au retour d'un niveau, l'économie
             // au premier gain — et un arrivant resterait donc devant un tableau de quêtes vide et

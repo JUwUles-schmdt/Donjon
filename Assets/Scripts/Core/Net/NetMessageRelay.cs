@@ -237,14 +237,20 @@ namespace Donjon.Core.Net
         /// Les familles qu'un client a le droit de faire répéter par l'hôte.
         ///
         /// Un geste est un affichage : il ne blesse personne, ne crédite personne et ne conclut
-        /// rien. Tout le reste — des points de vie, un solde, une issue de niveau — appartient à
-        /// l'hôte, et ce qu'un client en dirait s'arrête chez lui, où cela vaut au mieux une
-        /// demande. Le tri est fait ici plutôt que dans chaque abonné : une garde oubliée à un seul
-        /// endroit suffirait à rouvrir la porte.
+        /// rien. Un pseudo est de la même eau, et c'est même le seul contenu du jeu dont la machine
+        /// d'un client soit l'unique source — l'hôte ne peut pas le décider à sa place, faute de le
+        /// connaître. Le laisser passer ne lui donne aucun pouvoir qu'il n'ait déjà : l'auteur du
+        /// message a été réécrit avec l'expéditeur réel du paquet juste au-dessus, si bien qu'il ne
+        /// peut nommer que lui-même.
+        ///
+        /// Tout le reste — des points de vie, un solde, une issue de niveau — appartient à l'hôte,
+        /// et ce qu'un client en dirait s'arrête chez lui, où cela vaut au mieux une demande. Le tri
+        /// est fait ici plutôt que dans chaque abonné : une garde oubliée à un seul endroit
+        /// suffirait à rouvrir la porte.
         /// </summary>
         private static bool IsRelayable(NetMessageKind kind)
         {
-            return kind == NetMessageKind.GesteAvatar;
+            return kind == NetMessageKind.GesteAvatar || kind == NetMessageKind.Roster;
         }
 
         private static bool TryPack(NetMessageKind kind, uint targetId, in NetWriter payload, out NetMessage message)

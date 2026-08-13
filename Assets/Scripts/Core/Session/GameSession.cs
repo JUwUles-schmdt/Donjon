@@ -20,6 +20,18 @@ namespace Donjon.Core.Session
         private static GameSession s_instance;
 
         private readonly List<SessionPlayer> _players = new List<SessionPlayer>();
+
+        /// <summary>
+        /// Les pseudos reçus, rangés par index réseau.
+        ///
+        /// Tenus à part de la composition plutôt que posés directement sur les joueurs, et pour une
+        /// raison de calendrier : un nom peut arriver avant celui qui le porte. Le canal écoute dès
+        /// l'ouverture de la partie, alors que l'arrivée d'un joueur est signalée par le simulateur
+        /// à son propre rythme — un nom posé sur une composition qui ne connaît pas encore son
+        /// homme serait perdu, et le joueur resterait « Joueur 3 » pour le reste de la partie.
+        /// </summary>
+        private readonly Dictionary<int, string> _networkNames = new Dictionary<int, string>();
+
         private SessionPlayer _localPlayer;
         private int _nextPlayerNumber = 1;
         private bool _isNetworked;
@@ -114,6 +126,16 @@ namespace Donjon.Core.Session
                 // avant, sans rien attendre de personne.
                 DrawSeed();
             }
+        }
+
+        private void OnEnable()
+        {
+            NetMessageRelay.Listen(NetMessageKind.Roster, OnRosterMessage);
+        }
+
+        private void OnDisable()
+        {
+            NetMessageRelay.Forget(NetMessageKind.Roster, OnRosterMessage);
         }
 
         private void OnDestroy()
@@ -418,12 +440,15 @@ namespace Donjon.Core.Session
             {
                 _players[i].IsHost = i == _players.Count - 1;
 
-                // TODO(Fusion) : le pseudo des autres machines devra voyager sur le réseau, comme
-                // une propriété de joueur. En attendant, chacun voit son propre nom et des numéros
-                // pour les autres — ce qui est déjà mieux que des numéros pour tout le monde.
+                // Le pseudo vient de la machine qui le porte, jamais d'ici : chacune annonce le
+                // sien en arrivant, et l'hôte redit à un arrivant ceux qu'il connaît déjà. Le repli
+                // numéroté ne sert plus qu'à deux cas — un joueur qui n'a rien saisi, et le court
+                // instant entre son arrivée et son annonce.
+                string fallback = $"Joueur {i + 1}";
+
                 _players[i].DisplayName = _players[i] == _localPlayer
-                    ? PlayerIdentity.NameOr($"Joueur {i + 1}")
-                    : $"Joueur {i + 1}";
+                    ? PlayerIdentity.NameOr(fallback)
+                    : KnownNameOr(_players[i].NetworkId, fallback);
             }
         }
 
@@ -455,6 +480,12 @@ namespace Donjon.Core.Session
         private void ClearRoster()
         {
             _players.Clear();
+
+            // Les noms partent avec la composition : gardés, ceux d'une partie précédente se
+            // reposeraient sur les index de la suivante, qui repartent de zéro. Le troisième joueur
+            // d'hier deviendrait le troisième d'aujourd'hui, sous son ancien nom.
+            _networkNames.Clear();
+
             _localPlayer = null;
             _nextPlayerNumber = 1;
         }
@@ -470,6 +501,151 @@ namespace Donjon.Core.Session
             }
 
             return null;
+        }
+
+        // --- Les pseudos sur le réseau ---------------------------------------------------------
+
+        /// <summary>
+        /// Dit à la table comment s'appelle le joueur de cette machine. Appelée à son arrivée, par
+        /// <c>NetworkLauncher</c> : c'est le seul endroit du jeu qui voie une composition changer.
+        ///
+        /// Annoncée même sans pseudo saisi, et c'est voulu : une chaîne vide dit « je n'ai pas de
+        /// nom », ce qui laisse les autres retomber sur leur repli numéroté plutôt que d'attendre
+        /// indéfiniment une annonce qui ne viendrait jamais.
+        /// </summary>
+        public void AnnounceLocalName()
+        {
+            if (!_isNetworked)
+            {
+                return;
+            }
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)RosterAspect.MonNom);
+            writer.WriteString(PlayerIdentity.Name);
+            NetMessageRelay.Announce(NetMessageKind.Roster, 0u, writer);
+        }
+
+        /// <summary>
+        /// Remet à un arrivant les noms déjà connus. À lui seul : les autres les ont déjà, et la
+        /// table entière n'a pas à relire une liste qui n'a pas changé pour elle.
+        /// </summary>
+        public void SendRosterTo(Fusion.PlayerRef player)
+        {
+            if (!_isNetworked || !_isNetworkHost || _networkNames.Count == 0)
+            {
+                return;
+            }
+
+            NetWriter writer = NetMessageRelay.Compose();
+            writer.WriteByte((byte)RosterAspect.Composition);
+            writer.WriteByte((byte)Mathf.Min(_networkNames.Count, MaxPlayers));
+
+            int written = 0;
+
+            foreach (KeyValuePair<int, string> known in _networkNames)
+            {
+                if (written++ >= MaxPlayers)
+                {
+                    break;
+                }
+
+                writer.WriteInt(known.Key);
+                writer.WriteString(known.Value);
+            }
+
+            NetMessageRelay.SendTo(player, NetMessageKind.Roster, 0u, writer);
+        }
+
+        private void OnRosterMessage(NetMessage message)
+        {
+            NetReader reader = message.OpenPayload();
+
+            switch ((RosterAspect)reader.ReadByte())
+            {
+                case RosterAspect.MonNom:
+                    ReceiveName(message.AuthorId, reader.ReadString(), reader.IsIntact);
+                    return;
+
+                case RosterAspect.Composition:
+                    ReceiveComposition(ref reader);
+                    return;
+            }
+        }
+
+        /// <summary>
+        /// Adopte le nom qu'une machine se donne. L'auteur du message dit de qui il s'agit, et il a
+        /// été réécrit par l'hôte avec l'expéditeur réel du paquet : personne ne peut renommer son
+        /// voisin, quoi qu'il écrive dans sa charge utile.
+        /// </summary>
+        private void ReceiveName(int networkId, string name, bool isIntact)
+        {
+            if (!isIntact || !_isNetworked)
+            {
+                return;
+            }
+
+            AdoptName(networkId, name);
+            RefreshNetworkRoster();
+            RosterChanged?.Invoke();
+        }
+
+        private void ReceiveComposition(ref NetReader reader)
+        {
+            int count = reader.ReadByte();
+
+            if (!reader.IsIntact || count > MaxPlayers)
+            {
+                return;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                int networkId = reader.ReadInt();
+                string name = reader.ReadString();
+
+                if (!reader.IsIntact)
+                {
+                    // Ce qui a déjà été relu est gardé : une liste tronquée vaut mieux qu'aucun nom,
+                    // et le seul dégât possible ici est un coéquipier resté numéroté.
+                    return;
+                }
+
+                AdoptName(networkId, name);
+            }
+
+            RefreshNetworkRoster();
+            RosterChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Retient un nom, nettoyé comme le serait une saisie locale. Un nom vide efface l'entrée
+        /// plutôt que d'en poser une vide : c'est ce qui fait retomber l'affichage sur son repli
+        /// numéroté au lieu d'une étiquette blanche au-dessus d'une tête.
+        /// </summary>
+        private void AdoptName(int networkId, string name)
+        {
+            string cleaned = (name ?? string.Empty).Trim();
+
+            if (cleaned.Length > PlayerIdentity.MaxLength)
+            {
+                cleaned = cleaned.Substring(0, PlayerIdentity.MaxLength);
+            }
+
+            if (string.IsNullOrEmpty(cleaned))
+            {
+                _networkNames.Remove(networkId);
+                return;
+            }
+
+            _networkNames[networkId] = cleaned;
+        }
+
+        private string KnownNameOr(int networkId, string fallback)
+        {
+            return _networkNames.TryGetValue(networkId, out string name) && !string.IsNullOrEmpty(name)
+                ? name
+                : fallback;
         }
     }
 }

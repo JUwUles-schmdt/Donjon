@@ -145,5 +145,92 @@ namespace Donjon.Tests.EditMode
             Assert.AreEqual(7, claimed.SignedBy(7).AuthorId);
             Assert.AreEqual(NetMessageKind.GesteAvatar, claimed.SignedBy(7).Kind);
         }
+
+        // --- Les textes, c'est-à-dire les pseudos ---------------------------------------------
+
+        [Test]
+        public void Un_texte_ecrit_se_relit_a_l_identique()
+        {
+            byte[] buffer = new byte[128];
+            NetWriter writer = new NetWriter(buffer);
+
+            writer.WriteString("Jules");
+            writer.WriteString(string.Empty);
+            writer.WriteString("Épée Brisée");
+
+            NetReader reader = new NetReader(buffer, 0, writer.Position);
+
+            Assert.AreEqual("Jules", reader.ReadString());
+            Assert.AreEqual(string.Empty, reader.ReadString());
+            Assert.AreEqual("Épée Brisée", reader.ReadString());
+            Assert.IsTrue(reader.IsIntact);
+        }
+
+        [Test]
+        public void Un_texte_nul_se_relit_comme_une_chaine_vide()
+        {
+            byte[] buffer = new byte[16];
+            NetWriter writer = new NetWriter(buffer);
+
+            writer.WriteString(null);
+
+            NetReader reader = new NetReader(buffer, 0, writer.Position);
+
+            Assert.AreEqual(string.Empty, reader.ReadString());
+            Assert.IsTrue(reader.IsIntact);
+        }
+
+        /// <summary>
+        /// La troncature recule jusqu'à la dernière frontière de caractère. Sans ce recul, un nom
+        /// coupé au milieu d'une séquence UTF-8 rendrait une chaîne vide à la relecture — le
+        /// joueur perdrait tout son pseudo pour un octet de trop, et non sa seule fin.
+        /// </summary>
+        [Test]
+        public void Un_texte_trop_long_est_coupe_sur_une_frontiere_de_caractere()
+        {
+            byte[] buffer = new byte[128];
+            NetWriter writer = new NetWriter(buffer);
+
+            // Des caractères de deux octets : la borne tombe donc au milieu de l'un d'eux.
+            writer.WriteString(new string('é', NetWriter.MaxStringByteCount));
+
+            NetReader reader = new NetReader(buffer, 0, writer.Position);
+            string relu = reader.ReadString();
+
+            Assert.IsTrue(reader.IsIntact);
+            Assert.AreEqual(NetWriter.MaxStringByteCount / 2, relu.Length);
+            Assert.AreEqual(new string('é', NetWriter.MaxStringByteCount / 2), relu);
+        }
+
+        /// <summary>
+        /// La longueur est le seul champ de ce canal que le message dicte lui-même : c'est donc le
+        /// seul par lequel un paquet abîmé pourrait faire lire au-delà de ce qu'il porte. Une
+        /// longueur au-delà de la borne rompt la lecture au lieu d'être suivie.
+        /// </summary>
+        [Test]
+        public void Une_longueur_de_texte_aberrante_rompt_la_lecture()
+        {
+            byte[] buffer = new byte[128];
+            buffer[0] = 200;
+
+            NetReader reader = new NetReader(buffer, 0, buffer.Length);
+
+            Assert.AreEqual(string.Empty, reader.ReadString());
+            Assert.IsFalse(reader.IsIntact);
+        }
+
+        [Test]
+        public void Des_octets_qui_ne_sont_pas_de_l_utf8_rendent_une_chaine_vide()
+        {
+            byte[] buffer = new byte[8];
+            buffer[0] = 3;
+            buffer[1] = 0xC3;
+            buffer[2] = 0x28;
+            buffer[3] = 0xA9;
+
+            NetReader reader = new NetReader(buffer, 0, buffer.Length);
+
+            Assert.AreEqual(string.Empty, reader.ReadString());
+        }
     }
 }

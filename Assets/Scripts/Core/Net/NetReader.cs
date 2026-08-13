@@ -117,6 +117,45 @@ namespace Donjon.Core.Net
         }
 
         /// <summary>
+        /// Le texte qu'a posé <see cref="NetWriter.WriteString"/> : sa longueur, puis ses octets.
+        ///
+        /// Une longueur qui dépasserait <see cref="NetWriter.MaxStringByteCount"/> rompt la lecture
+        /// au lieu d'être suivie. C'est le seul champ de ce canal dont la taille est dictée par le
+        /// message lui-même, et donc le seul qu'un paquet abîmé — ou une machine qui ne joue pas la
+        /// même version — puisse faire lire jusqu'au bout du tampon.
+        ///
+        /// Ce qui n'est pas de l'UTF-8 valide rend une chaîne vide plutôt que des points
+        /// d'interrogation : un pseudo illisible vaut mieux absent qu'affiché en charabia.
+        /// </summary>
+        public string ReadString()
+        {
+            int count = ReadByte();
+
+            if (!_intact || count > NetWriter.MaxStringByteCount)
+            {
+                _intact = false;
+                return string.Empty;
+            }
+
+            ArraySegment<byte> bytes = ReadSegment(count);
+
+            if (!_intact || bytes.Array == null)
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                return new System.Text.UTF8Encoding(false, true)
+                    .GetString(bytes.Array, bytes.Offset, bytes.Count);
+            }
+            catch (ArgumentException)
+            {
+                return string.Empty;
+            }
+        }
+
+        /// <summary>
         /// Une tranche des octets restants, sans les recopier : ce que le canal remet à un genre de
         /// message pour qu'il la relise à sa façon. Une tranche plus longue que ce qui reste rompt
         /// la lecture au lieu de rendre ce qu'elle trouve.
