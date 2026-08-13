@@ -1459,7 +1459,7 @@ namespace Donjon.Editor
         private static GameObject EnsurePanel(Transform parent, string name, Vector2 size)
         {
             GameObject panel = FindChild(parent, name) ?? CreateChild(parent, name);
-            EnsureImage(panel, new Color(0f, 0f, 0f, 0.6f));
+            Skin(EnsureImage(panel, new Color(0f, 0f, 0f, 0.6f)), UiSkin.Panel);
 
             RectTransform rect = panel.GetComponent<RectTransform>();
             rect.sizeDelta = size;
@@ -1582,8 +1582,9 @@ namespace Donjon.Editor
         private static Button CreateButton(Transform parent, string name, string label)
         {
             GameObject go = CreateChild(parent, name);
-            EnsureImage(go, new Color(1f, 1f, 1f, 0.2f));
+            Image background = Skin(EnsureImage(go, new Color(1f, 1f, 1f, 0.2f)), UiSkin.Button);
             Button button = EnsureComponent<Button>(go);
+            SetPressedSprite(button, background);
             CreateLabel(go.transform, "Label", label, BodySize);
             go.GetComponent<RectTransform>().sizeDelta = s_buttonSize;
             EnsureSize(go, s_buttonSize);
@@ -1598,7 +1599,7 @@ namespace Donjon.Editor
         private static TMP_InputField CreateInputField(Transform parent, string name, string placeholderText)
         {
             GameObject go = CreateChild(parent, name);
-            Image background = EnsureImage(go, new Color(1f, 1f, 1f, 0.12f));
+            Image background = Skin(EnsureImage(go, new Color(1f, 1f, 1f, 0.12f)), UiSkin.Field);
             go.GetComponent<RectTransform>().sizeDelta = s_fieldSize;
             EnsureSize(go, s_fieldSize);
 
@@ -1674,6 +1675,57 @@ namespace Donjon.Editor
         {
             Image image = EnsureComponent<Image>(go);
             image.color = color;
+            return image;
+        }
+
+        /// <summary>
+        /// Fait s'enfoncer le bouton quand on appuie dessus.
+        ///
+        /// Le kit donne une tranche aux boutons au repos et pas à ceux qu'on presse : échanger les
+        /// deux sprites suffit à ce que le bouton descende sous le doigt, ce qu'aucun changement de
+        /// teinte ne rend aussi bien. Sans kit, on garde le fondu de couleur d'origine — un bouton
+        /// en aplat n'a pas de tranche à perdre.
+        /// </summary>
+        private static void SetPressedSprite(Button button, Image background)
+        {
+            Sprite pressed = UiSkin.Find(UiSkin.ButtonPressed);
+
+            if (pressed == null || background.sprite == null)
+            {
+                return;
+            }
+
+            button.targetGraphic = background;
+            button.transition = Selectable.Transition.SpriteSwap;
+
+            SpriteState state = button.spriteState;
+            state.pressedSprite = pressed;
+            state.selectedSprite = background.sprite;
+            state.highlightedSprite = background.sprite;
+            state.disabledSprite = pressed;
+            button.spriteState = state;
+        }
+
+        /// <summary>
+        /// Pose l'image d'un rôle de la peau d'interface, quand le kit a été récupéré.
+        ///
+        /// La teinte n'est pas touchée : elle vient de l'appelant, qui la tient de la palette, et
+        /// c'est ce qui permet d'habiller sans repeindre. Le sprite du kit est gris pour cette
+        /// raison — voir <see cref="UiSkin"/>.
+        ///
+        /// La découpe en neuf est ce qui rend le sprite utilisable : sans elle, un cadre étiré à la
+        /// taille d'un panneau aurait des coins déformés et un liseré qui bave.
+        /// </summary>
+        private static Image Skin(Image image, string role)
+        {
+            Sprite sprite = UiSkin.Find(role);
+
+            if (sprite != null)
+            {
+                image.sprite = sprite;
+                image.type = Image.Type.Sliced;
+            }
+
             return image;
         }
 

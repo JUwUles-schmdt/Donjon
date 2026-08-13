@@ -16,6 +16,8 @@ Releve le 2026-08-13.
 | ArenaWall | `Assets/Art/Models/castle-kit/ArenaWall.fbx` | [wall.fbx](https://kenney.nl/assets/castle-kit) (Kenney) | Kenney | CC0 1.0 |
 | Balai | `Assets/Art/Models/poly-pizza/Balai.glb` | [Simple Broom](https://poly.pizza/m/5dJ0_Qe5DJp) (poly.pizza) | Garrett LeFever | CC-BY 3.0 |
 | Brigand | `Assets/Art/Models/poly-pizza/Brigand.glb` | [Warrior](https://poly.pizza/m/RaWl2GJ0NZ) (poly.pizza) | mastjie | CC0 1.0 |
+| Button | `Assets/Art/UI/Kit/Button.png` | [button_rectangle_depth_flat.png](https://kenney.nl/assets/ui-pack) (Kenney) | Kenney | CC0 1.0 |
+| ButtonPressed | `Assets/Art/UI/Kit/ButtonPressed.png` | [button_rectangle_flat.png](https://kenney.nl/assets/ui-pack) (Kenney) | Kenney | CC0 1.0 |
 | Captive | `Assets/Art/Models/poly-pizza/Captive.glb` | [Farmer](https://poly.pizza/m/7pn3R6hPvE) (poly.pizza) | Quaternius | CC0 1.0 |
 | CaveFloor | `Assets/Art/Models/mini-dungeon/CaveFloor.fbx` | [floor.fbx](https://kenney.nl/assets/mini-dungeon) (Kenney) | Kenney | CC0 1.0 |
 | CaveWall | `Assets/Art/Models/mini-dungeon/CaveWall.fbx` | [wall.fbx](https://kenney.nl/assets/mini-dungeon) (Kenney) | Kenney | CC0 1.0 |
@@ -35,6 +37,7 @@ Releve le 2026-08-13.
 | EnnemiMort | `Assets/Audio/Sfx/EnnemiMort.ogg` | [impactSoft_heavy_000.ogg](https://kenney.nl/assets/impact-sounds) (Kenney) | Kenney | CC0 1.0 |
 | EnnemiMort1 | `Assets/Audio/Sfx/EnnemiMort1.ogg` | [impactSoft_heavy_001.ogg](https://kenney.nl/assets/impact-sounds) (Kenney) | Kenney | CC0 1.0 |
 | Epee | `Assets/Art/Models/poly-pizza/Epee.glb` | [Sword](https://poly.pizza/m/9lLmH8Et4K) (poly.pizza) | Quaternius | CC0 1.0 |
+| Field | `Assets/Art/UI/Kit/Field.png` | [input_rectangle.png](https://kenney.nl/assets/ui-pack) (Kenney) | Kenney | CC0 1.0 |
 | GesteArme | `Assets/Audio/Sfx/GesteArme.ogg` | [knifeSlice.ogg](https://kenney.nl/assets/rpg-audio) (Kenney) | Kenney | CC0 1.0 |
 | GesteArme1 | `Assets/Audio/Sfx/GesteArme1.ogg` | [knifeSlice2.ogg](https://kenney.nl/assets/rpg-audio) (Kenney) | Kenney | CC0 1.0 |
 | Massue | `Assets/Art/Models/poly-pizza/Massue.glb` | [Mace](https://poly.pizza/m/z59Foset56) (poly.pizza) | joney_lol | CC-BY 3.0 |
@@ -42,6 +45,7 @@ Releve le 2026-08-13.
 | Minotaur | `Assets/Art/Models/poly-pizza/Minotaur.glb` | [Demon](https://poly.pizza/m/LnfIziKv4o) (poly.pizza) | Quaternius | CC0 1.0 |
 | NiveauEchoue | `Assets/Audio/Sfx/NiveauEchoue.ogg` | [error_002.ogg](https://kenney.nl/assets/interface-sounds) (Kenney) | Kenney | CC0 1.0 |
 | NiveauReussi | `Assets/Audio/Sfx/NiveauReussi.ogg` | [confirmation_001.ogg](https://kenney.nl/assets/interface-sounds) (Kenney) | Kenney | CC0 1.0 |
+| Panel | `Assets/Art/UI/Kit/Panel.png` | [button_square_border.png](https://kenney.nl/assets/ui-pack) (Kenney) | Kenney | CC0 1.0 |
 | PasJoueur | `Assets/Audio/Sfx/PasJoueur.ogg` | [footstep_concrete_000.ogg](https://kenney.nl/assets/impact-sounds) (Kenney) | Kenney | CC0 1.0 |
 | PasJoueur1 | `Assets/Audio/Sfx/PasJoueur1.ogg` | [footstep_concrete_001.ogg](https://kenney.nl/assets/impact-sounds) (Kenney) | Kenney | CC0 1.0 |
 | PasJoueur2 | `Assets/Audio/Sfx/PasJoueur2.ogg` | [footstep_concrete_002.ogg](https://kenney.nl/assets/impact-sounds) (Kenney) | Kenney | CC0 1.0 |

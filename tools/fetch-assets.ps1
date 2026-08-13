@@ -36,6 +36,7 @@ $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
 
 $modelsRoot = Join-Path $Repo $manifest.destinations.modeles
 $soundsRoot = Join-Path $Repo $manifest.destinations.sons
+$uiRoot     = Join-Path $Repo $manifest.destinations.interfaces
 
 # Les seules licences acceptees. Toute autre — usage non commercial, pas de modification —
 # arrete le script au lieu d'etre copiee.
@@ -202,6 +203,16 @@ function Assert-Roles {
         if ($sounds -cnotcontains $entry.role) { [void]$unknown.Add("son : $($entry.role)") }
     }
 
+    # Le vocabulaire de l'interface est declare dans UiSkin, qui porte aussi les bordures de
+    # decoupe : un role copie sans y figurer serait un fichier que rien n'irait chercher.
+    $skinFile = Get-Content -Raw -LiteralPath (Join-Path $Repo "Assets\Scripts\Editor\UiSkin.cs")
+    $skins = @([regex]::Matches($skinFile, 'public const string \w+ = "(\w+)"') |
+               ForEach-Object { $_.Groups[1].Value })
+
+    foreach ($entry in $manifest.interfaces) {
+        if ($skins -cnotcontains $entry.role) { [void]$unknown.Add("interface : $($entry.role)") }
+    }
+
     foreach ($v in $manifest.vides) {
         foreach ($role in $v.roles) {
             if (($arts -cnotcontains $role) -and ($sounds -cnotcontains $role)) {
@@ -214,7 +225,7 @@ function Assert-Roles {
         throw "Roles inconnus dans le manifeste (casse comprise) :`r`n  " + ($unknown -join "`r`n  ")
     }
 
-    Write-Output "Roles verifies : $($manifest.modeles.Count) modeles, $($manifest.sons.Count) sons."
+    Write-Output "Roles verifies : $($manifest.modeles.Count) modeles, $($manifest.sons.Count) sons, $($manifest.interfaces.Count) elements d'interface."
 }
 
 Write-Output "Cache : $Cache"
@@ -316,6 +327,36 @@ foreach ($entry in $manifest.sons) {
     }
 
     Write-Output "  $($entry.role) ($($entry.fichiers.Count))"
+}
+
+# ---------------------------------------------------------------- interface
+
+Write-Output ""
+Write-Output "== Interface =="
+
+New-Folder $uiRoot
+
+foreach ($entry in $manifest.interfaces) {
+    $pack = $manifest.kenney.packs.($entry.pack)
+    $root = Expand-KenneyPack -Pack $entry.pack -Page $pack.page
+
+    if (-not $packsSeen.ContainsKey($entry.pack)) {
+        Assert-Licence -What "kenney/$($entry.pack)" -Announced $pack.licence -Found (Get-KenneyLicence -Root $root)
+        Copy-Vendored -Root $root -Pack $entry.pack -Into $uiRoot
+        $packsSeen[$entry.pack] = $true
+    }
+
+    $from = Join-Path $root ($entry.fichier -replace '/', '\')
+    if (-not (Test-Path -LiteralPath $from)) { throw "$($entry.role) : $($entry.fichier) absent de $($entry.pack)." }
+
+    # Le nom du fichier devient le role : UiSkin ne cherche que <Role>.png sous son dossier.
+    $destination = Join-Path $uiRoot "$($entry.role).png"
+    Copy-Item -LiteralPath $from -Destination $destination -Force
+
+    Add-Copied -Role $entry.role -Destination $destination -Auteur $pack.auteur -Licence $pack.licence `
+               -Source "Kenney" -Page $pack.page -Titre (Split-Path -Leaf $entry.fichier)
+
+    Write-Output "  $($entry.role)"
 }
 
 # ---------------------------------------------------------------- credits

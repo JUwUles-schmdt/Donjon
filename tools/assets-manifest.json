@@ -9,7 +9,8 @@
 
   "destinations": {
     "modeles": "Assets/Art/Models",
-    "sons": "Assets/Audio/Sfx"
+    "sons": "Assets/Audio/Sfx",
+    "interfaces": "Assets/Art/UI/Kit"
   },
 
   "kenney": {
@@ -47,6 +48,12 @@
       },
       "interface-sounds": {
         "page": "https://kenney.nl/assets/interface-sounds",
+        "auteur": "Kenney",
+        "licence": "CC0 1.0",
+        "textures": []
+      },
+      "ui-pack": {
+        "page": "https://kenney.nl/assets/ui-pack",
         "auteur": "Kenney",
         "licence": "CC0 1.0",
         "textures": []
@@ -234,6 +241,37 @@
       "source": "kenney",
       "pack": "castle-kit",
       "fichier": "Models/FBX format/gate.fbx"
+    }
+  ],
+
+  "_interfacesLisezMoi": [
+    "Un role d'interface est une constante de Assets/Scripts/Editor/UiSkin.cs, et le nom du .png copie.",
+    "Le kit livre six teintes : on ne prend que la grise. La couleur vient de Image.color, que le montage ecrit deja.",
+    "Les bordures de decoupe en neuf vivent dans UiSkin, pas ici : elles se relevent sur l'image, pas sur la source."
+  ],
+
+  "interfaces": [
+    {
+      "role": "Panel",
+      "pack": "ui-pack",
+      "fichier": "PNG/Grey/Default/button_square_border.png",
+      "pourquoi": "Le kit ne livre pas de grand panneau : un carre a bordure decoupe en neuf en tient lieu, et c'est l'usage prevu."
+    },
+    {
+      "role": "Button",
+      "pack": "ui-pack",
+      "fichier": "PNG/Grey/Default/button_rectangle_depth_flat.png"
+    },
+    {
+      "role": "ButtonPressed",
+      "pack": "ui-pack",
+      "fichier": "PNG/Grey/Default/button_rectangle_flat.png",
+      "pourquoi": "Le meme bouton sans sa tranche : echanger les deux le fait s'enfoncer sous le doigt."
+    },
+    {
+      "role": "Field",
+      "pack": "ui-pack",
+      "fichier": "PNG/Extra/Default/input_rectangle.png"
     }
   ],
 

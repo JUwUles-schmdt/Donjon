@@ -8,6 +8,9 @@ joney_lol
 
 Kenney
   - alien.fbx — CC0 1.0 — https://kenney.nl/assets/space-kit
+  - button_rectangle_depth_flat.png — CC0 1.0 — https://kenney.nl/assets/ui-pack
+  - button_rectangle_flat.png — CC0 1.0 — https://kenney.nl/assets/ui-pack
+  - button_square_border.png — CC0 1.0 — https://kenney.nl/assets/ui-pack
   - confirmation_001.ogg — CC0 1.0 — https://kenney.nl/assets/interface-sounds
   - corridor_wall.fbx — CC0 1.0 — https://kenney.nl/assets/space-kit
   - creak1.ogg — CC0 1.0 — https://kenney.nl/assets/rpg-audio
@@ -34,9 +37,10 @@ Kenney
   - impactSoft_medium_000.ogg — CC0 1.0 — https://kenney.nl/assets/impact-sounds
   - impactSoft_medium_001.ogg — CC0 1.0 — https://kenney.nl/assets/impact-sounds
   - impactSoft_medium_002.ogg — CC0 1.0 — https://kenney.nl/assets/impact-sounds
+  - input_rectangle.png — CC0 1.0 — https://kenney.nl/assets/ui-pack
   - knifeSlice.ogg — CC0 1.0 — https://kenney.nl/assets/rpg-audio
   - knifeSlice2.ogg — CC0 1.0 — https://kenney.nl/assets/rpg-audio
-  - wall.fbx — CC0 1.0 — https://kenney.nl/assets/castle-kit
+  - wall.fbx — CC0 1.0 — https://kenney.nl/assets/mini-dungeon
 
 mastjie
   - Warrior — CC0 1.0 — https://poly.pizza/m/RaWl2GJ0NZ
