@@ -51,7 +51,7 @@ Releve le 2026-08-13.
 | PasJoueur2 | `Assets/Audio/Sfx/PasJoueur2.ogg` | [footstep_concrete_002.ogg](https://kenney.nl/assets/impact-sounds) (Kenney) | Kenney | CC0 1.0 |
 | PasJoueur3 | `Assets/Audio/Sfx/PasJoueur3.ogg` | [footstep_concrete_003.ogg](https://kenney.nl/assets/impact-sounds) (Kenney) | Kenney | CC0 1.0 |
 | Pirate | `Assets/Art/Models/poly-pizza/Pirate.glb` | [Pirate Captain](https://poly.pizza/m/sN18LyyHAU) (poly.pizza) | Quaternius | CC0 1.0 |
-| Rapiere | `Assets/Art/Models/poly-pizza/Rapiere.glb` | [Sword](https://poly.pizza/m/ajOJ2NLz5m) (poly.pizza) | Quaternius | CC0 1.0 |
+| Rapiere | `Assets/Art/Models/poly-pizza/Rapiere.glb` | [Epee](https://poly.pizza/m/XDPIttaXk1) (poly.pizza) | AroniaStudios | CC-BY 3.0 |
 | Rat | `Assets/Art/Models/poly-pizza/Rat.glb` | [Rat](https://poly.pizza/m/iltq5bVNaV) (poly.pizza) | Quaternius | CC0 1.0 |
 | RatAlpha | `Assets/Art/Models/poly-pizza/RatAlpha.glb` | [Rat](https://poly.pizza/m/iltq5bVNaV) (poly.pizza) | Quaternius | CC0 1.0 |
 | RatEnrage | `Assets/Art/Models/poly-pizza/RatEnrage.glb` | [Rat](https://poly.pizza/m/iltq5bVNaV) (poly.pizza) | Quaternius | CC0 1.0 |

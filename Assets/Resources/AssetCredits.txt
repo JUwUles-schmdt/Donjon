@@ -1,5 +1,8 @@
 Donjon — assets tiers
 
+AroniaStudios
+  - Epee — CC-BY 3.0 — https://poly.pizza/m/XDPIttaXk1
+
 Garrett LeFever
   - Simple Broom — CC-BY 3.0 — https://poly.pizza/m/5dJ0_Qe5DJp
 
@@ -40,7 +43,7 @@ Kenney
   - input_rectangle.png — CC0 1.0 — https://kenney.nl/assets/ui-pack
   - knifeSlice.ogg — CC0 1.0 — https://kenney.nl/assets/rpg-audio
   - knifeSlice2.ogg — CC0 1.0 — https://kenney.nl/assets/rpg-audio
-  - wall.fbx — CC0 1.0 — https://kenney.nl/assets/mini-dungeon
+  - wall.fbx — CC0 1.0 — https://kenney.nl/assets/castle-kit
 
 mastjie
   - Warrior — CC0 1.0 — https://poly.pizza/m/RaWl2GJ0NZ

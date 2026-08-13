@@ -23,7 +23,7 @@ MonoBehaviour:
     _model: {fileID: 0}
     _fit: 2
     _scale: 1
-    _euler: {x: 90, y: 0, z: 0}
+    _euler: {x: 0, y: 180, z: 0}
     _offset: {x: 0, y: 0, z: 0}
   - _role: Massue
     _model: {fileID: 0}
