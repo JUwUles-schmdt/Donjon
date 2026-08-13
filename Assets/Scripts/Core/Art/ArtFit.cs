@@ -25,10 +25,14 @@ namespace Donjon.Core.Art
         Aucun = 0,
 
         /// <summary>
-        /// Le modèle est mis à la hauteur de la primitive, ses proportions gardées. Pour tout ce qui
-        /// se tient sur le sol : une bête, un personnage, un tonneau. C'est la hauteur qui dit la
-        /// taille d'une créature, et la capsule qui la porte est presque toujours plus étroite
-        /// qu'elle — s'y ajuster de tous les côtés rendrait le rat plus petit que sa morsure.
+        /// Le modèle est mis à la hauteur de la primitive, ses proportions gardées, et posé sur le
+        /// plancher de celle-ci. Pour ce qui <b>se tient debout</b> : un personnage, un pirate, un
+        /// yéti, un minotaure. Chez eux la hauteur dit la taille, et la capsule ne les déborde que
+        /// de peu.
+        ///
+        /// <b>Pas pour un quadrupède</b> : le rat est trois fois plus long que haut, et le mettre à
+        /// la hauteur d'une capsule de soixante-dix centimètres en ferait une bête de deux mètres
+        /// de long. Voir <see cref="Volume"/>.
         /// </summary>
         Hauteur = 1,
 
@@ -40,12 +44,14 @@ namespace Donjon.Core.Art
         Longueur = 2,
 
         /// <summary>
-        /// Le modèle tient tout entier dans la primitive : le plus petit des trois rapports. Pour un
-        /// objet logé dans un contenant dont il ne doit dépasser d'aucun côté.
+        /// Le modèle tient tout entier dans la primitive : le plus petit des trois rapports, et posé
+        /// sur son plancher. Pour ce qui est <b>ramassé</b> — un quadrupède, un objet logé dans un
+        /// contenant dont il ne doit dépasser d'aucun côté. C'est le réglage des rats : leur capsule
+        /// dit leur encombrement, pas leur hauteur.
         ///
-        /// <b>À n'employer que là</b> : c'est le réglage qui a cassé les niveaux. Appliqué à un mur,
-        /// c'est l'épaisseur qui commande, et le modèle se réduit à un panneau perdu au milieu d'une
-        /// portée dont le rendu vient d'être éteint.
+        /// <b>Jamais sur une primitive étirée</b> : c'est ainsi qu'il a cassé les niveaux. Appliqué
+        /// à un mur, c'est l'épaisseur qui commande, et le modèle se réduit à un panneau perdu au
+        /// milieu d'une portée dont le rendu vient d'être éteint.
         /// </summary>
         Volume = 3,
 

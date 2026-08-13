@@ -237,7 +237,7 @@ namespace Donjon.Editor
                 natural.y * factor / Safe(lossy.y),
                 natural.z * factor / Safe(lossy.z));
 
-            Center(instance, targetCenter);
+            Align(instance, entry.Fit, targetCenter, targetSize);
             instance.transform.localPosition += entry.Offset;
             return true;
         }
@@ -409,13 +409,49 @@ namespace Donjon.Editor
             {
                 if (skinned.sharedMesh != null)
                 {
-                    // La boîte locale et non celle du maillage : pour une peau, le maillage est
-                    // exprimé dans le repère de liaison du squelette, qui n'est pas celui du rendu.
-                    Accumulate(skinned.transform, skinned.localBounds, space, ref bounds, ref any);
+                    Accumulate(skinned.transform, SkinBounds(skinned), space, ref bounds, ref any);
                 }
             }
 
             return any && bounds.size.sqrMagnitude > 0f;
+        }
+
+        /// <summary>
+        /// La boîte d'une peau, cuite à la pose de repos plutôt que lue sur ses métadonnées.
+        ///
+        /// <b>C'est ce qui a rendu les rats trois fois trop petits et flottants.</b> Ni
+        /// <c>sharedMesh.bounds</c> ni <c>localBounds</c> ne sont exprimés dans le repère du rendu :
+        /// pour un modèle sorti de Blender, ils vivent dans le repère de liaison du squelette, où
+        /// l'axe vertical est Z et non Y. Le rat y mesure 0,070 en longueur et 0,023 en hauteur ;
+        /// lue ainsi, sa hauteur valait sa longueur, trois fois trop, et l'ajustement le réduisait
+        /// d'autant — dans une boîte trois fois trop haute, au milieu de laquelle son corps
+        /// paraissait léviter. Les bipèdes, presque aussi larges que hauts, ne le montraient pas.
+        ///
+        /// <see cref="SkinnedMeshRenderer.BakeMesh"/> rend les sommets tels qu'ils s'affichent, dans
+        /// le repère du rendu. C'est un maillage jeté aussitôt, et le seul relevé qui ne suppose
+        /// rien de la façon dont le modèle a été exporté.
+        /// </summary>
+        private static Bounds SkinBounds(SkinnedMeshRenderer skinned)
+        {
+            Mesh baked = new Mesh();
+
+            try
+            {
+                skinned.BakeMesh(baked);
+
+                if (baked.vertexCount > 0)
+                {
+                    return baked.bounds;
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(baked);
+            }
+
+            // Une peau qu'on ne sait pas cuire garde son relevé d'origine : mieux vaut une taille
+            // approchée, que le catalogue corrige, qu'un modèle sans taille du tout.
+            return skinned.localBounds;
         }
 
         /// <summary>Ajoute les huit sommets d'une boîte, ramenés du repère où elle vit à celui voulu.</summary>
@@ -499,16 +535,34 @@ namespace Donjon.Editor
         }
 
         /// <summary>
-        /// Recentre le modèle sur la primitive. Sans cela, un modèle dont le pivot est aux pieds —
-        /// c'est-à-dire à peu près tous — s'enfonce de la moitié de sa hauteur dans le sol, et l'on
-        /// croit à un défaut de terrain.
+        /// Pose le modèle dans le volume de la primitive. Sans cela, un modèle dont le pivot est aux
+        /// pieds — c'est-à-dire à peu près tous — s'enfonce de la moitié de sa hauteur dans le sol,
+        /// et l'on croit à un défaut de terrain.
+        ///
+        /// <b>Ce qui tient au sol se pose par les pieds, jamais par le milieu de sa boîte.</b> Un
+        /// modèle n'a presque jamais les proportions de la primitive qu'il habille : le rat est
+        /// trois fois plus long que haut, sa capsule ne l'est pas, et deux boîtes de proportions
+        /// différentes centrées l'une sur l'autre laissent le corps flotter d'autant. Aligner les
+        /// bas fait tomber le modèle sur le plancher de la primitive, qui est exactement où
+        /// s'arrête son collisionneur — donc sur le sol, quoi que mesure le modèle.
+        ///
+        /// Ce qui n'a pas de sol sous soi se centre : le requin qui nage et l'arme qu'on tient.
         /// </summary>
-        private static void Center(GameObject instance, Vector3 targetCenter)
+        private static void Align(GameObject instance, ArtFit fit, Vector3 targetCenter, Vector3 targetSize)
         {
-            if (TryMeasure(instance, null, out Bounds placed))
+            if (!TryMeasure(instance, null, out Bounds placed))
             {
-                instance.transform.position += targetCenter - placed.center;
+                return;
             }
+
+            Vector3 wanted = targetCenter;
+
+            if (fit == ArtFit.Hauteur || fit == ArtFit.Volume)
+            {
+                wanted.y = targetCenter.y - (targetSize.y * 0.5f) + (placed.size.y * 0.5f);
+            }
+
+            instance.transform.position += wanted - placed.center;
         }
 
         /// <summary>

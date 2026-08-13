@@ -333,26 +333,26 @@ MonoBehaviour:
     _offset: {x: 0, y: 0, z: 0}
   - _role: Rat
     _model: {fileID: 0}
-    _fit: 1
-    _scale: 1
+    _fit: 3
+    _scale: 1.3
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
   - _role: RatAlpha
     _model: {fileID: 0}
-    _fit: 1
-    _scale: 1
+    _fit: 3
+    _scale: 1.3
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
   - _role: RatEnrage
     _model: {fileID: 0}
-    _fit: 1
-    _scale: 1
+    _fit: 3
+    _scale: 1.3
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
   - _role: RatToxique
     _model: {fileID: 0}
-    _fit: 1
-    _scale: 1
+    _fit: 3
+    _scale: 1.3
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
   - _role: Sea
