@@ -186,7 +186,7 @@ namespace Donjon.Editor
             Save(AlphaRatName, BuildAlphaRat());
             Save(DustPileName, BuildDustPile());
             Save(CobwebName, BuildCobweb());
-            Save(ArenaPieceName, BuildArenaPiece());
+            SaveArenaPiece();
             Save(ArenaBrawlerName, BuildArenaBrawler());
             Save(ArenaRatName, BuildArenaRat());
             Save(BrigandName, BuildBrigand());
@@ -435,6 +435,31 @@ namespace Donjon.Editor
         }
 
         /// <summary>La garde d'échecs de l'arène : elle charge, et rien d'autre.</summary>
+        /// <summary>
+        /// Sauve la garde de l'arène et lui donne son propre prefab pour modèle de dédoublement.
+        ///
+        /// Les pièces d'échecs le reçoivent depuis toujours ; celle de l'arène, non — elle était
+        /// simplement sauvée, et son <c>_clonePrefab</c> restait vide. Une garde qui se dédouble
+        /// sans modèle ne fait naître personne : le dédoublement, qui est tout ce que cette pièce
+        /// apporte à l'arène, ne se produisait jamais.
+        ///
+        /// La référence est posée après la sauvegarde, et sur le prefab et non sur l'objet de
+        /// scène : c'est l'asset qui doit se désigner lui-même, pour que la copie née en jeu sache
+        /// à son tour se dédoubler.
+        /// </summary>
+        private static void SaveArenaPiece()
+        {
+            GameObject prefab = Save(ArenaPieceName, BuildArenaPiece());
+
+            if (prefab == null)
+            {
+                return;
+            }
+
+            EditorSerialization.SetReference(prefab.GetComponent<ChessPiece>(), "_clonePrefab", prefab);
+            AssetDatabase.SaveAssets();
+        }
+
         private static GameObject BuildArenaPiece()
         {
             GameObject piece = GameObject.CreatePrimitive(PrimitiveType.Capsule);
