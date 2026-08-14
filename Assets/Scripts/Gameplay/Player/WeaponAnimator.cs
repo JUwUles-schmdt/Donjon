@@ -76,6 +76,12 @@ namespace Donjon.Gameplay.Player
 
         private float _nextWeaponAnnounceTime;
 
+        /// <summary>Le déplacement du porteur, d'où l'hôte lit la touche d'attaque d'un coéquipier.</summary>
+        private PlayerMovement _movement;
+
+        /// <summary>La touche d'attaque du coéquipier au pas précédent, pour ne lever le bras qu'à son enfoncement.</summary>
+        private bool _wasRemoteAttackHeld;
+
         private Vector3 _restPosition;
         private Quaternion _restRotation;
         private Vector3 _eyePosition;
@@ -112,6 +118,7 @@ namespace Donjon.Gameplay.Player
             _weapon = GetComponentInParent<PlayerWeapon>();
             _spell = GetComponentInParent<PlayerSpell>();
             _object = GetComponentInParent<NetworkObject>();
+            _movement = GetComponentInParent<PlayerMovement>();
             _models = GetComponentsInChildren<WeaponModel>(true);
 
             _restPosition = transform.localPosition;
@@ -166,9 +173,51 @@ namespace Donjon.Gameplay.Player
         private void LateUpdate()
         {
             RefreshShownWeapon();
+            WatchRemoteAttack();
 
             _pose = Evaluate();
             Apply(_pose);
+        }
+
+        /// <summary>
+        /// Chez l'hôte, le coup d'un coéquipier se lit sur ses intentions, sans attendre d'annonce.
+        ///
+        /// Le geste voyage déjà par <see cref="AvatarGestureRelay"/>, et ce chemin-là est correct de
+        /// bout en bout — je l'ai relu maillon par maillon. Mais il n'a jamais été vu fonctionner à
+        /// deux, et un coup est instantané : un seul message perdu, et le coup n'a simplement pas eu
+        /// lieu à l'écran, sans que rien ne le rattrape jamais. C'est un canal qu'on ne peut pas
+        /// éprouver depuis une seule machine.
+        ///
+        /// La touche d'attaque, elle, arrive chez l'hôte par les intentions — le même chemin que le
+        /// déplacement, dont on sait qu'il marche puisque les coéquipiers avancent. La lire ici ne
+        /// remplace pas l'annonce : elle la double là où l'hôte a de quoi s'en passer. Le premier
+        /// des deux qui arrive lève le bras, le second ne fait rien, la cadence de l'arme s'en
+        /// chargeant.
+        ///
+        /// Ce qui ne change pas : le coup ne <b>porte</b> toujours que par le chemin d'avant. Ce qui
+        /// est lu ici est un mouvement, jamais un dégât.
+        /// </summary>
+        private void WatchRemoteAttack()
+        {
+            if (_movement == null || !NetworkAuthority.IsHost || _movement.IsLocalPlayer)
+            {
+                _wasRemoteAttackHeld = false;
+                return;
+            }
+
+            bool held = _movement.AttackHeld;
+            bool started = held && !_wasRemoteAttackHeld;
+            _wasRemoteAttackHeld = held;
+
+            // Au seul enfoncement de la touche : une attaque tenue relancerait le geste à chaque
+            // image, et le bras ne redescendrait jamais.
+            if (!started)
+            {
+                return;
+            }
+
+            WeaponType shown = _hasShownWeapon ? _shownWeapon : EquippedWeapon;
+            BeginStrike(shown, SwingFor(shown).Seconds);
         }
 
         private void RefreshShownWeapon()
