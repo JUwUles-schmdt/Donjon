@@ -12,9 +12,24 @@ namespace Donjon.Tests.EditMode
         private GameObject _host;
         private GameSession _session;
 
+        /// <summary>
+        /// Le pseudo enregistré sur cette machine, mis de côté le temps des épreuves.
+        ///
+        /// <see cref="PlayerIdentity"/> ne vit pas en mémoire mais dans les préférences du joueur :
+        /// c'est de l'état de la machine, qui survit à un test, à une suite entière et au
+        /// redémarrage de l'éditeur. Une épreuve qui attend le repli numéroté échouait donc pour de
+        /// bon dès qu'un pseudo avait été saisi une fois — en jouant, ou par une autre épreuve — et
+        /// l'échec suivait la machine plutôt que le code. Il est rendu tel qu'il était : personne
+        /// n'aime perdre son nom parce qu'il a lancé les tests.
+        /// </summary>
+        private string _savedName;
+
         [SetUp]
         public void SetUp()
         {
+            _savedName = PlayerIdentity.Name;
+            PlayerIdentity.SetName(string.Empty);
+
             _host = new GameObject(nameof(GameSession));
             _session = _host.AddComponent<GameSession>();
         }
@@ -23,6 +38,7 @@ namespace Donjon.Tests.EditMode
         public void TearDown()
         {
             Object.DestroyImmediate(_host);
+            PlayerIdentity.SetName(_savedName);
         }
 
         [Test]
