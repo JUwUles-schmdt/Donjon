@@ -85,7 +85,11 @@ namespace Donjon.Tests.EditMode
         [Test]
         public void UneLigneNonRenseignee_EstUnDefaut()
         {
-            SoundCatalog catalog = Catalogue(null);
+            // Catalogue(null) passerait null comme le tableau lui-même — le piège ordinaire d'un
+            // argument littéral sur un paramètre params — au lieu d'un tableau à une ligne vide.
+            // Ce que ce test veut, une ligne jamais renseignée dans l'inspecteur, c'est une entrée
+            // nulle au sein du tableau.
+            SoundCatalog catalog = Catalogue(new SoundEntry[] { null });
 
             IReadOnlyList<string> defauts = catalog.Validate();
 

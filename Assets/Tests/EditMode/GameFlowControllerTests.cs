@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Donjon.Core.Economy;
 using Donjon.Core.Flow;
@@ -30,6 +31,15 @@ namespace Donjon.Tests.EditMode
 
             _host = new GameObject(nameof(GameFlowController));
             _flow = _host.AddComponent<GameFlowController>();
+
+            // Le retour au hub est différé de cinq secondes en jeu, pour laisser lire l'issue
+            // du niveau avant de couper au noir — délai bienvenu en partie, mais qu'aucun test
+            // ici ne fait jamais courir : ces tests n'appellent jamais Update(), et la scène
+            // resterait donc celle du niveau pour de bon. Ramené à zéro, comme le ferait un
+            // niveau qui choisirait explicitement un retour immédiat.
+            typeof(GameFlowController)
+                .GetField("_returnDelaySeconds", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(_flow, 0f);
         }
 
         [TearDown]

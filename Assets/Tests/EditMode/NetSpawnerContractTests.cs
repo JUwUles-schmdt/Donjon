@@ -59,7 +59,13 @@ namespace Donjon.Tests.EditMode
             _spawned = NetSpawner.Spawn(_sceneModel, position, rotation);
 
             Assert.AreEqual(position, _spawned.transform.position);
-            Assert.AreEqual(rotation, _spawned.transform.rotation);
+
+            // Une égalité stricte de composantes compare deux arrondis différents du même angle :
+            // Instantiate fait transiter la rotation par une matrice avant de la redonner sous
+            // forme de quaternion, ce qui suffit à changer le dernier bit d'une composante sans
+            // rien changer à l'angle qu'elle porte. Quaternion.Angle mesure l'écart réel plutôt que
+            // les bits, et c'est lui que ce contrat doit tenir.
+            Assert.Less(Quaternion.Angle(rotation, _spawned.transform.rotation), 0.01f);
         }
 
         /// <summary>

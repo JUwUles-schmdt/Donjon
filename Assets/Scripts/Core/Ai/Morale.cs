@@ -37,6 +37,23 @@ namespace Donjon.Core.Ai
     /// </summary>
     public sealed class Morale
     {
+        /// <summary>
+        /// Marge sous laquelle une échéance est tenue pour atteinte, bien plus petite qu'un pas de
+        /// simulation ordinaire.
+        ///
+        /// <see cref="_time"/> s'accumule pas à pas par additions successives de 0,1 f en général,
+        /// alors que <see cref="_rallyAt"/> et <see cref="_canBreakAt"/> se calculent en une seule
+        /// addition au moment de la rupture. 0,1 n'a pas de représentation exacte en virgule
+        /// flottante : les deux calculs n'arrondissent pas forcément vers le même bit, et deux
+        /// compilateurs différents — celui d'Unity en partie, un autre hors éditeur — n'arrondissent
+        /// pas non plus forcément de la même façon la même suite d'additions. Le seuil franchissait
+        /// donc un pas en avance ou en retard selon l'endroit où le test tournait, pour une durée
+        /// simulée strictement identique. Cette marge absorbe cet écart sans en introduire un
+        /// nouveau : elle vaut un millième de pas, très en dessous de ce qu'une dérive de quelques
+        /// dizaines d'additions peut produire.
+        /// </summary>
+        private const float Epsilon = 0.0001f;
+
         private readonly float _breakBelow;
         private readonly float _fleeSeconds;
         private readonly float _regroupSeconds;
@@ -86,7 +103,7 @@ namespace Donjon.Core.Ai
 
             if (_isFleeing)
             {
-                if (_time >= _rallyAt)
+                if (_time >= _rallyAt - Epsilon)
                 {
                     Rally();
                 }
@@ -101,7 +118,7 @@ namespace Donjon.Core.Ai
                 return false;
             }
 
-            if (BreaksLeft <= 0 || _time < _canBreakAt)
+            if (BreaksLeft <= 0 || _time < _canBreakAt - Epsilon)
             {
                 return false;
             }
