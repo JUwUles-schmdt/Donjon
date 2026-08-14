@@ -31,15 +31,21 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// </summary>
         private readonly List<PirateBoarder> _boarders = new List<PirateBoarder>();
 
+        /// <summary>Le volume du pont, relu à l'éveil : c'est lui qui dit qui se tient à bord.</summary>
+        private BoxCollider _volume;
+
+        private void Awake()
+        {
+            _volume = GetComponent<BoxCollider>();
+
+            if (_volume == null)
+            {
+                Debug.LogWarning($"{nameof(ShipDeck)} : aucun volume de pont, personne ne sera emmené.", this);
+            }
+        }
+
         private void OnTriggerEnter(Collider other)
         {
-            PlayerMovement player = other.GetComponentInParent<PlayerMovement>();
-
-            if (player != null && !_aboard.Contains(player))
-            {
-                _aboard.Add(player);
-            }
-
             PirateBoarder boarder = other.GetComponentInParent<PirateBoarder>();
 
             if (boarder != null && !_boarders.Contains(boarder))
@@ -56,18 +62,6 @@ namespace Donjon.Gameplay.Levels.Pirate
             {
                 _boarders.Remove(boarder);
             }
-
-            PlayerMovement player = other.GetComponentInParent<PlayerMovement>();
-
-            if (player == null)
-            {
-                return;
-            }
-
-            // Le pont est lâché, pas l'élan : sauter fait sortir du volume, et un joueur qui
-            // perdrait là la vitesse du navire retomberait derrière lui, à la mer.
-            player.ReleasePlatform();
-            _aboard.Remove(player);
         }
 
         private void Update()
@@ -91,18 +85,73 @@ namespace Donjon.Gameplay.Levels.Pirate
 
             Vector3 velocity = _ship == null ? Vector3.zero : _ship.Velocity;
 
-            // Parcouru à l'envers : un avatar détruit en cours de niveau se retire de la liste
-            // sans décaler ceux qui restent à visiter.
-            for (int i = _aboard.Count - 1; i >= 0; i--)
+            CarryPlayers(velocity);
+        }
+
+        /// <summary>
+        /// Emmène les joueurs qui se tiennent sur le pont, en constatant leur présence à la
+        /// géométrie plutôt qu'aux volumes de déclenchement.
+        ///
+        /// Le volume marchait en solo et pas en partie, et la raison tient à ce qu'un avatar y
+        /// devient : hors ligne il est un corps que la physique pousse, en partie il est cinématique
+        /// et sa position est écrite à la main, au pas de simulation, par la machine qui le simule.
+        /// Une position écrite ne franchit pas un volume, elle y est déjà — et les entrées et
+        /// sorties dont ce pont tenait sa liste n'arrivaient plus. Le navire filait donc sous des
+        /// joueurs qu'il n'emmenait pas, jusqu'à les laisser derrière lui, c'est-à-dire à la mer.
+        ///
+        /// Constaté à chaque image et pour tout le monde : c'est une lecture, pas une décision, et
+        /// elle donne la même réponse partout. L'élan, lui, n'est appliqué que là où l'avatar est
+        /// simulé — <c>PlayerMovement</c> s'en charge, et rien ne change de ce côté.
+        /// </summary>
+        private void CarryPlayers(Vector3 velocity)
+        {
+            _aboard.Clear();
+
+            foreach (PlayerHealth player in PlayerHealth.ActivePlayers)
             {
-                if (_aboard[i] == null)
+                if (player == null)
                 {
-                    _aboard.RemoveAt(i);
                     continue;
                 }
 
-                _aboard[i].SetPlatformVelocity(velocity);
+                PlayerMovement movement = player.GetComponent<PlayerMovement>();
+
+                if (movement == null)
+                {
+                    continue;
+                }
+
+                if (StandsOnDeck(movement.transform.position))
+                {
+                    _aboard.Add(movement);
+                    movement.SetPlatformVelocity(velocity);
+                    continue;
+                }
+
+                // Le pont lâché, l'élan reste : sauter fait sortir du volume, et un joueur qui
+                // perdrait là la vitesse du navire retomberait derrière lui.
+                movement.ReleasePlatform();
             }
+        }
+
+        /// <summary>
+        /// Vrai quand ce point se trouve dans le volume du pont. Le rabattement se fait dans le
+        /// repère du navire, si bien qu'un bateau qui vire emporte son volume avec lui — ce qu'une
+        /// boîte alignée sur le monde ne saurait pas faire.
+        /// </summary>
+        private bool StandsOnDeck(Vector3 position)
+        {
+            if (_volume == null)
+            {
+                return false;
+            }
+
+            Vector3 local = transform.InverseTransformPoint(position) - _volume.center;
+            Vector3 half = _volume.size * 0.5f;
+
+            return Mathf.Abs(local.x) <= half.x
+                   && Mathf.Abs(local.y) <= half.y
+                   && Mathf.Abs(local.z) <= half.z;
         }
     }
 }
