@@ -39,7 +39,7 @@ namespace Donjon.Gameplay.Levels.Convoy
         [SerializeField] private WaveSpawner _spawner;
 
         [Tooltip("Distance parcourue entre deux vagues.")]
-        [SerializeField] private float _metersBetweenWaves = 45f;
+        [SerializeField] private float _metersBetweenWaves = 22.5f;
 
         [Tooltip("Nombre d'assaillants de la première vague.")]
         [SerializeField] private int _firstWaveSize = 2;

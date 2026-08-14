@@ -1663,7 +1663,10 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(controller, "_cartStructure", structure);
             EditorSerialization.SetReference(controller, "_finish", finish.transform);
             EditorSerialization.SetReference(controller, "_spawner", spawner);
-            EditorSerialization.SetFloat(controller, "_metersBetweenWaves", 45f);
+            // Une vague tous les vingt-deux mètres au lieu de quarante-cinq : deux fois plus d'assauts
+            // sur la même route. Le nombre par vague ne bouge pas — ce qui double est la fréquence,
+            // pas la masse, et c'est ce qui laisse à l'équipe le temps de traiter chaque assaut.
+            EditorSerialization.SetFloat(controller, "_metersBetweenWaves", 22.5f);
             EditorSerialization.SetInt(controller, "_firstWaveSize", 2);
             EditorSerialization.SetInt(controller, "_waveGrowth", 1);
 
