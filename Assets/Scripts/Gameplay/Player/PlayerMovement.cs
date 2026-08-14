@@ -65,6 +65,28 @@ namespace Donjon.Gameplay.Player
         /// <summary>Vitesse verticale en partie : la pesanteur y est intégrée à la main.</summary>
         private float _fallSpeed;
 
+        /// <summary>
+        /// Où regarde la machine qui tient cet avatar, à l'image et sans passer par le réseau.
+        ///
+        /// <b>C'est la vue, pas le cap.</b> Le cap du corps reste celui que l'hôte écrit et
+        /// réplique ; ces deux angles-ci ne pilotent que la caméra de celui qui est assis devant
+        /// l'écran, et n'existent que sur sa machine.
+        ///
+        /// Ils règlent deux défauts qui n'en font qu'un. Un client ne pouvait pas lever les yeux :
+        /// l'inclinaison n'était intégrée que dans <see cref="FixedUpdateNetwork"/>, qui rend la
+        /// main dès la première ligne chez qui n'a pas l'autorité — son pivot recevait donc zéro
+        /// pour toujours. Et sa vue latérale était saccadée : elle se lisait sur la rotation du
+        /// corps, qui fait l'aller-retour jusqu'à l'hôte et ne revient qu'au rythme des pas de
+        /// simulation, soit une vue qui avance par crans pendant que la souris glisse.
+        ///
+        /// Découpler la vue du corps est le remède ordinaire, et il ne coûte rien de juste : ce que
+        /// les autres voient de vous reste ce que l'hôte a validé, et vous seul tournez la tête sans
+        /// attendre. Le corps rattrape au pas suivant, ce qui est exactement ce qu'on veut voir.
+        /// </summary>
+        private float _viewYaw;
+
+        private float _viewPitch;
+
         /// <summary>Le temps qui sépare deux pas entendus. Purement sonore : ne règle aucune vitesse de jeu.</summary>
         private const float FootstepInterval = 0.42f;
 
@@ -349,6 +371,21 @@ namespace Donjon.Gameplay.Player
             // Le cap de départ est celui de la position d'apparition. Chez les autres machines, il
             // arrivera par la rotation répliquée.
             _yaw = transform.eulerAngles.y;
+            _viewYaw = _yaw;
+            _viewPitch = 0f;
+
+            if (!_isLocalPlayer)
+            {
+                return;
+            }
+
+            // La vue est allumée ici et non dans OnEnable : celui-ci passe à la naissance de
+            // l'objet, avant que le simulateur ait dit à qui il appartient. Un client y voyait donc
+            // _isLocalPlayer encore faux, n'allumait jamais son action de vue, et se retrouvait
+            // avec une souris qui ne commandait rien.
+            _lookAction.action.Enable();
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
         }
 
         /// <summary>
@@ -626,9 +663,23 @@ namespace Donjon.Gameplay.Player
                 Cursor.visible = false;
             }
 
-            // L'inclinaison est appliquée à chaque image et non au pas de simulation : la vue doit
-            // suivre la souris sans attendre, y compris entre deux pas.
-            _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            if (IsNetworked)
+            {
+                // En partie, la vue ne passe pas par le réseau du tout : elle est intégrée ici, à
+                // l'image, et écrite en repère du monde pour se détacher du cap répliqué du corps.
+                // C'est ce qui rend l'inclinaison possible chez un client et la vue franche chez
+                // tout le monde. Ce que la souris demande part quand même chez l'hôte avec les
+                // intentions — c'est de là que le corps tourne et qu'un canon pointe.
+                Vector2 look = _lookAction.action.ReadValue<Vector2>();
+                _viewYaw += look.x * _mouseSensitivity;
+                _viewPitch = Mathf.Clamp(_viewPitch - look.y * _mouseSensitivity, _minPitch, _maxPitch);
+                _cameraPivot.rotation = Quaternion.Euler(_viewPitch, _viewYaw, 0f);
+            }
+            else
+            {
+                // Hors ligne, le corps tourne sur place et le pivot n'a que l'inclinaison à porter.
+                _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
 
             UpdateFootsteps();
             return true;

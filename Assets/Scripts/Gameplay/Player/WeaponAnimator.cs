@@ -68,6 +68,14 @@ namespace Donjon.Gameplay.Player
 
         private bool _hasRemoteWeapon;
 
+        /// <summary>
+        /// Temps entre deux redites de l'arme portée. Assez court pour qu'un arrivant n'attende
+        /// pas, assez long pour que quatre joueurs n'en fassent pas un bavardage.
+        /// </summary>
+        private const float WeaponAnnounceInterval = 2f;
+
+        private float _nextWeaponAnnounceTime;
+
         private Vector3 _restPosition;
         private Quaternion _restRotation;
         private Vector3 _eyePosition;
@@ -179,8 +187,21 @@ namespace Donjon.Gameplay.Player
             // qu'un coéquipier qui n'avait pas encore frappé portait à l'écran l'arme du joueur
             // d'ici — la seule que la session locale sache nommer. Une équipe entière partait donc
             // avec la même arme en main, et l'armurerie ne se voyait que sur soi.
-            if (!_hasRemoteWeapon && (!_hasShownWeapon || _shownWeapon != equipped))
+            // Et il le redit régulièrement, ce qui est le vrai correctif. Annoncée au seul
+            // changement, l'arme partait une fois pour toutes à la première image de vie de
+            // l'avatar — c'est-à-dire au moment précis où les autres machines n'ont pas encore fait
+            // naître leur copie de cet avatar-là, ni parfois chargé la scène. Le message tombait
+            // dans le vide, et plus rien ne le rattrapait : chacun continuait de porter aux yeux
+            // des autres l'arme du joueur assis devant leur écran, pour tout le niveau.
+            //
+            // Le redire coûte quelques octets toutes les deux secondes par joueur. C'est le prix
+            // d'un état qui se rattrape tout seul, quel que soit l'ordre dans lequel les machines
+            // découvrent les avatars — et cet ordre, on ne le tient pas.
+            bool timeToRepeat = Time.time >= _nextWeaponAnnounceTime;
+
+            if (!_hasRemoteWeapon && (!_hasShownWeapon || _shownWeapon != equipped || timeToRepeat))
             {
+                _nextWeaponAnnounceTime = Time.time + WeaponAnnounceInterval;
                 Announce(new AvatarGesture(AvatarGestureKind.ArmeEquipee, equipped, WeaponSpell.Aucun, 0f, AimPitch));
             }
 

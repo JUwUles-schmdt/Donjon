@@ -89,4 +89,14 @@ Assets/
 ## Vérification
 
 - Tests EditMode dans `Assets/Tests/EditMode/` (Unity Test Framework 1.6.0), lancés depuis le Test Runner de l'éditeur.
-- **Ne jamais lancer `Unity.exe` en ligne de commande (batchmode)** : refus explicite de l'auteur. La validation passe par l'éditeur ouvert par l'utilisateur.
+
+**Le batchmode est autorisé pour les tests, et pour eux seuls** (accord de Jules, 2026-08-14). Il l'était interdit jusque-là, et l'esprit du refus tient toujours : le jeu ne se valide pas en ligne de commande, il se valide en y jouant. Ce qui a changé est qu'un agent doit pouvoir éprouver son propre travail sans réclamer un aller-retour à chaque lot.
+
+Deux conditions, qui viennent de la façon dont ça a été fait la première fois :
+
+1. **Sur une copie du projet, jamais sur celui de Jules.** L'éditeur est ouvert la plupart du temps et tient le verrou (`Temp/UnityLockfile`) ; une seconde instance sur le même dossier échoue, et rien ne garantit qu'elle échouerait proprement. Copier `Assets`, `Packages`, `ProjectSettings` et `Library/PackageCache` suffit — ce dernier évite de re-résoudre les paquets du registre, ce qui demanderait le réseau.
+2. **Le Test Runner, et rien d'autre.** `-runTests -batchmode -testPlatform EditMode`. Pas de build, pas de montage, pas de script d'éditeur lancé en ligne de commande.
+
+**Ce que le batchmode ne dit pas.** Les tests EditMode éprouvent un contrat, pas une partie : aucun ne prouve que deux machines jouent bien ensemble, ni que ça se sent bien à la manette. La vérification en coopération reste celle de Jules, à deux instances.
+
+**Ce qui se vérifie sans Unity du tout.** La logique pure de `Core/` s'exécute dans un processus .NET ordinaire — voir [[project-verif-compilation-sans-unity]]. C'est la raison pour laquelle une décision enfermée dans un `MonoBehaviour` mérite d'en descendre : `HullBounds` a été sorti de `ShipController` pour cela, et l'épreuve qui a suivi a démenti le diagnostic qu'on croyait tenir. Un appel au moteur dans `Core/` — `Quaternion.Inverse`, `Debug.Log` — suffit à refermer cette porte.
