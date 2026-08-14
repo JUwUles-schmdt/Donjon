@@ -108,10 +108,20 @@ namespace Donjon.Gameplay.Levels.Hunt
             SpawnRats();
             Recense();
 
-            if (NetworkAuthority.IsHost && _rats.Count == 0)
+            // Le constat de cave vide ne vaut que hors ligne, et c'est tout le défaut qu'il portait.
+            //
+            // Hors ligne, NetSpawner instancie sur-le-champ : le recensement qui suit voit les rats,
+            // et une cave vide est bien un défaut de montage. En partie, non — le simulateur ne rend
+            // pas la bête recensable dans l'image où on la lui demande. L'hôte recensait donc zéro
+            // rat une fraction de seconde après les avoir tous lâchés, et prononçait l'échec
+            // aussitôt : le niveau se terminait avant que le premier rat ne paraisse, ce qui se
+            // voyait comme des rats qui n'apparaissent jamais.
+            //
+            // Ce qu'on perd : un montage fautif ne se signale plus par un échec immédiat en partie.
+            // Ce qu'on gagne : le niveau se joue. Le validateur de montage couvre déjà le premier,
+            // et il le couvre mieux — il le dit avant qu'on lance le jeu.
+            if (NetworkAuthority.IsOffline && _rats.Count == 0)
             {
-                // Une cave sans rat est un défaut de montage, pas une victoire. Un client, lui, peut
-                // très bien n'en voir aucun à cet instant : les siens n'ont pas encore traversé.
                 Debug.LogWarning($"{nameof(RatHuntLevelController)} : aucun rat lâché dans la cave.");
                 ReportFailure();
             }
