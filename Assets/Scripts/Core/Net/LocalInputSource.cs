@@ -45,7 +45,28 @@ namespace Donjon.Core.Net
         /// rattrape plus la vue, il la reçoit. Un paquet perdu ne décale donc plus rien non plus —
         /// le suivant porte l'angle entier, pas ce qui s'est passé depuis le dernier.
         /// </summary>
-        public static LocalInputSource Instance { get; private set; }
+        public static LocalInputSource Instance
+        {
+            get
+            {
+                // Retrouvée au besoin plutôt que seulement posée à l'éveil.
+                //
+                // Une amorce en double — celle qu'une scène apporte alors que la précédente a
+                // survécu — s'éveille, s'inscrit ici, puis se fait détruire par la garde du
+                // singleton. Son OnDestroy voyait alors sa propre inscription et l'effaçait, alors
+                // que l'amorce d'origine, elle, était toujours là. La caméra lisait donc un néant
+                // pendant que le corps, qui tient une référence sérialisée, continuait de tourner :
+                // on ne pouvait plus regarder nulle part, mais le personnage suivait la souris.
+                if (s_instance == null)
+                {
+                    s_instance = FindFirstObjectByType<LocalInputSource>();
+                }
+
+                return s_instance;
+            }
+        }
+
+        private static LocalInputSource s_instance;
 
         private float _viewYaw;
         private float _viewPitch;
@@ -68,14 +89,16 @@ namespace Donjon.Core.Net
 
         private void Awake()
         {
-            Instance = this;
+            s_instance = this;
         }
 
         private void OnDestroy()
         {
-            if (Instance == this)
+            // Effacée seulement si c'est bien celle-ci qui est inscrite. Le getter en retrouvera une
+            // autre s'il en reste une, plutôt que de laisser tout le monde sans vue.
+            if (s_instance == this)
             {
-                Instance = null;
+                s_instance = null;
             }
         }
 

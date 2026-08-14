@@ -211,6 +211,16 @@ namespace Donjon.Core.Flow
         {
             EnsureConfigured();
 
+            // L'autorité se vérifie avant l'offre, et non après. Un client n'a rien à demander au
+            // tableau de quêtes : le laisser y chercher d'abord lui faisait traverser un chemin qui
+            // ne le concerne pas, et se plaindre d'une proposition manquante au lieu de se voir
+            // rappeler que ce n'est pas lui qui lance.
+            if (!Progression.HasHostAuthority)
+            {
+                Debug.LogWarning("GameFlowController : seul l'hôte peut lancer un niveau, demande ignorée.");
+                return false;
+            }
+
             if (CurrentOffer == null || !CurrentOffer.TryGet(difficulty, out LevelDefinition level))
             {
                 Debug.LogWarning($"GameFlowController : aucune proposition pour le pool {difficulty}.");

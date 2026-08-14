@@ -124,7 +124,18 @@ namespace Donjon.Core.Net
                 return;
             }
 
-            message = message.SignedBy(NetMessage.HostAuthor);
+            // L'hôte signe de son identifiant de joueur, et non de la sentinelle.
+            //
+            // Il est un joueur autant qu'un serveur, et ce que ses avatars annoncent — un coup, une
+            // arme qu'on vient d'équiper, un pseudo — est le fait du joueur, pas de l'autorité. Signé
+            // « hôte », l'auteur ne désignait personne : chez un client, Mirrors comparait cet
+            // identifiant à celui du propriétaire de l'avatar et ne trouvait jamais d'accord, si
+            // bien qu'aucun geste de l'hôte n'était rejoué, et que son nom s'inscrivait sous un
+            // identifiant que la composition ne portait pas.
+            //
+            // Rien ne lit la sentinelle pour en déduire quoi que ce soit : elle ne servait qu'à
+            // dire « ça vient d'en haut », ce que le destinataire sait déjà par ailleurs.
+            message = message.SignedBy(runner.LocalPlayer.PlayerId);
             Broadcast(runner, message, PlayerRef.None);
             Deliver(message);
         }
