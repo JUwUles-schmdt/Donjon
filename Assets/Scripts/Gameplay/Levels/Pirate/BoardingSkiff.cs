@@ -47,8 +47,13 @@ namespace Donjon.Gameplay.Levels.Pirate
         [Tooltip("Doit dépasser l'allure du navire, sans quoi elle ne le rattrapera jamais.")]
         [SerializeField] private float _speed = 17f;
 
-        [Tooltip("Distance à laquelle elle jette ses grappins.")]
-        [SerializeField] private float _boardingDistance = 7f;
+        /// <summary>
+        /// Mesurée depuis le bordé, et non depuis le centre du navire. Sept unités du centre d'une
+        /// coque qui en fait vingt de long, c'était s'arrêter dedans : on voyait la chaloupe
+        /// traverser le bateau et ressortir de l'autre bord.
+        /// </summary>
+        [Tooltip("Distance au bordé à laquelle elle jette ses grappins. Elle ne s'approche jamais plus.")]
+        [SerializeField] private float _boardingDistance = 3f;
 
         [Header("Abordage")]
         [SerializeField] private int _boarderCount = 2;
@@ -259,7 +264,10 @@ namespace Donjon.Gameplay.Levels.Pirate
         {
             if (DistanceToShip() > _boardingDistance)
             {
-                Suivre(0f, delta);
+                // Elle fait route sur le navire en gardant sa distance d'accrochage, et non plus
+                // sans garde : c'est cette course-là qui la faisait entrer dans la coque, puisque
+                // rien ne l'arrêtait avant qu'elle n'en soit à sept unités du centre.
+                Suivre(_boardingDistance, delta);
                 return;
             }
 
@@ -302,7 +310,13 @@ namespace Donjon.Gameplay.Levels.Pirate
             }
         }
 
-        /// <summary>Fait route sur le navire, en s'arrêtant à la distance demandée.</summary>
+        /// <summary>
+        /// Fait route sur le navire, en s'arrêtant à la distance demandée du bordé.
+        ///
+        /// Elle vise toujours le centre — c'est ce qui lui fait chercher le flanc le plus proche —
+        /// mais ce qu'elle mesure est l'écart à la coque. La distinction est tout ce qui sépare une
+        /// chaloupe rangée à couple d'une chaloupe plantée au milieu du pont.
+        /// </summary>
         private void Suivre(float standoff, float delta)
         {
             Vector3 toShip = _ship.transform.position - transform.position;
@@ -316,21 +330,34 @@ namespace Donjon.Gameplay.Levels.Pirate
             Vector3 direction = toShip.normalized;
             transform.rotation = Quaternion.LookRotation(direction);
 
-            if (toShip.magnitude <= standoff)
+            float gap = _ship.FlatDistanceToHull(transform.position);
+
+            if (gap > standoff)
             {
-                // À poste : elle suit l'erre du navire au lieu de lui rentrer dedans.
-                transform.position += _ship.Velocity * delta;
+                transform.position += direction * (_speed * delta);
                 return;
             }
 
-            transform.position += direction * (_speed * delta);
+            // À poste : elle suit l'erre du navire au lieu de lui rentrer dedans.
+            transform.position += _ship.Velocity * delta;
+
+            // Et elle s'en dégage si c'est le navire qui est venu la chercher. Une chaloupe rangée
+            // à couple ne recule pas d'elle-même : un coup de barre suffisait à la faire entrer
+            // dans la coque par le travers, et elle y restait jusqu'à ce qu'on la coule.
+            if (gap < standoff)
+            {
+                Vector3 outward = _ship.OutwardFromHull(transform.position);
+                transform.position += outward * Mathf.Min(standoff - gap, _speed * delta);
+            }
         }
 
+        /// <summary>
+        /// Ce qui la sépare du navire : l'écart à son bordé, et non à son centre. Nul pour qui est
+        /// dedans — mais plus rien ne l'y met.
+        /// </summary>
         private float DistanceToShip()
         {
-            Vector3 delta = _ship.transform.position - transform.position;
-            delta.y = 0f;
-            return delta.magnitude;
+            return _ship.FlatDistanceToHull(transform.position);
         }
     }
 }

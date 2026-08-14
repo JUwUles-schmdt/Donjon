@@ -29,8 +29,13 @@ namespace Donjon.Gameplay.Levels.Pirate
         [SerializeField] private GameObject _boarderTemplate;
 
         [Header("Approche")]
-        [Tooltip("Distance à laquelle il se range le long du navire.")]
-        [SerializeField] private float _standoff = 9f;
+        /// <summary>
+        /// Mesurée depuis le bordé du navire, et non depuis son centre. Neuf unités du centre d'une
+        /// coque qui en fait vingt de long, c'était se ranger dedans : le vaisseau fantôme
+        /// traversait le bateau des joueurs et s'y arrêtait, moitié dehors, moitié dessus.
+        /// </summary>
+        [Tooltip("Distance au bordé à laquelle il se range. Il ne s'approche jamais plus.")]
+        [SerializeField] private float _standoff = 4f;
 
         [SerializeField] private float _speed = 16f;
 
@@ -71,36 +76,6 @@ namespace Donjon.Gameplay.Levels.Pirate
         private float _simulatedTime;
 
         public override string DisplayName => "LE VAISSEAU FANTÔME";
-
-        /// <summary>
-        /// Combien de spectres tiennent le pont en ce moment.
-        ///
-        /// Recompté à la demande plutôt que tenu à jour : un spectre abattu est repris par le
-        /// simulateur, et une entrée morte est plus sûre qu'un compteur qu'il faudrait décrémenter
-        /// au bon moment sur chacune des machines.
-        ///
-        /// <b>Ce compte n'est juste que là où le vaisseau est simulé.</b> Ailleurs, la liste est
-        /// vide — c'est l'hôte qui déverse, et lui seul retient ce qu'il a fait naître. L'ATH ne
-        /// s'en sert donc pas : elle compte les créatures présentes dans la scène, que les deux
-        /// machines voient à l'identique. Voir <c>PirateBossHud</c>.
-        /// </summary>
-        public int SpectresAlive
-        {
-            get
-            {
-                int alive = 0;
-
-                foreach (GameObject spectre in _spawned)
-                {
-                    if (spectre != null && spectre.activeInHierarchy)
-                    {
-                        alive++;
-                    }
-                }
-
-                return alive;
-            }
-        }
 
         /// <summary>
         /// Ce qu'il fait, dit dans les termes communs à tous les ennemis. Là où il n'est pas simulé,
@@ -232,9 +207,20 @@ namespace Donjon.Gameplay.Levels.Pirate
             }
         }
 
-        /// <summary>Se range le long du navire et y reste, quelle que soit son allure.</summary>
+        /// <summary>
+        /// Se range le long du navire et y reste, quelle que soit son allure.
+        ///
+        /// Il vise le centre — c'est ce qui lui fait chercher le flanc le plus proche — mais ce
+        /// qu'il mesure est l'écart à la coque. Bord à bord veut dire le long du bordé, et non à
+        /// neuf unités d'un centre qui se trouve à l'intérieur du bateau.
+        /// </summary>
         private void Serrer(float delta)
         {
+            if (Ship == null)
+            {
+                return;
+            }
+
             Vector3 toShip = ShipPositionFlat() - FlatPosition();
 
             if (toShip.sqrMagnitude > 0.0001f)
@@ -242,14 +228,23 @@ namespace Donjon.Gameplay.Levels.Pirate
                 transform.rotation = Quaternion.LookRotation(toShip.normalized);
             }
 
-            if (toShip.magnitude <= _standoff)
+            float gap = Ship.FlatDistanceToHull(transform.position);
+
+            if (gap > _standoff)
             {
-                // Bord à bord : il prend l'erre du navire pour ne pas le percuter ni le semer.
-                transform.position += (Ship == null ? Vector3.zero : Ship.Velocity) * delta;
+                transform.position += toShip.normalized * (_speed * delta);
                 return;
             }
 
-            transform.position += toShip.normalized * (_speed * delta);
+            // Bord à bord : il prend l'erre du navire pour ne pas le percuter ni le semer.
+            transform.position += Ship.Velocity * delta;
+
+            // Et il se dégage si c'est le navire qui est venu le chercher en virant : rangé, il ne
+            // recule plus de lui-même, et un coup de barre le ferait entrer dans la coque.
+            if (gap < _standoff)
+            {
+                transform.position += Ship.OutwardFromHull(transform.position) * Mathf.Min(_standoff - gap, _speed * delta);
+            }
         }
 
         private void Deverser()
@@ -265,10 +260,19 @@ namespace Donjon.Gameplay.Levels.Pirate
 
             for (int i = 0; i < _perWave && _spawned.Count < _maxAlive; i++)
             {
-                Vector3 spot = Ship.transform.position
-                               + Vector3.up * _deckHeight
-                               + Ship.transform.right * Random.Range(-2f, 2f)
-                               + Ship.transform.forward * Random.Range(-7f, 4f);
+                // Ils paraissent sur le pont du vaisseau fantôme et traversent, au lieu de tomber
+                // tout faits sur celui des joueurs. C'est ce qui donne à voir d'où ils viennent :
+                // un spectre qui se matérialise dans le dos de l'équipe est une sanction, un
+                // spectre qui saute d'un bord à l'autre est une menace qu'on voit arriver.
+                Vector3 spot = transform.position
+                               + transform.right * Random.Range(-1.5f, 1.5f)
+                               + transform.forward * Random.Range(-6f, 6f);
+
+                // Leur altitude est celle du pont qu'ils vont tenir, et non celle du bordé qu'ils
+                // quittent : un spectre marche sans pesanteur et garde pour toujours la hauteur où
+                // il est né. Les deux ponts sont mis de niveau au montage, si bien que la même
+                // valeur les pose sur l'un et les fait arriver de plain-pied sur l'autre.
+                spot.y = Ship.transform.position.y + _deckHeight;
 
                 // Un seul coup les défait, quelle que soit l'arme portée : ce n'est pas leur
                 // résistance qui coûte, c'est leur nombre. Ce chiffre est écrit dans leur prefab

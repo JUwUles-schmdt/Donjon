@@ -6,7 +6,6 @@ using Donjon.Gameplay.Levels.Alien;
 using Donjon.Gameplay.Levels.Chess;
 using Donjon.Gameplay.Levels.Colosseum;
 using Donjon.Gameplay.Levels.Convoy;
-using Donjon.Gameplay.Levels.Pirate;
 using Donjon.Gameplay.Player;
 using Donjon.UI;
 using TMPro;
@@ -846,39 +845,6 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(hud, "_level", level);
             EditorSerialization.SetReference(hud, "_waveLabel", wave);
             EditorSerialization.SetReference(hud, "_detailLabel", detail);
-        }
-
-        /// <summary>
-        /// Monte le bandeau du gardien de l'arrivée : son nom, et ce qui tient encore le pont.
-        ///
-        /// Il ne paraît qu'une fois le gardien réveillé. Pendant la route, il n'y a rien à en dire —
-        /// et une ligne vide en haut de l'écran pendant toute la traversée apprendrait seulement à
-        /// ne plus regarder à cet endroit-là, au moment précis où il faudra le faire.
-        /// </summary>
-        public static void BuildPirateBossHud(PirateLevelController level)
-        {
-            GameObject canvas = EnsureCanvas("PirateHudCanvas");
-
-            GameObject root = CreateChild(canvas.transform, "PirateBoss");
-            RectTransform rect = root.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0.5f, 1f);
-            rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, -24f);
-            rect.sizeDelta = new Vector2(760f, 80f);
-
-            TMP_Text name = CreateAnchoredLabel(root.transform, "BossName", string.Empty, 32, new Vector2(0f, -8f), new Vector2(760f, 42f));
-            name.color = new Color(0.75f, 0.9f, 0.85f, 1f);
-            name.gameObject.SetActive(false);
-
-            TMP_Text count = CreateAnchoredLabel(root.transform, "Boarders", string.Empty, 22, new Vector2(0f, -50f), new Vector2(760f, 28f));
-            count.color = new Color(1f, 0.82f, 0.6f, 1f);
-            count.gameObject.SetActive(false);
-
-            PirateBossHud hud = EnsureComponent<PirateBossHud>(root);
-            EditorSerialization.SetReference(hud, "_level", level);
-            EditorSerialization.SetReference(hud, "_nameLabel", name);
-            EditorSerialization.SetReference(hud, "_countLabel", count);
         }
 
         /// <summary>

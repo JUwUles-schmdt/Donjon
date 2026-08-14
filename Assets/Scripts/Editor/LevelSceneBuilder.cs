@@ -1789,9 +1789,9 @@ namespace Donjon.Editor
             BuildBoardingSkiffs(controller, shipController, boarderPrefab);
             BuildBosses(controller, spectrePrefab, finish.transform.position);
 
-            // Le bandeau du gardien, monté après lui : il ne montre rien pendant la route et ne
-            // paraît qu'au réveil de celui que le tirage a désigné.
-            UiBuilder.BuildPirateBossHud(controller);
+            // Le bandeau du gardien s'en va, et son canevas avec lui : le nom de celui qu'on
+            // affronte et le compte de ce qui tient le pont se lisent sur le pont lui-même.
+            DestroyByName("PirateHudCanvas");
         }
 
         /// <summary>
@@ -2005,16 +2005,19 @@ namespace Donjon.Editor
             bow.transform.localPosition = new Vector3(0f, 0f, 11f);
             bow.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
             bow.transform.localScale = new Vector3(6.4f, 2f, 6.4f);
-            RemoveCollider(bow);
+
+            // Elle garde son collisionneur et compte comme un sol. Son dessus affleure le pont, et
+            // sans lui l'avant du navire était un trompe-l'œil : on marchait dedans, puis on
+            // tombait à la mer cinq unités avant la pointe qu'on voyait.
+            SetGroundLayer(bow);
             MaterialBuilder.Paint(bow, "ShipHull", Palette.ShipHull);
 
-            // Le gaillard d'arrière, sous la barre : le pilote s'y tient plus haut que le pont, ce
-            // qui est la seule façon de voir la mer par-dessus l'équipe qui se bat devant lui.
-            GameObject castle = EnsurePrimitiveChild(rig.transform, "SternCastle", PrimitiveType.Cube);
-            castle.transform.localPosition = new Vector3(0f, 1.5f, -7.5f);
-            castle.transform.localScale = new Vector3(8f, 1.2f, 5f);
-            RemoveCollider(castle);
-            MaterialBuilder.Paint(castle, "ShipHull", Palette.ShipHull);
+            // Le gaillard d'arrière s'en va. Il n'était sous la barre que dans son commentaire —
+            // celle-ci est à l'avant — et il tombait en réalité sur le canon de poupe, dont il
+            // occupait le volume : une masse de huit sur cinq posée par-dessus la pièce et son
+            // servant. Traversée faute de collisionneur, elle ne se voyait que comme un bloc au
+            // travers duquel on passe ; solide, elle aurait muré le second poste du navire.
+            DestroyChild(rig.transform, "SternCastle");
 
             BuildShipRails(rig.transform);
 
@@ -2026,7 +2029,12 @@ namespace Donjon.Editor
                 GameObject mast = EnsurePrimitiveChild(rig.transform, $"Mast{i + 1}", PrimitiveType.Cylinder);
                 mast.transform.localPosition = new Vector3(0f, 1f + heights[i] * 0.5f, masts[i]);
                 mast.transform.localScale = new Vector3(0.45f, heights[i] * 0.5f, 0.45f);
-                RemoveCollider(mast);
+
+                // Le mât garde son collisionneur : c'est le seul obstacle du pont, il pousse à en
+                // faire le tour pendant un abordage, et un mât qu'on traverse est ce qui se voit le
+                // plus vite sur un pont de vingt unités où il n'y a rien d'autre à heurter. Il n'est
+                // pas un sol pour autant — on ne saute pas sur un poteau de quarante-cinq
+                // centimètres, et la couche d'appui n'a rien à faire d'une surface de cette taille.
                 MaterialBuilder.Paint(mast, "ShipMast", Palette.ShipMast);
 
                 GameObject yard = EnsurePrimitiveChild(rig.transform, $"Yard{i + 1}", PrimitiveType.Cylinder);
@@ -2365,7 +2373,11 @@ namespace Donjon.Editor
                 // Plus rapide que le navire, dont l'allure maximale est de quatorze : une
                 // poursuivante plus lente ne serait qu'un décor qui suit.
                 EditorSerialization.SetFloat(skiff, "_speed", 17f);
-                EditorSerialization.SetFloat(skiff, "_boardingDistance", 7f);
+
+                // Trois unités du bordé, et non plus sept du centre : le centre est à l'intérieur
+                // du bateau, et la chaloupe accrochait donc en plein pont. Sa coque en fait quatre
+                // de long, ce qui la range à couple sans la coller.
+                EditorSerialization.SetFloat(skiff, "_boardingDistance", 3f);
                 EditorSerialization.SetInt(skiff, "_boarderCount", 2);
                 EditorSerialization.SetFloat(skiff, "_deckHeight", 2.2f);
 
@@ -2498,8 +2510,17 @@ namespace Donjon.Editor
         /// </summary>
         private static PirateBoss BuildGhostShip(Vector3 finish, GameObject boarderTemplate)
         {
-            GameObject go = EnsurePrimitive("GhostShip", PrimitiveType.Cube, finish + new Vector3(-16f, 0.5f, 6f));
-            go.transform.localScale = new Vector3(6f, 2.5f, 16f);
+            const float GhostHullHeight = 2.5f;
+
+            // Sa hauteur ne se prend plus sur l'arrivée mais sur le pont des joueurs : les deux
+            // ponts sont mis de niveau, à quoi tient l'abordage. Ses spectres naissent désormais
+            // chez lui et traversent sans pesanteur, gardant pour toujours l'altitude où ils sont
+            // nés — deux ponts décalés d'un quart d'unité les feraient donc soit s'enfoncer dans
+            // le sien, soit flotter au-dessus de celui d'en face pour le reste du combat.
+            Vector3 berth = new Vector3(finish.x - 16f, PirateDeckHeight - GhostHullHeight * 0.5f, finish.z + 6f);
+
+            GameObject go = EnsurePrimitive("GhostShip", PrimitiveType.Cube, berth);
+            go.transform.localScale = new Vector3(6f, GhostHullHeight, 16f);
             MaterialBuilder.Paint(go, "GhostShip", Palette.GhostShip);
 
             EnsureComponent<EnemyTelegraph>(go);
@@ -2509,7 +2530,11 @@ namespace Donjon.Editor
 
             GhostShipBoss boss = EnsureComponent<GhostShipBoss>(go);
             EditorSerialization.SetReference(boss, "_boarderTemplate", boarderTemplate);
-            EditorSerialization.SetFloat(boss, "_standoff", 9f);
+
+            // Quatre unités du bordé, et non plus neuf du centre : le centre est à l'intérieur du
+            // bateau, et le vaisseau s'y rangeait en le traversant. Sa propre coque en fait six de
+            // large, ce qui laisse un bon mètre d'eau entre les deux bords.
+            EditorSerialization.SetFloat(boss, "_standoff", 4f);
             EditorSerialization.SetFloat(boss, "_speed", 16f);
 
             // Un spectre à la fois, très souvent, plutôt que trois toutes les quatre secondes. Trois

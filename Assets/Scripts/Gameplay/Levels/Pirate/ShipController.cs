@@ -89,6 +89,63 @@ namespace Donjon.Gameplay.Levels.Pirate
         }
 
         /// <summary>
+        /// Le point du bordé le plus proche d'un point du monde, pris à la ligne de flottaison.
+        ///
+        /// C'est ce qui manquait à tout ce qui manœuvre autour du navire. Chaloupes et vaisseau
+        /// fantôme se tenaient à distance de son <b>centre</b> : sept unités pour la chaloupe, neuf
+        /// pour le vaisseau, sur une coque qui en fait vingt de long. Ils s'arrêtaient donc à
+        /// l'intérieur du bateau, et on les voyait le traverser de part en part.
+        ///
+        /// La coque est le cube même du navire : ses demi-côtés valent un demi dans son repère,
+        /// quelle que soit son échelle, et le rabattement s'y fait donc en trois bornages. Rien
+        /// n'est demandé à la physique — ces manœuvres sont jouées au pas de simulation, et une
+        /// requête de collision y donnerait un résultat qui dépend de l'ordre des images.
+        /// </summary>
+        public Vector3 ClosestHullPoint(Vector3 world)
+        {
+            Vector3 local = transform.InverseTransformPoint(world);
+            local.x = Mathf.Clamp(local.x, -0.5f, 0.5f);
+            local.y = 0f;
+            local.z = Mathf.Clamp(local.z, -0.5f, 0.5f);
+            return transform.TransformPoint(local);
+        }
+
+        /// <summary>
+        /// La distance au bordé, au ras de l'eau. Nulle pour qui est dedans — c'est la distance à
+        /// la coque, pas une mesure signée : ce qui manœuvre autour n'a jamais à y entrer.
+        /// </summary>
+        public float FlatDistanceToHull(Vector3 world)
+        {
+            Vector3 delta = world - ClosestHullPoint(world);
+            delta.y = 0f;
+            return delta.magnitude;
+        }
+
+        /// <summary>
+        /// La direction qui écarte du bordé, au ras de l'eau.
+        ///
+        /// Elle sert à repousser ce que le navire est venu chercher en virant : une chaloupe rangée
+        /// à couple ne recule pas d'elle-même, et une manœuvre de barre suffisait à la faire entrer
+        /// dans la coque par le travers.
+        /// </summary>
+        public Vector3 OutwardFromHull(Vector3 world)
+        {
+            Vector3 outward = world - ClosestHullPoint(world);
+            outward.y = 0f;
+
+            if (outward.sqrMagnitude > 0.0001f)
+            {
+                return outward.normalized;
+            }
+
+            // Sur le bordé, ou dedans : il n'y a plus de dehors à lire sur place, et c'est l'écart
+            // au centre qui dit par quel bord sortir.
+            outward = world - transform.position;
+            outward.y = 0f;
+            return outward.sqrMagnitude > 0.0001f ? outward.normalized : transform.right;
+        }
+
+        /// <summary>
         /// Reçoit la barre : la poussée en avant, la roue à gauche ou à droite. Une poussée
         /// négative est ignorée plutôt que rabattue sur zéro — c'est la même chose pour le navire,
         /// mais cela dit dans le code qu'il n'y a pas de marche arrière, et non qu'on l'a bornée.
