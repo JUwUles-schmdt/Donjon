@@ -104,11 +104,98 @@ namespace Donjon.Core.Net
                 return;
             }
 
+            ClearSpawnOverlap(avatar);
+
             _avatars[player] = avatar;
 
             // Le runner retient l'avatar de chaque joueur : c'est par lui que le reste du jeu le
             // retrouvera, plutôt que par une liste tenue en parallèle qui finirait par diverger.
             runner.SetPlayerObject(player, avatar);
+        }
+
+        /// <summary>
+        /// Dégage l'avatar de ce dans quoi il vient de naître.
+        ///
+        /// Les joueurs apparaissaient dans le décor. Le point d'apparition est unique et les quatre
+        /// avatars y naissent au même endroit, à quoi s'ajoute un mobilier que le montage tire au
+        /// sort — une caisse de la réserve, un pilier de la cave — et qui n'était pas là au moment
+        /// où ce point a été choisi. Un corps cinématique posé dans un cube n'en sort pas tout
+        /// seul : rien ne le repousse, et le balayage de <c>PlayerMovement</c> le laisse coincé
+        /// puisqu'il ne peut plus faire un pas dans aucune direction.
+        ///
+        /// Le dégagement se fait vers le haut, par bonds d'un rayon, et non de côté : au-dessus il y
+        /// a le vide dans tous les niveaux, alors que de côté on repousserait aussi bien vers un
+        /// autre mur — ou par-dessus le bastingage d'un navire, ce qui est la mer.
+        ///
+        /// Le nombre de bonds est borné. Un avatar qu'on ne dégagerait pas au bout de huit vaut
+        /// mieux là où il est qu'envoyé à trente mètres au-dessus du niveau par une boucle qui
+        /// s'entête sur un décor sans issue.
+        /// </summary>
+        private static void ClearSpawnOverlap(NetworkObject avatar)
+        {
+            const int MaxSteps = 8;
+
+            if (avatar == null)
+            {
+                return;
+            }
+
+            Transform body = avatar.transform;
+            CapsuleCollider capsule = avatar.GetComponent<CapsuleCollider>();
+
+            if (capsule == null)
+            {
+                return;
+            }
+
+            float radius = capsule.radius * Mathf.Max(body.lossyScale.x, body.lossyScale.z);
+            float half = Mathf.Max(radius, capsule.height * 0.5f * body.lossyScale.y);
+            Collider[] hits = new Collider[8];
+
+            for (int step = 0; step < MaxSteps; step++)
+            {
+                Vector3 center = body.position + capsule.center;
+                Vector3 top = center + Vector3.up * (half - radius);
+                Vector3 bottom = center - Vector3.up * (half - radius);
+
+                int count = Physics.OverlapCapsuleNonAlloc(
+                    top,
+                    bottom,
+                    radius,
+                    hits,
+                    ~0,
+                    QueryTriggerInteraction.Ignore);
+
+                if (!IsBlocked(hits, count, body))
+                {
+                    return;
+                }
+
+                body.position += Vector3.up * radius;
+            }
+
+            Debug.LogWarning(
+                $"{nameof(PlayerSpawner)} : l'avatar de {avatar.InputAuthority.PlayerId} reste engagé dans le décor "
+                + "après huit tentatives de dégagement — le point d'apparition de cette scène est encombré.",
+                avatar);
+        }
+
+        /// <summary>
+        /// Vrai quand au moins un des contacts relevés est autre chose que l'avatar lui-même. Sa
+        /// propre capsule répond toujours présente, et la compter ferait fuir tout avatar vers le
+        /// ciel dès sa naissance.
+        /// </summary>
+        private static bool IsBlocked(Collider[] hits, int count, Transform avatar)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (hits[i] != null && !hits[i].transform.IsChildOf(avatar))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

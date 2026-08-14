@@ -286,6 +286,18 @@ namespace Donjon.Gameplay.Levels.Convoy
                 return;
             }
 
+            // WaveSpawner tire un modèle et une position par assaillant même quand il ne fait rien
+            // naître chez un client — c'est ce qui garde la suite de hasard du niveau au même pas
+            // des deux côtés. Mais le tirage n'a lieu que là où il est appelé, et Update() ne
+            // l'appelle plus ici : c'était le contresens qui décalait la suite du client pour de bon
+            // dès la première vague. On rattrape donc ici chaque vague que l'hôte vient d'annoncer,
+            // dans l'ordre, avec la même taille que la sienne — _firstWaveSize et _waveGrowth sont
+            // les mêmes valeurs sur les deux scènes, il n'y a rien à faire voyager de plus.
+            for (int missed = _waveNumber + 1; missed <= wave; missed++)
+            {
+                _spawner?.SpawnWave(_firstWaveSize + (missed - 1) * _waveGrowth);
+            }
+
             _reportedProgress = progress;
             _isHeld = held;
             _waveNumber = wave;
