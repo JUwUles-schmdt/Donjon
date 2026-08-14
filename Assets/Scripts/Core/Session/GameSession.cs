@@ -524,6 +524,20 @@ namespace Donjon.Core.Session
             writer.WriteByte((byte)RosterAspect.MonNom);
             writer.WriteString(PlayerIdentity.Name);
             NetMessageRelay.Announce(NetMessageKind.Roster, 0u, writer);
+
+            // Et il s'inscrit chez lui. Le canal parle aux autres et ne se relit pas : l'hôte, qui
+            // s'annonce à l'instant où il ouvre la partie — c'est-à-dire quand il est encore seul —
+            // ne gardait donc aucune trace de son propre nom. SendRosterTo, qui ne remet à un
+            // arrivant que ce qu'il connaît, repartait vide sur ce seul compte, et un client
+            // n'apprenait jamais comment s'appelle celui qui l'héberge.
+            if (_localPlayer == null)
+            {
+                return;
+            }
+
+            AdoptName(_localPlayer.NetworkId, PlayerIdentity.Name);
+            RefreshNetworkRoster();
+            RosterChanged?.Invoke();
         }
 
         /// <summary>

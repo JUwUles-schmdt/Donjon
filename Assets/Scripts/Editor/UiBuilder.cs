@@ -503,6 +503,67 @@ namespace Donjon.Editor
             // Éteint au montage : c'est la touche d'échappement qui l'ouvre, et une scène ouverte
             // dans l'éditeur ne doit pas s'ouvrir sur un menu de pause.
             panel.SetActive(false);
+
+            BuildDebugPanel(parent);
+        }
+
+        /// <summary>
+        /// Monte la fenêtre d'essai, ouverte par F1 : aller droit à un niveau, se donner de l'or,
+        /// monter un palier.
+        ///
+        /// Elle est montée partout où l'on joue, comme le menu de pause et pour la même raison :
+        /// le défaut qu'on cherche à reproduire n'est pas toujours dans le hub, et devoir retourner
+        /// au hub pour changer de niveau est précisément ce qu'elle supprime.
+        ///
+        /// Ses boutons de niveau ne sont pas montés ici. Ils se déduisent du catalogue, qui
+        /// n'existe qu'une fois la partie ouverte ; les écrire dans la scène y figerait la liste des
+        /// niveaux du jour. Le montage ne pose que le modèle, éteint, que le panneau recopie.
+        /// </summary>
+        private static void BuildDebugPanel(Transform parent)
+        {
+            GameObject panel = EnsurePanel(parent, "DebugPanel", new Vector2(560f, 520f));
+            VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            MakeSelfSizing(panel);
+            layout.spacing = 10f;
+            layout.childAlignment = TextAnchor.UpperCenter;
+
+            CreateLabel(panel.transform, "Title", "ESSAI (F1)", TitleSize);
+
+            TMP_Text status = CreateLabel(panel.transform, "Status", string.Empty, BodySize);
+            status.color = UiTheme.TexteDiscret;
+
+            Heading(panel.transform, "LevelsCaption", "NIVEAUX");
+
+            GameObject levels = CreateChild(panel.transform, "Levels");
+            EnsureVerticalLayout(levels).spacing = 4f;
+
+            // Le modèle, éteint : le panneau le recopie une fois par niveau du catalogue. Il vit
+            // sous la pile pour en hériter la largeur, et n'est jamais montré tel quel.
+            Button template = CreateButton(levels.transform, "LevelTemplate", "Niveau");
+            template.gameObject.SetActive(false);
+
+            Spacer(panel.transform, "GapActions");
+            Heading(panel.transform, "CheatsCaption", "PROGRESSION");
+
+            Button gold = CreateButton(panel.transform, "Gold", "+500 or");
+            Button upgrade = CreateButton(panel.transform, "Upgrade", "Monter un palier");
+
+            Spacer(panel.transform, "GapClose");
+            Button close = CreateButton(panel.transform, "Close", "Fermer");
+
+            DebugPanel debug = EnsureComponent<DebugPanel>(panel);
+            EditorSerialization.SetReference(debug, "_levelRoot", levels.transform);
+            EditorSerialization.SetReference(debug, "_levelButtonTemplate", template);
+            EditorSerialization.SetReference(debug, "_statusLabel", status);
+            EditorSerialization.SetReference(debug, "_goldButton", gold);
+            EditorSerialization.SetReference(debug, "_upgradeButton", upgrade);
+            EditorSerialization.SetReference(debug, "_closeButton", close);
+
+            // La touche vit sur le canevas : un panneau fermé est éteint et ne guetterait rien.
+            DebugPanelToggle toggle = EnsureComponent<DebugPanelToggle>(parent.gameObject);
+            EditorSerialization.SetReference(toggle, "_panel", debug);
+
+            panel.SetActive(false);
         }
 
         /// <summary>

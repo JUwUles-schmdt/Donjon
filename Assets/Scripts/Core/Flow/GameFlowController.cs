@@ -211,6 +211,33 @@ namespace Donjon.Core.Flow
         {
             EnsureConfigured();
 
+            if (CurrentOffer == null || !CurrentOffer.TryGet(difficulty, out LevelDefinition level))
+            {
+                Debug.LogWarning($"GameFlowController : aucune proposition pour le pool {difficulty}.");
+                return false;
+            }
+
+            return TryStartLevel(level);
+        }
+
+        /// <summary>
+        /// Lance un niveau nommé, sans passer par le tableau de quêtes.
+        ///
+        /// C'est le chemin qu'emprunte la fenêtre d'essai (F1). Il ne contourne aucune des gardes du
+        /// chemin ordinaire — l'autorité de l'hôte, le niveau déjà en cours, l'attente de l'équipe —
+        /// il contourne seulement le <b>tirage</b>, qui est précisément ce qui rend un défaut long à
+        /// reproduire : le niveau qu'on veut voir n'est pas toujours celui que l'offre propose.
+        /// </summary>
+        public bool TryStartLevel(LevelDefinition level)
+        {
+            EnsureConfigured();
+
+            if (level == null)
+            {
+                Debug.LogWarning("GameFlowController : aucun niveau à lancer.");
+                return false;
+            }
+
             if (!Progression.HasHostAuthority)
             {
                 Debug.LogWarning("GameFlowController : seul l'hôte peut lancer un niveau, demande ignorée.");
@@ -220,12 +247,6 @@ namespace Donjon.Core.Flow
             if (IsInLevel)
             {
                 Debug.LogWarning("GameFlowController : un niveau est déjà en cours, demande ignorée.");
-                return false;
-            }
-
-            if (CurrentOffer == null || !CurrentOffer.TryGet(difficulty, out LevelDefinition level))
-            {
-                Debug.LogWarning($"GameFlowController : aucune proposition pour le pool {difficulty}.");
                 return false;
             }
 
