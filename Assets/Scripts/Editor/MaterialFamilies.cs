@@ -52,6 +52,52 @@ namespace Donjon.Editor
         };
 
         /// <summary>
+        /// Ce que porte quelque chose qui se déplace, et dont la matière doit donc voyager avec lui.
+        ///
+        /// Le plaquage se fait en espace monde, ce qui suppose que l'objet n'en bouge pas. Un mur
+        /// n'en bouge pas ; une arme tenue en main, un navire qui fait route, une charrette qu'on
+        /// pousse, si — et le motif leur glisse dessus, accroché au décor pendant qu'ils le
+        /// traversent. Sur une lame qui suit chaque pas, c'est ce qui se voit en premier.
+        ///
+        /// Ces rôles-là se plaquent depuis l'objet, à la même taille en mètres qu'ailleurs. Rien ne
+        /// change quand ils sont à l'arrêt ; ce qui change est qu'ils cessent de baver en marchant.
+        /// </summary>
+        private static readonly HashSet<string> s_ancresSurObjet = new HashSet<string>
+        {
+            // Ce qu'on tient à la main, et qui bouge donc en permanence.
+            "WeaponSteel", "WeaponGuard", "WeaponGrip", "MaceHead", "BroomHandle", "BroomBristles",
+
+            // Ce qui fait route, et ce qu'on pousse.
+            "ShipHull", "ShipMast", "ShipRail", "ShipHelm", "ShipSail",
+            "GhostShip", "GhostMast", "GhostSail",
+            "Skiff", "BoardingSkiff", "PirateSail", "CageBar", "Cannon",
+            "Cart",
+        };
+
+        /// <summary>
+        /// Les rôles dont l'objet est trop petit pour l'échelle de sa famille.
+        ///
+        /// Une lame fait deux centimètres d'épaisseur et soixante de long. À un mètre par motif —
+        /// l'échelle du métal, réglée pour une cloison de vaisseau dont on doit compter les rivets —
+        /// elle n'en montre qu'un cinquantième dans sa largeur : une teinte unie, et rien qui
+        /// ressemble à du métal. Les armes étaient donc bien texturées depuis le début, à une
+        /// échelle qui rendait la texture invisible.
+        ///
+        /// Ces valeurs se lisent comme les autres : combien de mètres du monde couvre un motif. À
+        /// dix centimètres, une lame en montre six sur sa longueur, ce qui donne un grain et non un
+        /// damier.
+        /// </summary>
+        private static readonly Dictionary<string, float> s_metresParMotifParRole = new Dictionary<string, float>
+        {
+            { "WeaponSteel", 0.1f },
+            { "WeaponGuard", 0.1f },
+            { "WeaponGrip", 0.08f },
+            { "MaceHead", 0.12f },
+            { "BroomHandle", 0.1f },
+            { "BroomBristles", 0.06f },
+        };
+
+        /// <summary>
         /// Le rôle et sa matière. Écrit à la main, et c'est le bon endroit pour l'être : rien dans
         /// le nom d'un rôle ne dit de quoi il est fait, et le deviner par mot-clé donnerait un
         /// <c>ShipSail</c> en bois parce qu'il commence comme <c>ShipHull</c>.
@@ -117,20 +163,31 @@ namespace Donjon.Editor
         };
 
         /// <summary>
-        /// La matière d'un rôle et l'échelle de son plaquage, ou rien quand le rôle reste en aplat —
-        /// ce qui est le cas de la moitié d'entre eux, et sans que ce soit un manque.
+        /// La matière d'un rôle, l'échelle de son plaquage et l'endroit d'où celui-ci se prend, ou
+        /// rien quand le rôle reste en aplat — ce qui est le cas de la moitié d'entre eux, et sans
+        /// que ce soit un manque.
+        ///
+        /// L'échelle vient de la famille, sauf pour les rôles qui en réclament une à eux : un même
+        /// métal habille une cloison de vaisseau et le fil d'une rapière, et une seule valeur ne
+        /// peut pas convenir aux deux.
         /// </summary>
-        public static bool TryGet(string role, out string family, out float metresParMotif)
+        public static bool TryGet(string role, out string family, out float metresParMotif, out bool ancreSurObjet)
         {
             family = null;
             metresParMotif = 1f;
+            ancreSurObjet = false;
 
             if (string.IsNullOrEmpty(role) || !s_familles.TryGetValue(role, out family))
             {
                 return false;
             }
 
-            metresParMotif = s_metresParMotif.TryGetValue(family, out float metres) ? metres : 2f;
+            if (!s_metresParMotifParRole.TryGetValue(role, out metresParMotif))
+            {
+                metresParMotif = s_metresParMotif.TryGetValue(family, out float metres) ? metres : 2f;
+            }
+
+            ancreSurObjet = s_ancresSurObjet.Contains(role);
             return true;
         }
     }

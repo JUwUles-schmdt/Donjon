@@ -23,6 +23,18 @@
 // Le grain est normalisé autour d'un gris de référence avant d'être multiplié. Sans cela une
 // texture de pierre, dont la luminance tourne autour de la moitié, assombrirait tout le jeu de
 // moitié à son arrivée, et il faudrait reprendre les soixante-douze couleurs de la palette.
+//
+// CE QUI BOUGE PORTE SA MATIÈRE AVEC LUI
+//
+// Une projection en espace monde suppose que ce qu'elle habille ne bouge pas. Un mur ne bouge pas ;
+// une épée tenue en main, un navire qui fait route, une charrette qu'on pousse, si — et leur matière
+// leur glisse alors dessus, puisque le motif est accroché au monde et non à l'objet. Sur une lame
+// qui suit chaque pas et chaque coup d'œil, ce défilement est le premier défaut qu'on voit.
+//
+// _AncreSurObjet remplace la position du monde par la position dans l'objet remise à l'échelle du
+// monde. Le motif garde donc sa taille en mètres — c'est tout l'intérêt du plaquage triplanaire, et
+// on le perdrait à projeter en espace objet nu, où le cube d'une lame et celui d'un mur mesurent la
+// même unité — mais il voyage avec ce qu'il habille au lieu de rester accroché au décor.
 
 Shader "Donjon/Triplanaire"
 {
@@ -33,6 +45,10 @@ Shader "Donjon/Triplanaire"
 
         _MetresParMotif("Mètres par motif", Float) = 2.0
         _Force("Force de la matière", Range(0, 1)) = 1.0
+
+        // Zéro pour le décor, un pour ce qui se déplace. Un flottant plutôt qu'un mot-clé : cela
+        // évite une seconde variante du shader pour une différence que deux lerp suffisent à dire.
+        [ToggleUI] _AncreSurObjet("Ancré sur l'objet", Float) = 0.0
 
         // La luminance autour de laquelle le grain est neutre. Une carte de couleur ordinaire tourne
         // autour de la moitié ; c'est ce qui permet de multiplier sans assombrir.
@@ -82,6 +98,7 @@ Shader "Donjon/Triplanaire"
                 float4 _BaseMap_ST;
                 float _MetresParMotif;
                 float _Force;
+                float _AncreSurObjet;
                 float _Neutre;
                 float _Smoothness;
                 float _Metallic;
@@ -106,8 +123,24 @@ Shader "Donjon/Triplanaire"
                 float3 normalWS   : TEXCOORD1;
                 float  fogCoord   : TEXCOORD2;
                 DECLARE_LIGHTMAP_OR_SH(lightmapUV, vertexSH, 3);
+
+                // La position dans l'objet, remise à l'échelle du monde, et la normale qui va avec.
+                // Elles ne servent qu'au plaquage de ce qui bouge ; l'éclairage garde les siennes.
+                float3 positionOM : TEXCOORD4;
+                float3 normalOS   : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
+
+            /// L'échelle de l'objet, lue sur sa matrice : la longueur de chacune de ses colonnes.
+            float3 EchelleObjet()
+            {
+                float4x4 versLeMonde = GetObjectToWorldMatrix();
+
+                return float3(
+                    length(float3(versLeMonde._m00, versLeMonde._m10, versLeMonde._m20)),
+                    length(float3(versLeMonde._m01, versLeMonde._m11, versLeMonde._m21)),
+                    length(float3(versLeMonde._m02, versLeMonde._m12, versLeMonde._m22)));
+            }
 
             Varyings Vertex(Attributes input)
             {
@@ -123,6 +156,12 @@ Shader "Donjon/Triplanaire"
                 output.positionWS = positions.positionWS;
                 output.normalWS = normals.normalWS;
                 output.fogCoord = ComputeFogFactor(positions.positionCS.z);
+
+                // Le maillage d'un cube va de moins un demi à un demi quelle que soit sa taille :
+                // c'est en le remettant à l'échelle de l'objet qu'on retrouve des mètres, et donc
+                // un motif de la même taille que sur le décor d'à côté.
+                output.positionOM = input.positionOS.xyz * EchelleObjet();
+                output.normalOS = input.normalOS;
 
                 OUTPUT_LIGHTMAP_UV(input.lightmapUV, unity_LightmapST, output.lightmapUV);
                 OUTPUT_SH(normals.normalWS, output.vertexSH);
@@ -153,7 +192,13 @@ Shader "Donjon/Triplanaire"
 
                 float3 normalWS = normalize(input.normalWS);
 
-                half3 grain = Matiere(input.positionWS, normalWS) / max(_Neutre, 0.05);
+                // Le plaquage se prend dans le monde, ou dans l'objet quand celui-ci se déplace.
+                // L'éclairage, lui, garde la normale du monde dans les deux cas : c'est le motif
+                // qui suit l'objet, pas la lumière.
+                float3 positionMatiere = lerp(input.positionWS, input.positionOM, _AncreSurObjet);
+                float3 normaleMatiere = normalize(lerp(normalWS, input.normalOS, _AncreSurObjet));
+
+                half3 grain = Matiere(positionMatiere, normaleMatiere) / max(_Neutre, 0.05);
                 half3 albedo = _BaseColor.rgb * lerp(half3(1.0, 1.0, 1.0), grain, _Force);
 
                 SurfaceData surface = (SurfaceData)0;

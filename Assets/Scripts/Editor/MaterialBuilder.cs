@@ -23,6 +23,7 @@ namespace Donjon.Editor
 
         private const string BaseMapProperty = "_BaseMap";
         private const string ScaleProperty = "_MetresParMotif";
+        private const string AnchorProperty = "_AncreSurObjet";
 
         /// <summary>
         /// Le verdict sur le shader de matière, rendu une fois. <see cref="ShaderUtil.ShaderHasError"/>
@@ -169,8 +170,9 @@ namespace Donjon.Editor
             Shader triplanar = Triplanar();
             Texture2D texture = null;
             float metresParMotif = 2f;
+            bool ancreSurObjet = false;
 
-            if (triplanar != null && MaterialFamilies.TryGet(role, out string family, out metresParMotif))
+            if (triplanar != null && MaterialFamilies.TryGet(role, out string family, out metresParMotif, out ancreSurObjet))
             {
                 // Rechargée à chaque appel comme tout le reste : ouvrir une scène décharge les
                 // assets que plus rien ne retient, et une texture transportée d'une scène à
@@ -197,6 +199,10 @@ namespace Donjon.Editor
 
             material.SetTexture(BaseMapProperty, texture);
             material.SetFloat(ScaleProperty, metresParMotif);
+
+            // Écrit dans les deux sens, comme le reste : un rôle qui cesserait de se déplacer doit
+            // reprendre le plaquage du monde au montage suivant, et non garder celui d'avant.
+            material.SetFloat(AnchorProperty, ancreSurObjet ? 1f : 0f);
         }
 
         /// <summary>
