@@ -258,6 +258,22 @@ namespace Donjon.Editor
         /// <summary>Largeur d'un passage percé entre deux salles.</summary>
         private const float CaveDoorWidth = 5f;
 
+        /// <summary>Épaisseur d'un mur de cave. Le dedans de la salle s'arrête donc à sa moitié.</summary>
+        private const float CaveWallThickness = 1f;
+
+        /// <summary>
+        /// Ce qu'on laisse entre un meuble haut et le mur qu'il longe.
+        ///
+        /// Le joueur fait une unité de large : deux largeurs, c'est de quoi se faufiler sans se
+        /// battre contre le décor, et assez peu pour que le passage derrière reste quelque chose
+        /// qu'on découvre plutôt qu'un couloir de plus.
+        ///
+        /// Cet écart n'est pas un réglage d'apparence. Un meuble qui monte jusqu'au plafond et
+        /// touche presque le mur ferme le passage percé au milieu de celui-ci — et une salle
+        /// qu'on ne peut plus atteindre garde ses taches, donc le ménage ne se finit jamais.
+        /// </summary>
+        private const float CaveSqueeze = 2.2f;
+
         /// <summary>Chance qu'un côté de la première salle ouvre sur une autre.</summary>
         private const float CaveRoomChance = 0.35f;
 
@@ -442,9 +458,9 @@ namespace Donjon.Editor
             Vector3 middle = center + outward * (span * 0.5f) + Vector3.up * wallY;
 
             Vector3 thickness = new Vector3(
-                Mathf.Abs(outward.x) + Mathf.Abs(along.x) * span,
+                Mathf.Abs(outward.x) * CaveWallThickness + Mathf.Abs(along.x) * span,
                 CaveHeight,
-                Mathf.Abs(outward.z) + Mathf.Abs(along.z) * span);
+                Mathf.Abs(outward.z) * CaveWallThickness + Mathf.Abs(along.z) * span);
 
             if (!open)
             {
@@ -457,9 +473,9 @@ namespace Donjon.Editor
             float side = (span - CaveDoorWidth) * 0.5f;
 
             Vector3 piece = new Vector3(
-                Mathf.Abs(outward.x) + Mathf.Abs(along.x) * side,
+                Mathf.Abs(outward.x) * CaveWallThickness + Mathf.Abs(along.x) * side,
                 CaveHeight,
-                Mathf.Abs(outward.z) + Mathf.Abs(along.z) * side);
+                Mathf.Abs(outward.z) * CaveWallThickness + Mathf.Abs(along.z) * side);
 
             float offset = (span - side) * 0.5f;
 
@@ -702,19 +718,31 @@ namespace Donjon.Editor
 
             // Les deux étagères montent jusqu'au plafond : ce sont elles qui portent les toiles,
             // et elles seules donnent à cette salle des angles qu'on ne voit pas depuis l'entrée.
+            //
+            // Elles longent les côtés en laissant de quoi passer derrière. Collées au mur, elles
+            // se plantaient devant le passage percé au milieu de celui-ci — sept dixièmes d'unité
+            // de jour pour un joueur qui en fait une : la salle voisine devenait inatteignable, et
+            // ses taches avec elle. Le ménage ne se finissait alors jamais, une salle sur quatre.
+            //
+            // L'écart se calcule depuis le mur plutôt que posé en dur : c'est la même main qui
+            // décide où s'arrête la salle et où commence le meuble, et un demi-côté qu'on
+            // changerait ne peut plus laisser l'un derrière l'autre.
+            const float shelfThickness = 1.6f;
+            float shelfX = CaveHalfSize - CaveWallThickness * 0.5f - CaveSqueeze - shelfThickness * 0.5f;
+
             BuildBlock(
                 parent,
                 $"Shelf{room}_1",
-                center + new Vector3(-13f, CaveHeight * 0.5f, 0f),
-                new Vector3(1.6f, CaveHeight, 9f),
+                center + new Vector3(-shelfX, CaveHeight * 0.5f, 0f),
+                new Vector3(shelfThickness, CaveHeight, 9f),
                 "CaveCrate",
                 Palette.CaveCrate);
 
             BuildBlock(
                 parent,
                 $"Shelf{room}_2",
-                center + new Vector3(13f, CaveHeight * 0.5f, 2f),
-                new Vector3(1.6f, CaveHeight, 9f),
+                center + new Vector3(shelfX, CaveHeight * 0.5f, 2f),
+                new Vector3(shelfThickness, CaveHeight, 9f),
                 "CaveCrate",
                 Palette.CaveCrate);
 
@@ -727,10 +755,14 @@ namespace Donjon.Editor
                 new Vector3(-7f, 0f, -12f)
             };
 
+            // Les deux premières rentrent avec les étagères qu'elles longent. Une toile est un
+            // carré de deux mètres huit posé de biais, et son coin mordait déjà le meuble avant
+            // qu'il ne recule : laissées où elles étaient, elles seraient passées dedans, et une
+            // toile prise dans la pierre ne se balaie pas.
             Vector3[] webs =
             {
-                new Vector3(-10f, 0f, 0f),
-                new Vector3(10f, 0f, 2f),
+                new Vector3(-8f, 0f, 0f),
+                new Vector3(8f, 0f, 2f),
                 new Vector3(1f, 0f, -11f)
             };
 
