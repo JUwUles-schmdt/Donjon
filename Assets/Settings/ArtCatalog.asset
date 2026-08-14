@@ -277,6 +277,12 @@ MonoBehaviour:
     _scale: 1
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
+  - _role: Horizon
+    _model: {fileID: 0}
+    _fit: 0
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
   - _role: Kraken
     _model: {fileID: 0}
     _fit: 0
@@ -404,6 +410,12 @@ MonoBehaviour:
     _euler: {x: 0, y: 0, z: 0}
     _offset: {x: 0, y: 0, z: 0}
   - _role: Skiff
+    _model: {fileID: 0}
+    _fit: 0
+    _scale: 1
+    _euler: {x: 0, y: 0, z: 0}
+    _offset: {x: 0, y: 0, z: 0}
+  - _role: Star
     _model: {fileID: 0}
     _fit: 0
     _scale: 1

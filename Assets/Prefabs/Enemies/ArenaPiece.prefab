@@ -159,7 +159,7 @@ MonoBehaviour:
   _abilityChance: 0.5
   _secondsBetweenAbilities: 7
   _cloneBudget: 0
-  _clonePrefab: {fileID: 0}
+  _clonePrefab: {fileID: 6559623769229296181}
   _teleportDistance: 2.5
   _chargeRange: 16
   _chargeSpeed: 20
