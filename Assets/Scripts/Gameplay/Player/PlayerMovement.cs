@@ -379,6 +379,11 @@ namespace Donjon.Gameplay.Player
                 return;
             }
 
+            // La vue part du cap du point d'apparition. Sans cet alignement, un avatar qui naît face
+            // au sud verrait sa caméra pointer au nord jusqu'au premier mouvement de souris — et son
+            // corps pivoterait d'un coup pour la rejoindre au premier pas de simulation.
+            LocalInputSource.Instance?.AlignTo(_yaw);
+
             // La vue est allumée ici et non dans OnEnable : celui-ci passe à la naissance de
             // l'objet, avant que le simulateur ait dit à qui il appartient. Un client y voyait donc
             // _isLocalPlayer encore faux, n'allumait jamais son action de vue, et se retrouvait
@@ -441,8 +446,12 @@ namespace Donjon.Gameplay.Player
                 _platformVelocity = Vector3.zero;
             }
 
-            Yaw += input.Look.x * _mouseSensitivity;
-            _pitch = Mathf.Clamp(_pitch - input.Look.y * _mouseSensitivity, _minPitch, _maxPitch);
+            // La vue arrive faite, et n'est plus recomposée ici. Le corps porte donc exactement le
+            // cap de la caméra du joueur, ce qui est la condition pour qu'avancer mène là où l'on
+            // regarde — deux intégrations séparées du même mouvement de souris s'écartaient à la
+            // première image sautée, et rien ne les refermait ensuite.
+            Yaw = input.Look.x;
+            _pitch = input.Look.y;
 
             // Le saut part au moment où la touche s'enfonce, et pas tant qu'elle est tenue. Les
             // intentions du réseau disent l'état d'un bouton, non son changement : une touche gardée
@@ -665,14 +674,21 @@ namespace Donjon.Gameplay.Player
 
             if (IsNetworked)
             {
-                // En partie, la vue ne passe pas par le réseau du tout : elle est intégrée ici, à
-                // l'image, et écrite en repère du monde pour se détacher du cap répliqué du corps.
-                // C'est ce qui rend l'inclinaison possible chez un client et la vue franche chez
-                // tout le monde. Ce que la souris demande part quand même chez l'hôte avec les
-                // intentions — c'est de là que le corps tourne et qu'un canon pointe.
-                Vector2 look = _lookAction.action.ReadValue<Vector2>();
-                _viewYaw += look.x * _mouseSensitivity;
-                _viewPitch = Mathf.Clamp(_viewPitch - look.y * _mouseSensitivity, _minPitch, _maxPitch);
+                // La caméra lit l'angle là où il est tenu — chez la source d'intentions — au lieu de
+                // l'intégrer une seconde fois pour son compte. C'est la même valeur que celle qui
+                // part chez l'hôte, à l'image près : la vue ne peut donc plus s'écarter du corps.
+                //
+                // Elle est écrite en repère du monde pour se détacher du cap répliqué, qui n'arrive
+                // qu'au rythme des pas de simulation : c'est ce qui rend la vue franche chez un
+                // client, et l'inclinaison possible tout court.
+                LocalInputSource source = LocalInputSource.Instance;
+
+                if (source != null)
+                {
+                    _viewYaw = source.ViewYaw;
+                    _viewPitch = source.ViewPitch;
+                }
+
                 _cameraPivot.rotation = Quaternion.Euler(_viewPitch, _viewYaw, 0f);
             }
             else

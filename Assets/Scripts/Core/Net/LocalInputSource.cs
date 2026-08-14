@@ -25,7 +25,59 @@ namespace Donjon.Core.Net
         [SerializeField] private InputActionReference _spellAction;
         [SerializeField] private InputActionReference _interactAction;
 
-        private Vector2 _lookAccumulator;
+        [Header("Vue")]
+        [SerializeField] private float _mouseSensitivity = 0.1f;
+        [SerializeField] private float _minPitch = -80f;
+        [SerializeField] private float _maxPitch = 80f;
+
+        /// <summary>
+        /// Le seul endroit du jeu où la vue du joueur local est intégrée.
+        ///
+        /// Elle l'était à deux endroits, et c'est ce qui faisait partir la marche de travers. La
+        /// caméra intégrait la souris à l'image, chez le joueur ; le corps l'intégrait au pas de
+        /// simulation, chez l'hôte, à partir du cumul envoyé. Les deux sommes auraient dû se valoir,
+        /// mais toute image où la vue n'était pas intégrée — un panneau ouvert, un joueur à terre —
+        /// écartait les deux angles définitivement. Or la marche suit le <b>corps</b> : dès que
+        /// l'écart s'installait, avancer ne menait plus là où l'on regardait, et rien ne le
+        /// refermait jamais.
+        ///
+        /// Un seul intégrateur, et l'angle voyage en absolu plutôt qu'en cumul : le corps ne
+        /// rattrape plus la vue, il la reçoit. Un paquet perdu ne décale donc plus rien non plus —
+        /// le suivant porte l'angle entier, pas ce qui s'est passé depuis le dernier.
+        /// </summary>
+        public static LocalInputSource Instance { get; private set; }
+
+        private float _viewYaw;
+        private float _viewPitch;
+
+        /// <summary>Le cap de la vue, en degrés, tel que la caméra et le corps doivent le porter.</summary>
+        public float ViewYaw => _viewYaw;
+
+        /// <summary>L'inclinaison de la vue, déjà bornée.</summary>
+        public float ViewPitch => _viewPitch;
+
+        /// <summary>
+        /// Aligne la vue sur un cap donné. Appelé à la naissance d'un avatar : il apparaît avec le
+        /// cap de son point d'apparition, et la vue doit partir de là plutôt que de zéro.
+        /// </summary>
+        public void AlignTo(float yaw)
+        {
+            _viewYaw = Mathf.Repeat(yaw, 360f);
+            _viewPitch = 0f;
+        }
+
+        private void Awake()
+        {
+            Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
 
         private void OnEnable()
         {
@@ -39,23 +91,39 @@ namespace Donjon.Core.Net
 
         private void Update()
         {
-            if (_lookAction != null)
+            if (_lookAction == null || !ViewIsHeld)
             {
-                _lookAccumulator += _lookAction.action.ReadValue<Vector2>();
+                return;
             }
+
+            Vector2 look = _lookAction.action.ReadValue<Vector2>();
+
+            _viewYaw = Mathf.Repeat(_viewYaw + look.x * _mouseSensitivity, 360f);
+            _viewPitch = Mathf.Clamp(_viewPitch - look.y * _mouseSensitivity, _minPitch, _maxPitch);
         }
 
         /// <summary>
-        /// Relève les intentions du moment. Le cumul de vue est vidé au passage : ce qui a été
-        /// transmis une fois ne doit pas l'être deux, sans quoi la vue partirait en vrille.
+        /// Vrai quand la souris commande la vue. Un panneau ouvert la lui retire — sans quoi cliquer
+        /// dans le shop ferait pivoter le joueur — et c'est ici que la question se pose désormais,
+        /// puisque c'est ici que la vue est tenue.
+        /// </summary>
+        private static bool ViewIsHeld => !UI.InteractablePanel.IsAnyOpen;
+
+        /// <summary>
+        /// Relève les intentions du moment.
+        ///
+        /// La vue part en <b>absolu</b> — le cap et l'inclinaison, pas ce qui s'est passé depuis la
+        /// dernière fois. C'est ce qui garantit que le corps regarde exactement où regarde la
+        /// caméra : il ne recompose plus l'angle à partir de morceaux, il le reçoit fait. Un cumul
+        /// demandait que rien ne se perde et que les deux côtés intègrent le même nombre de fois,
+        /// deux conditions qu'un réseau ne tient pas.
         /// </summary>
         public PlayerNetworkInput Read()
         {
             PlayerNetworkInput input = default;
 
             input.Move = _moveAction == null ? Vector2.zero : _moveAction.action.ReadValue<Vector2>();
-            input.Look = _lookAccumulator;
-            _lookAccumulator = Vector2.zero;
+            input.Look = new Vector2(_viewYaw, _viewPitch);
 
             input.SetPressed(PlayerNetworkInput.JumpBit, IsPressed(_jumpAction));
             input.SetPressed(PlayerNetworkInput.AttackBit, IsPressed(_attackAction));
