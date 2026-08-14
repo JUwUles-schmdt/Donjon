@@ -71,6 +71,13 @@ namespace Donjon.Core.Flow
         public ProgressionState Progression { get; private set; }
 
         /// <summary>
+        /// Le bilan de la partie en cours : ce qu'on aura tenté, tenu et gagné depuis qu'elle est
+        /// ouverte. Il vit ici parce que la boucle est ce qui traverse les scènes — un compteur posé
+        /// dans un niveau repartirait à zéro au premier retour au hub.
+        /// </summary>
+        public SessionTally Tally { get; } = new SessionTally();
+
+        /// <summary>
         /// Ce qui fait voyager la cagnotte et les paliers. Exposé parce que le shop y passe : c'est
         /// par lui qu'un client demande un achat, et par lui qu'il apprend un refus.
         /// </summary>
@@ -404,6 +411,13 @@ namespace Donjon.Core.Flow
 
             LastOutcome = outcome;
             LastReward = granted;
+
+            // Inscrit ici et non chez l'hôte : c'est le seul point que les deux empruntent — il
+            // décide chez lui, l'adopte chez l'autre — et c'est donc le seul d'où le bilan sorte
+            // identique sur les quatre écrans. Le compter côté hôte seul donnerait à un client un
+            // récapitulatif vide au moment de quitter.
+            Tally.Record(outcome, granted);
+
             LevelCompleted?.Invoke(outcome, granted);
 
             // Le hub ne se charge pas dans la seconde : une victoire qui coupe au noir à l'instant
@@ -450,17 +464,23 @@ namespace Donjon.Core.Flow
         }
 
         /// <summary>
-        /// Abandonne le niveau en cours sans issue ni récompense : ni réussite, ni échec, il n'a
-        /// pas eu lieu.
+        /// Referme la partie. Le niveau en cours est abandonné sans issue ni récompense — ni
+        /// réussite, ni échec, il n'a pas eu lieu — et le relevé de la traversée repart de zéro.
         ///
-        /// C'est ce que fait le menu d'échappement quand on le quitte pour le menu principal. La
-        /// boucle survit aux changements de scène, elle : sans cet abandon, le niveau qu'on venait
-        /// de quitter restait le niveau en cours, et le tableau de quêtes de la partie suivante
-        /// refusait tout — « un niveau est déjà en cours » — jusqu'à ce qu'on ferme le jeu.
+        /// C'est ce que font les trois chemins qui ramènent au menu principal : le départ depuis le
+        /// menu d'échappement, celui depuis le bilan, et la déconnexion d'un hôte qui s'en va. La
+        /// boucle, elle, survit aux changements de scène — sans cette clôture, le niveau qu'on
+        /// venait de quitter restait le niveau en cours, et le tableau de quêtes de la partie
+        /// suivante refusait tout, « un niveau est déjà en cours », jusqu'à ce qu'on ferme le jeu.
+        ///
+        /// Le relevé s'efface ici et nulle part ailleurs, pour la même raison : la boucle ne meurt
+        /// pas au retour au menu, et une deuxième traversée s'annoncerait avec les niveaux de la
+        /// première sans que personne sache d'où viennent les chiffres.
         /// </summary>
-        public void AbandonLevel()
+        public void EndRun()
         {
             ClearLevelState();
+            Tally.Reset();
         }
 
         /// <summary>

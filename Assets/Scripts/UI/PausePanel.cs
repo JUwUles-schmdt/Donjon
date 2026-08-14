@@ -25,6 +25,9 @@ namespace Donjon.UI
         [SerializeField] private Button _quitButton;
         [SerializeField] private string _mainMenuSceneName = "MainMenu";
 
+        [Tooltip("Le bilan montré avant de partir. Sans lui, le bouton quitte directement.")]
+        [SerializeField] private SessionSummaryPanel _summaryPanel;
+
         protected override void OnEnable()
         {
             base.OnEnable();
@@ -67,11 +70,29 @@ namespace Donjon.UI
 
         private void OnMenuClicked()
         {
-            // Le niveau qu'on quitte n'a pas eu lieu : ni réussite, ni échec, et rien à verser. La
-            // boucle traverse les changements de scène, et sans cet abandon elle garderait pour
-            // toujours ce niveau-là pour niveau en cours.
-            GameFlowController.Instance?.AbandonLevel();
+            // Le bilan s'interpose : c'est lui qui porte le départ, et le seul endroit du jeu où
+            // l'on voie ce que la partie aura donné. Il peut manquer — une scène montée avant qu'il
+            // existe, un panneau retiré à la main — et le bouton reprend alors son ancien chemin
+            // plutôt que de ne plus rien faire.
+            if (_summaryPanel != null)
+            {
+                Close();
+                _summaryPanel.Open();
+                return;
+            }
 
+            LeaveNow();
+        }
+
+        /// <summary>
+        /// Le départ sans bilan. La partie est close : le niveau qu'on quitte n'a pas eu lieu — ni
+        /// réussite, ni échec, et rien à verser — et le relevé repart de zéro. La boucle traverse
+        /// les changements de scène, et sans cette clôture elle garderait pour toujours ce
+        /// niveau-là pour niveau en cours.
+        /// </summary>
+        private void LeaveNow()
+        {
+            GameFlowController.Instance?.EndRun();
             NetworkLauncher.Instance?.Quitter();
             SceneManager.LoadScene(_mainMenuSceneName);
         }

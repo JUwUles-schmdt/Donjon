@@ -493,6 +493,7 @@ namespace Donjon.Editor
             EditorSerialization.SetReference(pause, "_menuButton", menu);
             EditorSerialization.SetReference(pause, "_quitButton", quit);
             EditorSerialization.SetString(pause, "_mainMenuSceneName", SceneBuilder.MainMenuSceneName);
+            EditorSerialization.SetReference(pause, "_summaryPanel", BuildSessionSummary(parent));
 
             // La touche vit sur le canevas et non sur le panneau : un panneau fermé est éteint, et
             // ne pourrait pas guetter la touche qui le rallume.
@@ -503,6 +504,46 @@ namespace Donjon.Editor
             // Éteint au montage : c'est la touche d'échappement qui l'ouvre, et une scène ouverte
             // dans l'éditeur ne doit pas s'ouvrir sur un menu de pause.
             panel.SetActive(false);
+        }
+
+        /// <summary>
+        /// Monte le bilan de fin de partie, montré au moment de quitter.
+        ///
+        /// Posé sur l'ATH à côté du menu de pause, et non dedans : le menu se referme pour le
+        /// laisser paraître, et un panneau logé sous un panneau éteint s'éteindrait avec lui.
+        ///
+        /// Ses deux étiquettes sont vides au montage. C'est le panneau qui les écrit à chaque
+        /// ouverture, à partir du relevé de la partie en cours — un texte d'exemple laissé ici se
+        /// verrait tel quel le jour où ce relevé viendrait à manquer.
+        /// </summary>
+        private static SessionSummaryPanel BuildSessionSummary(Transform parent)
+        {
+            GameObject panel = EnsurePanel(parent, "SessionSummaryPanel", new Vector2(520f, 360f));
+            VerticalLayoutGroup layout = EnsureVerticalLayout(panel);
+            MakeSelfSizing(panel);
+            layout.spacing = 16f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+
+            TMP_Text headline = CreateLabel(panel.transform, "Headline", string.Empty, TitleSize);
+            TMP_Text body = CreateLabel(panel.transform, "Body", string.Empty, BodySize);
+
+            Spacer(panel.transform, "Gap");
+
+            // Partir passe en premier et dans le ton principal : on n'arrive sur cet écran qu'en
+            // ayant demandé à quitter. Rester est la marche arrière, et vient donc après.
+            Button leave = CreateButton(panel.transform, "Leave", "Quitter la partie", UiTheme.Bouton.Principal);
+            Button stay = CreateButton(panel.transform, "Stay", "Rester");
+
+            SessionSummaryPanel summary = EnsureComponent<SessionSummaryPanel>(panel);
+            EditorSerialization.SetReference(summary, "_headline", headline);
+            EditorSerialization.SetReference(summary, "_body", body);
+            EditorSerialization.SetReference(summary, "_leaveButton", leave);
+            EditorSerialization.SetReference(summary, "_stayButton", stay);
+            EditorSerialization.SetString(summary, "_mainMenuSceneName", SceneBuilder.MainMenuSceneName);
+
+            // Éteint au montage : c'est le menu de pause qui l'ouvre, et lui seul.
+            panel.SetActive(false);
+            return summary;
         }
 
         /// <summary>

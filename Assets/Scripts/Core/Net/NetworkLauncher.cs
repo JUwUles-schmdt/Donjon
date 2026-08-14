@@ -417,7 +417,7 @@ namespace Donjon.Core.Net
             Debug.LogWarning($"{nameof(NetworkLauncher)} : déconnecté de l'hôte ({reason}).");
 
             GameSession.Instance?.EndNetworkSession();
-            Flow.GameFlowController.Instance?.AbandonLevel();
+            Flow.GameFlowController.Instance?.EndRun();
             SetStatus(NetworkStatus.Hors, "L'hôte a quitté la partie.");
 
             // Le retour au menu ne vaut que pour qui était en jeu. Une déconnexion survenue avant
