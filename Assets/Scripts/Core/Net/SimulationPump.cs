@@ -33,6 +33,22 @@ namespace Donjon.Core.Net
 
         private void Awake()
         {
+            Recense();
+        }
+
+        /// <summary>
+        /// Recense les conduites portées par cet objet. Appelé à l'éveil, et publique pour une seule
+        /// raison : en EditMode, Unity n'appelle pas <c>Awake</c> sur un composant qu'on ajoute, si
+        /// bien qu'une pompe montée par un test n'avait jamais recensé quoi que ce soit. Son premier
+        /// pas partait alors sur un tableau absent.
+        ///
+        /// Demander l'éveil plutôt que de recenser paresseusement au premier pas : la règle de ce
+        /// composant est que les conduites sont relevées <b>une fois</b>, et qu'une conduite ajoutée
+        /// après ne sera pas jouée. Un recensement à la demande aurait discrètement changé cette
+        /// règle pour faire passer un test, ce qui est l'inverse de ce qu'on lui demande.
+        /// </summary>
+        public void Recense()
+        {
             _brains = GetComponents<ISimulatedBrain>();
         }
 
@@ -80,6 +96,15 @@ namespace Donjon.Core.Net
         /// </summary>
         public void Tick(float delta)
         {
+            // Une pompe qui n'a pas été éveillée ne joue rien plutôt que de rompre. C'est le cas
+            // d'un objet du réseau qui n'a aucune conduite, et celui d'un test qui n'a pas demandé
+            // le recensement : ni l'un ni l'autre n'est une faute, et aucun ne doit interrompre le
+            // pas de simulation de tout ce qui suit.
+            if (_brains == null)
+            {
+                return;
+            }
+
             for (int i = 0; i < _brains.Length; i++)
             {
                 _brains[i].Simulate(delta);

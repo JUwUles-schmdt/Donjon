@@ -37,6 +37,9 @@ namespace Donjon.Tests.EditMode
             FakeBrain seconde = _go.AddComponent<FakeBrain>();
             SimulationPump pump = _go.AddComponent<SimulationPump>();
 
+            // Unity n'appelle pas Awake sur un composant ajouté en EditMode : l'éveil se demande.
+            pump.Recense();
+
             pump.Tick(0.2f);
 
             Assert.AreEqual(1, premiere.CallCount);
@@ -50,6 +53,7 @@ namespace Donjon.Tests.EditMode
         {
             FakeBrain brain = _go.AddComponent<FakeBrain>();
             SimulationPump pump = _go.AddComponent<SimulationPump>();
+            pump.Recense();
 
             pump.Tick(0.1f);
             pump.Tick(0.1f);
@@ -66,6 +70,11 @@ namespace Donjon.Tests.EditMode
         public void UneConduitePoseeApresLEveilDeLaPompe_NEstJamaisJouee()
         {
             SimulationPump pump = _go.AddComponent<SimulationPump>();
+
+            // L'éveil a lieu ici, et c'est tout l'objet de l'épreuve : la conduite posée après ne
+            // doit jamais être jouée.
+            pump.Recense();
+
             FakeBrain tardive = _go.AddComponent<FakeBrain>();
 
             pump.Tick(0.5f);
