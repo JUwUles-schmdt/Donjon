@@ -60,6 +60,12 @@ namespace Donjon.Gameplay.Player
         private bool _isControlLocked;
         private Vector3 _platformVelocity;
         private bool _isRidingPlatform;
+
+        /// <summary>
+        /// Le transport de plancher en attente, hors ligne : accumulé à l'image, remis au corps au
+        /// pas de physique. Toujours nul en partie, où il est appliqué sur-le-champ.
+        /// </summary>
+        private Vector3 _pendingCarry;
         private Vector3 _knockback;
 
         /// <summary>Vitesse verticale en partie : la pesanteur y est intégrée à la main.</summary>
@@ -208,6 +214,69 @@ namespace Donjon.Gameplay.Player
         {
             _platformVelocity = velocity;
             _isRidingPlatform = true;
+        }
+
+        /// <summary>
+        /// L'élan qu'un support a laissé au joueur, et qui s'ajoute à son pas — <b>seulement une
+        /// fois le support quitté</b>.
+        ///
+        /// Tant qu'il se tient dessus, le pont le transporte lui-même, en déplacement (voir
+        /// <see cref="CarryBy"/>) : ajouter en plus la vitesse du navire à son pas le ferait avancer
+        /// deux fois et l'enverrait par-dessus l'étrave. L'élan ne sert donc qu'en l'air, et c'est
+        /// exactement ce à quoi il est bon — sauter du pont d'un navire lancé sans lui, c'est sauter
+        /// à la mer. Il s'éteint à la retombée, sur un sol qui ne porte plus.
+        /// </summary>
+        private Vector3 CarriedMomentum => _isRidingPlatform ? Vector3.zero : _platformVelocity;
+
+        /// <summary>
+        /// Le rayon du corps et sa demi-hauteur, en unités du monde. Ce que doit savoir une coque
+        /// pour repousser quelqu'un sans le laisser à moitié dedans.
+        /// </summary>
+        public float BodyRadius => _body == null
+            ? 0.5f
+            : _body.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.z);
+
+        public float BodyHalfHeight => _body == null
+            ? 1f
+            : Mathf.Max(BodyRadius, _body.height * 0.5f * transform.lossyScale.y);
+
+        /// <summary>
+        /// Le plancher a bougé, et emmène le joueur avec lui.
+        ///
+        /// <b>Ce n'est pas un déplacement du joueur : c'est le sol qui se dérobe sous lui.</b> Il
+        /// s'ajoute donc à sa position sans rien demander à son pas, à sa chute ni à son cap — et
+        /// sans passer par le balayage de <see cref="Glide"/>, ce qui est délibéré : un corps posé
+        /// sur un pont touche déjà ce pont, et un balayage lancé au contact rend une distance nulle.
+        /// Le transport s'y serait perdu à chaque pas, ce qui est très exactement le défaut qu'on
+        /// cherche à corriger.
+        ///
+        /// Le cap n'est pas emporté. Un navire qui vire fait décrire un arc à ses passagers — leur
+        /// position suit — mais ne leur tourne pas la tête : en partie, le cap du corps est celui que
+        /// le joueur regarde et qui arrive dans ses intentions, et le lui réécrire ici reviendrait à
+        /// lui arracher la souris des mains à chaque coup de barre.
+        ///
+        /// Appliqué là où l'avatar est simulé, et nulle part ailleurs : chez un client, la position
+        /// arrive du réseau et une écriture locale serait effacée au pas suivant.
+        /// </summary>
+        public void CarryBy(Vector3 deltaPosition)
+        {
+            if (!NetworkAuthority.Simulates(Object) || deltaPosition.sqrMagnitude <= 0.0000001f)
+            {
+                return;
+            }
+
+            if (IsNetworked)
+            {
+                // En partie le corps est cinématique : sa position est ce qu'on y écrit.
+                transform.position += deltaPosition;
+                return;
+            }
+
+            // Hors ligne, le corps appartient à la physique, et le pas de simulation tombe dans
+            // l'image : le transport est mis de côté et remis au corps au pas de physique suivant.
+            // Plusieurs images peuvent s'intercaler, d'où le cumul — écraser garderait la dernière
+            // et perdrait le chemin parcouru entre les deux.
+            _pendingCarry += deltaPosition;
         }
 
         /// <summary>
@@ -485,7 +554,7 @@ namespace Donjon.Gameplay.Player
             FallSpeed = fall;
 
             Vector3 direction = transform.right * _moveInput.x + transform.forward * _moveInput.y;
-            Vector3 velocity = direction * _moveSpeed + _platformVelocity + _knockback + Vector3.up * fall;
+            Vector3 velocity = direction * _moveSpeed + CarriedMomentum + _knockback + Vector3.up * fall;
 
             // Le glissement peut encore couper la chute : c'est lui qui sait qu'on vient de poser
             // le pied sur quelque chose, et il l'écrit à son tour.
@@ -752,6 +821,15 @@ namespace Donjon.Gameplay.Player
             }
 
             _rigidbody.MoveRotation(Quaternion.Euler(0f, _yaw, 0f));
+
+            // Le plancher d'abord, le pas ensuite : le transport est un déplacement du monde sous
+            // les pieds du joueur, et il ne se négocie pas avec ce que celui-ci demande.
+            if (_pendingCarry.sqrMagnitude > 0.0000001f)
+            {
+                _rigidbody.MovePosition(_rigidbody.position + _pendingCarry);
+                _pendingCarry = Vector3.zero;
+            }
+
             Move();
         }
 
@@ -759,7 +837,7 @@ namespace Donjon.Gameplay.Player
         {
             // Déplacement relatif à l'orientation du personnage (pilotée par la souris ci-dessus).
             Vector3 direction = transform.right * _moveInput.x + transform.forward * _moveInput.y;
-            Vector3 horizontalVelocity = direction * _moveSpeed + _platformVelocity + _knockback;
+            Vector3 horizontalVelocity = direction * _moveSpeed + CarriedMomentum + _knockback;
 
             _rigidbody.linearVelocity = new Vector3(horizontalVelocity.x, _rigidbody.linearVelocity.y, horizontalVelocity.z);
         }

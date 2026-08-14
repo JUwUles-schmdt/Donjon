@@ -48,6 +48,10 @@ namespace Donjon.Gameplay.Levels.Pirate
         private const float ObservedVelocityDamping = 8f;
 
         private NetworkObject _networkObject;
+
+        /// <summary>Le pont de ce navire, qui emmène ce qui se tient dessus dès qu'il a bougé.</summary>
+        private ShipDeck _deck;
+
         private float _speed;
         private float _throttle;
         private float _steer;
@@ -174,6 +178,12 @@ namespace Donjon.Gameplay.Levels.Pirate
         private void Awake()
         {
             _networkObject = GetComponent<NetworkObject>();
+
+            // Le pont est cherché plutôt que branché dans l'inspecteur. C'est un enfant du navire,
+            // toujours, et une référence sérialisée de plus voudrait dire un montage à relancer pour
+            // que ce correctif prenne effet — une occasion de plus de croire une correction en place
+            // alors qu'elle dort dans le code.
+            _deck = GetComponentInChildren<ShipDeck>();
         }
 
         /// <summary>
@@ -206,12 +216,26 @@ namespace Donjon.Gameplay.Levels.Pirate
             float wanted = _isBoarded ? 0f : _maxSpeed * _throttle;
             _speed = Mathf.MoveTowards(_speed, wanted, _acceleration * delta);
 
+            // D'où l'on part, avant toute manœuvre : c'est cette pose-là que le pont compare à la
+            // suivante pour savoir de combien il a emmené ses passagers, virage compris.
+            Vector3 previousPosition = transform.position;
+            Quaternion previousRotation = transform.rotation;
+
             // La barre n'a de prise qu'en marche : un navire à l'arrêt qui pivoterait sur place
             // se piloterait comme un personnage, ce qu'il n'est pas.
             float turn = _steer * _turnDegreesPerSecond * SpeedRatio * delta;
             transform.Rotate(0f, turn, 0f);
 
             transform.position += transform.forward * (_speed * delta);
+
+            // Le pont vient après le navire, et dans le même pas de simulation. C'est tout l'objet
+            // de cet appel : laissé à sa propre cadence, il lisait un état qui n'était déjà plus
+            // celui qu'on allait appliquer, et le navire filait sous des joueurs qu'il n'emmenait
+            // pas. L'ordre ne se délègue donc pas à Unity — il s'écrit ici.
+            if (_deck != null)
+            {
+                _deck.CarryAfterMove(previousPosition, previousRotation);
+            }
         }
 
         /// <summary>
