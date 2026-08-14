@@ -1,3 +1,4 @@
+using Donjon.Core.Levels;
 using Donjon.Core.Net;
 using Fusion;
 using UnityEngine;
@@ -103,11 +104,7 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// </summary>
         public Vector3 ClosestHullPoint(Vector3 world)
         {
-            Vector3 local = transform.InverseTransformPoint(world);
-            local.x = Mathf.Clamp(local.x, -0.5f, 0.5f);
-            local.y = 0f;
-            local.z = Mathf.Clamp(local.z, -0.5f, 0.5f);
-            return transform.TransformPoint(local);
+            return HullBounds.ClosestPoint(transform.position, transform.rotation, transform.lossyScale, world);
         }
 
         /// <summary>
@@ -116,9 +113,7 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// </summary>
         public float FlatDistanceToHull(Vector3 world)
         {
-            Vector3 delta = world - ClosestHullPoint(world);
-            delta.y = 0f;
-            return delta.magnitude;
+            return HullBounds.FlatDistance(transform.position, transform.rotation, transform.lossyScale, world);
         }
 
         /// <summary>
@@ -130,19 +125,7 @@ namespace Donjon.Gameplay.Levels.Pirate
         /// </summary>
         public Vector3 OutwardFromHull(Vector3 world)
         {
-            Vector3 outward = world - ClosestHullPoint(world);
-            outward.y = 0f;
-
-            if (outward.sqrMagnitude > 0.0001f)
-            {
-                return outward.normalized;
-            }
-
-            // Sur le bordé, ou dedans : il n'y a plus de dehors à lire sur place, et c'est l'écart
-            // au centre qui dit par quel bord sortir.
-            outward = world - transform.position;
-            outward.y = 0f;
-            return outward.sqrMagnitude > 0.0001f ? outward.normalized : transform.right;
+            return HullBounds.Outward(transform.position, transform.rotation, transform.lossyScale, world);
         }
 
         /// <summary>
