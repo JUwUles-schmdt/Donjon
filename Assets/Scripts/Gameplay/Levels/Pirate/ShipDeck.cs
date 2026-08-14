@@ -162,7 +162,7 @@ namespace Donjon.Gameplay.Levels.Pirate
 
                 if (StoodOnDeck(previousDeckPosition, previousRotation, position))
                 {
-                    Ride(movement, previousPosition, previousRotation, position);
+                    Ride(movement);
                     continue;
                 }
 
@@ -177,26 +177,23 @@ namespace Donjon.Gameplay.Levels.Pirate
         }
 
         /// <summary>
-        /// Emmène un passager : il est déposé là où le pont l'a porté, et l'élan du navire lui est
-        /// annoncé pour le jour où il sautera.
+        /// Prend un passager à son bord. Le pont ne le déplace pas : il se désigne à lui, et l'avatar
+        /// mesurera de lui-même, à son propre pas, de combien ce plancher a bougé.
+        ///
+        /// <b>C'est le point sur lequel les trois corrections précédentes ont échoué.</b> Un avatar
+        /// porte son propre <c>NetworkTransform</c>, et une position qu'on lui écrit depuis le pas
+        /// d'un autre objet du réseau — ce navire — est effacée avant d'être vue. Le calcul du
+        /// transport était juste, il n'arrivait simplement jamais jusqu'à l'écran. Ce que
+        /// <c>LevelSceneBuilder.MakeNetworked</c> disait déjà de ce qui s'écrivait dans
+        /// <c>Update</c> valait aussi pour ce qu'on écrit chez le voisin.
+        ///
+        /// L'élan, lui, s'annonce sans risque : c'est une valeur que l'avatar range, pas une
+        /// position qu'on lui impose. Il ne sert qu'au jour où il sautera.
         /// </summary>
-        private void Ride(
-            PlayerMovement movement,
-            Vector3 previousPosition,
-            Quaternion previousRotation,
-            Vector3 position)
+        private void Ride(PlayerMovement movement)
         {
             _aboard.Add(movement);
-
-            Vector3 carried = DeckRide.Carry(
-                previousPosition,
-                previousRotation,
-                _ship.transform.position,
-                _ship.transform.rotation,
-                position);
-
-            movement.SetPlatformVelocity(_ship.Velocity);
-            movement.CarryBy(carried - position);
+            movement.SetPlatform(transform, _ship.Velocity);
         }
 
         /// <summary>
@@ -233,7 +230,10 @@ namespace Donjon.Gameplay.Levels.Pirate
                 return;
             }
 
-            movement.CarryBy(pushed - position);
+            // Mise en attente, pas appliquée : pour la même raison que le transport, la position
+            // d'un avatar ne s'écrit que dans son propre pas. Elle est redemandée à chaque pas tant
+            // que l'intrus est dans la coque, si bien qu'un pas manqué ne coûte rien.
+            movement.PushBy(pushed - position);
         }
 
         /// <summary>

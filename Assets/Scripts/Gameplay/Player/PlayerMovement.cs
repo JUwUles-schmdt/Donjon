@@ -62,10 +62,34 @@ namespace Donjon.Gameplay.Player
         private bool _isRidingPlatform;
 
         /// <summary>
-        /// Le transport de plancher en attente, hors ligne : accumulé à l'image, remis au corps au
-        /// pas de physique. Toujours nul en partie, où il est appliqué sur-le-champ.
+        /// Le plancher mobile sous les pieds du joueur, et la pose qu'il avait au dernier pas de
+        /// celui-ci.
+        ///
+        /// <b>C'est le joueur qui va chercher son transport, et non le plancher qui le lui
+        /// applique.</b> La différence est tout sauf cosmétique, et c'est elle qui manquait aux
+        /// trois corrections précédentes : un avatar porte son propre <c>NetworkTransform</c>, et
+        /// une position qu'on lui écrit depuis le pas d'un <i>autre</i> objet du réseau est effacée
+        /// avant d'être vue — exactement ce que <c>LevelSceneBuilder.MakeNetworked</c> dit déjà de
+        /// ce qui s'écrivait dans <c>Update</c>. Le pont ne fait donc plus que désigner : il dit
+        /// « tu es sur moi », et l'avatar mesure lui-même de combien ce plancher a bougé depuis la
+        /// dernière fois qu'il s'en est occupé.
+        ///
+        /// Mesurer plutôt que recevoir a un second mérite : l'ordre d'exécution n'a plus d'
+        /// importance. Que le navire joue son pas avant ou après celui-ci, la pose relevée est
+        /// consommée une fois et une seule, et rien ne se perd en route.
         /// </summary>
-        private Vector3 _pendingCarry;
+        private Transform _platform;
+
+        private Vector3 _platformPosition;
+
+        private Quaternion _platformRotation;
+
+        /// <summary>
+        /// Une poussée ponctuelle demandée du dehors — une coque qui rattrape le joueur — en attente
+        /// du prochain pas de celui-ci. Pour la même raison que ci-dessus : elle ne peut pas
+        /// s'appliquer depuis le pas de la coque.
+        /// </summary>
+        private Vector3 _pendingPush;
         private Vector3 _knockback;
 
         /// <summary>Vitesse verticale en partie : la pesanteur y est intégrée à la main.</summary>
@@ -210,10 +234,67 @@ namespace Donjon.Gameplay.Player
         /// du corps à chaque pas de physique, et un joueur poussé par ailleurs serait ramené sur
         /// place dans la même image.
         /// </summary>
-        public void SetPlatformVelocity(Vector3 velocity)
+        public void SetPlatform(Transform platform, Vector3 velocity)
         {
+            if (platform == null)
+            {
+                return;
+            }
+
+            // Le repère ne se reprend qu'en montant à bord. Le reprendre à chaque pas effacerait le
+            // déplacement du plancher avant qu'on ait eu l'occasion de le lire, ce qui revient à ne
+            // transporter personne.
+            if (_platform != platform)
+            {
+                _platform = platform;
+                _platformPosition = platform.position;
+                _platformRotation = platform.rotation;
+            }
+
             _platformVelocity = velocity;
             _isRidingPlatform = true;
+        }
+
+        /// <summary>
+        /// La coque a rattrapé le joueur : elle demande qu'il soit déposé là. Mis en attente du
+        /// prochain pas de l'avatar, seul moment où sa position peut être écrite sans être effacée.
+        /// </summary>
+        public void PushBy(Vector3 deltaPosition)
+        {
+            _pendingPush += deltaPosition;
+        }
+
+        /// <summary>
+        /// De combien le plancher a emmené le joueur depuis la dernière fois qu'on a posé la
+        /// question, et remet le repère à zéro. Rend un déplacement nul quand il n'y a pas de
+        /// plancher, ou qu'il n'a pas bougé.
+        ///
+        /// Le transport comprend l'arc du virage, et pas seulement la route : c'est
+        /// <see cref="Donjon.Core.Levels.DeckRide.Carry"/> qui le calcule, et il est éprouvé.
+        /// </summary>
+        private Vector3 ConsumeCarry()
+        {
+            Vector3 carry = _pendingPush;
+            _pendingPush = Vector3.zero;
+
+            if (_platform == null)
+            {
+                return carry;
+            }
+
+            Vector3 position = transform.position;
+
+            carry += Donjon.Core.Levels.DeckRide.Carry(
+                _platformPosition,
+                _platformRotation,
+                _platform.position,
+                _platform.rotation,
+                position) - position;
+
+            _platformPosition = _platform.position;
+            _platformRotation = _platform.rotation;
+
+            return carry;
         }
 
         /// <summary>
@@ -221,7 +302,7 @@ namespace Donjon.Gameplay.Player
         /// fois le support quitté</b>.
         ///
         /// Tant qu'il se tient dessus, le pont le transporte lui-même, en déplacement (voir
-        /// <see cref="CarryBy"/>) : ajouter en plus la vitesse du navire à son pas le ferait avancer
+        /// <see cref="ConsumeCarry"/>) : ajouter en plus la vitesse du navire à son pas le ferait avancer
         /// deux fois et l'enverrait par-dessus l'étrave. L'élan ne sert donc qu'en l'air, et c'est
         /// exactement ce à quoi il est bon — sauter du pont d'un navire lancé sans lui, c'est sauter
         /// à la mer. Il s'éteint à la retombée, sur un sol qui ne porte plus.
@@ -241,42 +322,27 @@ namespace Donjon.Gameplay.Player
             : Mathf.Max(BodyRadius, _body.height * 0.5f * transform.lossyScale.y);
 
         /// <summary>
-        /// Le plancher a bougé, et emmène le joueur avec lui.
+        /// Emmène le joueur de ce que son plancher a parcouru, hors ligne, à la cadence de l'image.
         ///
-        /// <b>Ce n'est pas un déplacement du joueur : c'est le sol qui se dérobe sous lui.</b> Il
-        /// s'ajoute donc à sa position sans rien demander à son pas, à sa chute ni à son cap — et
-        /// sans passer par le balayage de <see cref="Glide"/>, ce qui est délibéré : un corps posé
-        /// sur un pont touche déjà ce pont, et un balayage lancé au contact rend une distance nulle.
-        /// Le transport s'y serait perdu à chaque pas, ce qui est très exactement le défaut qu'on
-        /// cherche à corriger.
+        /// <b>À l'image, et non au pas de physique.</b> C'est ce qui fait la différence entre un
+        /// pont et un pont qui tremble : hors ligne le navire avance dans <c>Update</c>, à la
+        /// cadence de l'affichage, et un passager déplacé au pas de physique — cinquante fois par
+        /// seconde quand l'écran en affiche cent cinquante — le suit par à-coups d'un quart de
+        /// mètre. Rien ne vibre en réalité, c'est le décalage entre les deux cadences qu'on voit.
         ///
         /// Le cap n'est pas emporté. Un navire qui vire fait décrire un arc à ses passagers — leur
-        /// position suit — mais ne leur tourne pas la tête : en partie, le cap du corps est celui que
-        /// le joueur regarde et qui arrive dans ses intentions, et le lui réécrire ici reviendrait à
-        /// lui arracher la souris des mains à chaque coup de barre.
-        ///
-        /// Appliqué là où l'avatar est simulé, et nulle part ailleurs : chez un client, la position
-        /// arrive du réseau et une écriture locale serait effacée au pas suivant.
+        /// position suit — mais ne leur tourne pas la tête : le cap du corps est celui que le joueur
+        /// regarde, et le lui réécrire reviendrait à lui arracher la souris des mains à chaque coup
+        /// de barre.
         /// </summary>
-        public void CarryBy(Vector3 deltaPosition)
+        private void CarryOffline()
         {
-            if (!NetworkAuthority.Simulates(Object) || deltaPosition.sqrMagnitude <= 0.0000001f)
-            {
-                return;
-            }
+            Vector3 carry = ConsumeCarry();
 
-            if (IsNetworked)
+            if (carry.sqrMagnitude > 0.0000001f)
             {
-                // En partie le corps est cinématique : sa position est ce qu'on y écrit.
-                transform.position += deltaPosition;
-                return;
+                _rigidbody.position += carry;
             }
-
-            // Hors ligne, le corps appartient à la physique, et le pas de simulation tombe dans
-            // l'image : le transport est mis de côté et remis au corps au pas de physique suivant.
-            // Plusieurs images peuvent s'intercaler, d'où le cumul — écraser garderait la dernière
-            // et perdrait le chemin parcouru entre les deux.
-            _pendingCarry += deltaPosition;
         }
 
         /// <summary>
@@ -289,6 +355,7 @@ namespace Donjon.Gameplay.Player
         /// </summary>
         public void ReleasePlatform()
         {
+            _platform = null;
             _isRidingPlatform = false;
         }
 
@@ -556,9 +623,15 @@ namespace Donjon.Gameplay.Player
             Vector3 direction = transform.right * _moveInput.x + transform.forward * _moveInput.y;
             Vector3 velocity = direction * _moveSpeed + CarriedMomentum + _knockback + Vector3.up * fall;
 
+            // Le transport du plancher est relevé ici, dans le pas de l'avatar lui-même, et ajouté
+            // à ce qu'il demande. C'est le seul endroit où sa position peut être écrite sans être
+            // effacée : elle voyage par son NetworkTransform, et une écriture venue du pas d'un
+            // autre objet du réseau — le navire — disparaissait avant d'être vue.
+            Vector3 motion = velocity * delta + ConsumeCarry();
+
             // Le glissement peut encore couper la chute : c'est lui qui sait qu'on vient de poser
             // le pied sur quelque chose, et il l'écrit à son tour.
-            Glide(velocity * delta);
+            Glide(motion);
         }
 
         /// <summary>
@@ -678,6 +751,27 @@ namespace Donjon.Gameplay.Player
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
+        }
+
+        /// <summary>
+        /// Le transport du plancher, hors ligne, une fois que tout le monde a joué son image.
+        ///
+        /// Dans <c>LateUpdate</c> et non dans <c>Update</c> : le navire avance dans son propre
+        /// <c>Update</c>, et Unity ne promet aucun ordre entre deux composants. Relevé ici, le
+        /// plancher a forcément fini de bouger pour cette image-ci, et le passager le suit sans
+        /// retard d'une image — c'est-à-dire sans le tremblement qu'on lui voyait.
+        ///
+        /// En partie, rien : le transport y est relevé dans le pas de simulation, seul endroit où
+        /// la position d'un avatar peut être écrite sans être effacée par sa réplication.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (IsNetworked)
+            {
+                return;
+            }
+
+            CarryOffline();
         }
 
         private void Update()
@@ -821,15 +915,6 @@ namespace Donjon.Gameplay.Player
             }
 
             _rigidbody.MoveRotation(Quaternion.Euler(0f, _yaw, 0f));
-
-            // Le plancher d'abord, le pas ensuite : le transport est un déplacement du monde sous
-            // les pieds du joueur, et il ne se négocie pas avec ce que celui-ci demande.
-            if (_pendingCarry.sqrMagnitude > 0.0000001f)
-            {
-                _rigidbody.MovePosition(_rigidbody.position + _pendingCarry);
-                _pendingCarry = Vector3.zero;
-            }
-
             Move();
         }
 
