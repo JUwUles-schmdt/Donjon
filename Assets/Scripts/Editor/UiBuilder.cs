@@ -1518,7 +1518,12 @@ namespace Donjon.Editor
 
         private static GameObject EnsurePanel(Transform parent, string name, Vector2 size)
         {
-            GameObject panel = FindChild(parent, name) ?? CreateChild(parent, name);
+            // Par CreateChild, et non par un FindChild qui reprendrait le panneau sans y toucher :
+            // un panneau retrouvé doit se remettre à sa place dans l'ordre de construction comme
+            // n'importe quel autre enfant. Sans cela, le voile du menu principal — créé avant le
+            // panneau, donc dernier au moment où il naît — restait devant lui sur une scène déjà
+            // montée, et recouvrait le menu d'un noir qui prenait tous les clics.
+            GameObject panel = CreateChild(parent, name);
             Skin(EnsureImage(panel, UiTheme.Panneau), UiSkin.Panel);
 
             RectTransform rect = panel.GetComponent<RectTransform>();
